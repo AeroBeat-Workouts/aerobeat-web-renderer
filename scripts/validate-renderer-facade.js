@@ -211,3 +211,18 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   renderer.destroy();
   console.log("Flow corpse pool generation transition and first-update reuse passed.");
 }
+
+// aerobeat-web-assembly-m5ix.4: in-world VR HUD input contract (no XR session in node).
+{
+  const renderer=createAeroPlayCanvasRenderer();
+  assert.deepEqual(renderer.describe().xr,{presenting:false,space:null,hud:{visible:false,lines:[]}},"flat mode exposes a hidden, empty HUD");
+  renderer.setXrHud(null);
+  renderer.setXrHud({lines:["3"],emphasis:"countdown"});
+  assert.deepEqual(renderer.describe().xr.hud,{visible:false,lines:["3"]},"a HUD request outside VR is retained but never shown");
+  assert.equal(renderer.xrHud,null,"no HUD quad is created outside VR presentation");
+  for(const bad of[undefined,"x",[],{},{lines:[]},{lines:["a","b","c","d","e"]},{lines:["x".repeat(49)]},{lines:[1]},{lines:["ok"],emphasis:"loud"},{lines:["ok"],extra:true}])assert.throws(()=>renderer.setXrHud(/** @type {never} */(bad)),TypeError,"bad HUD shapes throw TypeError");
+  assert.deepEqual(renderer.describe().xr.hud.lines,["3"],"a rejected HUD update leaves the previous request intact");
+  renderer.setXrHud(null);assert.deepEqual(renderer.describe().xr.hud,{visible:false,lines:[]});
+  renderer.destroy();
+  console.log("VR HUD input contract passed.");
+}

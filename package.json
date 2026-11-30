@@ -1,6 +1,7 @@
 {
   "name": "@aerobeat/web-renderer",
   "version": "0.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {
@@ -10,7 +11,8 @@
     "src/",
     "assets/",
     "README.md",
-    "LICENSE.md",
+    "LICENSE",
+    "LICENSE-ASSETS.md",
     "docs/decisions/"
   ],
   "scripts": {

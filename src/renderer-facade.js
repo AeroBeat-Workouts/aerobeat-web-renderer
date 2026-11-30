@@ -540,11 +540,18 @@ export class AeroPlayCanvasRenderer {
       state.offUpdate=()=>app.xr?.off("update",onUpdate);state.offEnd=()=>app.xr?.off("end",onEnd);
       // Hand the loop back to PlayCanvas: the instance no-op shadows AppBase.requestAnimationFrame.
       delete app.requestAnimationFrame;
-      const begin=(space,fallback)=>{state.space=space;camera.camera.startXr(pc.XRTYPE_VR,space,{callback:(error)=>{if(this.xr!==state)return;if(error){if(fallback){fallback(error);return;}this.finishXrPresentation(state);reject(error);return;}state.presenting=true;this.applyClearColor();this.syncXrHud();resolve();}});};
+      const begin=(space,fallback)=>{state.space=space;camera.camera.startXr(pc.XRTYPE_VR,space,{callback:(error)=>{if(this.xr!==state)return;if(error){if(fallback){fallback(error);return;}this.finishXrPresentation(state);reject(error);return;}state.presenting=true;this.applyClearColor();this.syncXrHud();this.applyXrPerformance(true);resolve();}});};
       const space=options.spaceType??pc.XRSPACE_LOCALFLOOR;
       begin(space,space===pc.XRSPACE_LOCALFLOOR?()=>begin(pc.XRSPACE_LOCAL,null):null);
     });
   }
+  /**
+   * Quest performance while presenting: fixed foveated rendering, a steady 72 Hz target and no
+   * dynamic shadow map (a 2048 PCF map is costly on mobile GPUs and barely visible in VR).
+   * Restored on exit, so flat rendering is unchanged.
+   * @param {boolean} on
+   */
+  applyXrPerformance(on){const xr=this.app?.xr,light=this.shadowLightEntity?.light;try{if(on&&xr){if(xr.fixedFoveation!==null&&xr.fixedFoveation!==undefined)xr.fixedFoveation=1;const rates=xr.supportedFrameRates;if(Array.isArray(rates)&&rates.includes(72))xr.updateTargetFrameRate(72);}}catch{}if(light){if(on){this.xrShadowsWere=light.castShadows;light.castShadows=false;}else if(this.xrShadowsWere!==undefined){light.castShadows=this.xrShadowsWere;this.xrShadowsWere=undefined;}}}
   /** Move the VR rig (reference-space metres to presentation world units). @param {{position:{x:number,y:number,z:number},yawDegrees:number,scale:number}} rig */
   setXrRig(rig){const entity=this.xr?.rig;if(!entity)return;const p=rig?.position;if(!p||![p.x,p.y,p.z,rig.yawDegrees,rig.scale].every(Number.isFinite)||rig.scale<=0)throw new TypeError("xr_rig_invalid");entity.setLocalPosition(p.x,p.y,p.z);entity.setLocalEulerAngles(0,rig.yawDegrees,0);entity.setLocalScale(rig.scale,rig.scale,rig.scale);}
   /**
@@ -615,7 +622,7 @@ export class AeroPlayCanvasRenderer {
   /** End the VR session (if any); the flat camera, sizing and window-driven ticking are restored. @returns {Promise<void>} */
   endXrPresentation(){const state=this.xr;if(!state)return Promise.resolve();return new Promise((resolve)=>{const xr=this.app?.xr;if(xr?.active){xr.end(()=>{this.finishXrPresentation(state);resolve();});}else{this.finishXrPresentation(state);resolve();}});}
   finishXrPresentation(state){
-    if(this.xr!==state)return;try{state.fade?.destroy();}catch{}this.xr=null;state.presenting=false;state.offUpdate?.();state.offEnd?.();
+    if(this.xr!==state)return;try{state.fade?.destroy();}catch{}this.applyXrPerformance(false);this.xr=null;state.presenting=false;state.offUpdate?.();state.offEnd?.();
     const app=this.app,camera=this.cameraEntity;
     if(app){app.requestAnimationFrame=()=>{};if(app.frameRequestId){try{cancelAnimationFrame(app.frameRequestId);}catch{}app.frameRequestId=null;}}
     if(camera&&app){camera.reparent(app.root);}

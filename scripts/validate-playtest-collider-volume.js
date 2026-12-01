@@ -108,7 +108,7 @@ for(const bad of [null,{left:{x:0,y:1,z:0}},{left:{x:0,y:1,z:NaN},right:null}])a
 const renderer=createAeroPlayCanvasRenderer();
 const paletteSymbol=Symbol.for("aerobeat.web-renderer.internal-effective-palette");
 const material={diffuse:{set(...rgb){this.rgb=rgb;}},emissive:{set(...rgb){this.rgb=rgb;}},update(){}};
-const entity={findComponents(){return[{meshInstances:[{material}],layers:[]}];},setPosition(){},setLocalScale(){},setEulerAngles(){},setRotation(){}};
+const entity={findComponents(){return[{meshInstances:[{material}],layers:[]}];},setPosition(){},setLocalPosition(){},setLocalScale(){},setEulerAngles(){},setLocalEulerAngles(){},setRotation(){},setLocalRotation(){}};
 for(const presentation of ["flow","boxing_collider"]){
   const model=buildGameplaySceneModel({presentation,nowMs:1000,targets:[],colliderSettings:settings(true),...(presentation==="flow"?{equipmentColliderPoses:[up,pose("right_wrist","flow",{x:2.5,y:1,z:.45})]}:{equipmentColliderPoses:[pose("left_wrist","boxing",{x:.5,y:1,z:.45}),pose("right_wrist","boxing",{x:2.5,y:1,z:.45})]})});
   for(const [left,right] of [["#AABBCC","#123456"],["#FF0088","#00DD33"]]){

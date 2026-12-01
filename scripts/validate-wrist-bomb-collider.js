@@ -40,7 +40,7 @@ const legacyVolume=buildGameplaySceneModel({...frame,colliderSettings:{...settin
 assert.equal(legacyVolume.length,0,"Flow volume requires resolved equipment poses, not wrist-only anchors");
 const renderer=createAeroPlayCanvasRenderer();
 const material={diffuse:{set(...rgb){this.rgb=rgb;}},emissive:{set(...rgb){this.rgb=rgb;}},update(){}};
-const entity={findComponents(){return [{meshInstances:[{material}],layers:[]}]},setPosition(){},setLocalScale(){},setEulerAngles(){}};
+const entity={findComponents(){return [{meshInstances:[{material}],layers:[]}]},setPosition(){},setLocalPosition(){},setLocalScale(){},setEulerAngles(){},setLocalEulerAngles(){}};
 renderer.applyColliderOverlayAppearance(leftOnly[0],entity);
 assert.deepEqual(material.diffuse.rgb,[57/255,201/255,107/255]);
 assert.equal(material.opacity,.3);

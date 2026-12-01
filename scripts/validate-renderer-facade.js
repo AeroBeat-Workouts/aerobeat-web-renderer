@@ -110,7 +110,7 @@ let canvasSize={width:0,height:0};const atlas=await rasterizeBrandingIconAtlas(m
   const dimRenderer=createAeroPlayCanvasRenderer();
   const materialCalls=[];
   dimRenderer.updateMaterial=(entity,colorToken,alpha,iconId,spent,depthWrite)=>{materialCalls.push({colorToken,alpha,depthWrite});};
-  dimRenderer.acquireFallbackMarker=()=>({enabled:false,name:"",setPosition(){},setLocalScale(){},setEulerAngles(){}});
+  dimRenderer.acquireFallbackMarker=()=>({enabled:false,name:"",setPosition(){},setLocalPosition(){},setLocalScale(){},setEulerAngles(){},setLocalEulerAngles(){}});
   dimRenderer.app={root:{addChild(){}}};
   dimRenderer.gameplayAssetLoader.activateFallback("unit_test");
   const grid={x:0,y:0,width:1,height:1};

@@ -180,7 +180,7 @@ export class AeroPlayCanvasRenderer {
       const root=new pc.Entity("aero-gameplay-world",app);rig.addChild(root);this.hostedWorldRoot=root;
       this.createGameplayLayers();try{this.createShadowLight();}catch(e){console.warn("shadow light disabled:",String(e));}
       if(this.iconAtlasData)this.createAtlasTexture();
-      this.gameplayAssetLoadPromise=this.gameplayAssetLoader.preload(app).then((result)=>{this.warmFlowSlicePrograms();return result;});this.environmentLoadPromise=Promise.resolve(this.environmentOwner.describe());
+      this.gameplayAssetLoadPromise=this.gameplayAssetLoader.preload(app).then((result)=>{this.warmFlowSlicePrograms();this.prewarmGameplayPools();return result;});this.environmentLoadPromise=Promise.resolve(this.environmentOwner.describe());
       this.state="ready";this.errorMessage=null;
     }catch(error){this.fail(error);}
     return this.describe();

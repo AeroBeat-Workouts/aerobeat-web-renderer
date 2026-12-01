@@ -290,13 +290,13 @@ export class AeroPlayCanvasRenderer {
     root.setLocalRotation(pose.orientation.x,pose.orientation.y,pose.orientation.z,pose.orientation.w);
     if(glbEntity){
       glbEntity.enabled=true;glbEntity.name=`equipment-${role}-model`;
-      glbEntity.setLocalPosition(0,0,0);glbEntity.setLocalScale(1,1,1);
+      glbEntity.setLocalPosition(0,0,0);glbEntity.setLocalScale(this.xr?.presenting?0.5:1,this.xr?.presenting?0.5:1,1);
       glbEntity.setLocalEulerAngles(0,-90,0);
       this.applyEquipmentGlbAppearance(glbEntity,"flow-saber/flow-saber-v1",color,alpha);
     }else{
       const hilt=entries[1],blade=entries[2];if(!hilt||!blade)return;
-      hilt.enabled=true;hilt.name=`equipment-${role}-hilt`;this.applyLocalCylinder(hilt,0.09,0.18,0.03);
-      blade.enabled=true;blade.name=`equipment-${role}-core`;this.applyLocalCylinder(blade,0.465,0.57,0.024);
+      hilt.enabled=true;hilt.name=`equipment-${role}-hilt`;this.applyLocalCylinder(hilt,0.09,0.18,this.xr?.presenting?0.015:0.03);
+      blade.enabled=true;blade.name=`equipment-${role}-core`;this.applyLocalCylinder(blade,0.465,0.57,this.xr?.presenting?0.012:0.024);
       this.updateEquipmentMaterial(hilt,"#2a3038",alpha,0.5,"equipment/flow-saber-v1");
       this.updateEquipmentMaterial(blade,color,alpha,1,"equipment/flow-saber-v1-core");
     }
@@ -324,7 +324,7 @@ export class AeroPlayCanvasRenderer {
       for(const component of glow.findComponents("render"))for(const meshInstance of component.meshInstances){meshInstance.material=material;meshInstance.castShadow=false;}
       if(previous&&this.ownedMaterials.delete(previous))previous.destroy();this.ownedMaterials.add(material);this.entityMaterials.set(glow,material);
     }
-    glow.enabled=true;this.applyLocalCylinder(glow,0.48,0.60,0.045);
+    glow.enabled=true;this.applyLocalCylinder(glow,0.48,0.60,this.xr?.presenting?0.0225:0.045);
     const rgba=colorTokenToRgba(color,[1,1,1,1]),material=this.entityMaterials.get(glow);if(!material)return glow;
     material.setParameter("u_haloColor",new Float32Array([rgba[0],rgba[1],rgba[2]]));material.setParameter("u_haloGain",Math.min(1,Math.max(0,alpha))*.42);material.update();
     return glow;

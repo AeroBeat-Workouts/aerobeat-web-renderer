@@ -151,6 +151,8 @@ try {
     renderer.resize({ widthCssPx: 844, heightCssPx: 390, devicePixelRatio: 1 });
     renderer.setEnvironmentVisible(false);
     renderer.setBackgroundProjection({ kind: "solid", colors: ["#102030"], angleDeg: 180 });
+    // m5ix.22: the note fill is the theme's left note colour (appearanceColor ignored); keep the measured colour.
+    renderer.setGameplayTheme({ noteColors: { left: NOTE_COLOR, right: "#39C96B" }, playfieldColor: "#2693FF" });
     const sample = () => {
       const out = new OffscreenCanvas(canvas.width, canvas.height),
         context = out.getContext("2d", { willReadFrequently: true });

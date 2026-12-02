@@ -104,15 +104,14 @@ for(const bad of [null,settings(true,-1),settings(true,1,-.9),settings(true,1,In
 assert.throws(()=>buildGameplaySceneModel({...flowFrame,colliderSettings:settings(true,Number.MAX_VALUE,1,0),equipmentColliderPoses:[pose("left_wrist","flow",up.anchor,{x:0,y:0,z:90},Number.MAX_VALUE)]}),/(?:saber_collider|collider_part)_geometry_nonfinite/,"unrepresentable derived Flow radius fails rather than clipping");
 assert.throws(()=>buildGameplaySceneModel({...flowFrame,colliderSettings:settings(true,1,Number.MAX_VALUE,0),equipmentColliderPoses:[pose("left_wrist","flow",up.anchor,{x:0,y:0,z:90},Number.MAX_VALUE)]}),/(?:saber_collider|collider_part)_geometry_nonfinite/,"unrepresentable derived Flow reach fails rather than clipping");
 for(const bad of [null,{left:{x:0,y:1,z:0}},{left:{x:0,y:1,z:NaN},right:null}])assert.throws(()=>buildGameplaySceneModel({presentation:"flow",nowMs:0,targets:[],colliderSettings:settings(true),equipmentColliderAnchors:bad}),/Equipment collider anchors are invalid/);
-// Exercise the actual collider material path with two different song palettes and modes.
+// Exercise the actual collider material path with two different gameplay themes (m5ix.22) and modes.
 const renderer=createAeroPlayCanvasRenderer();
-const paletteSymbol=Symbol.for("aerobeat.web-renderer.internal-effective-palette");
 const material={diffuse:{set(...rgb){this.rgb=rgb;}},emissive:{set(...rgb){this.rgb=rgb;}},update(){}};
 const entity={findComponents(){return[{meshInstances:[{material}],layers:[]}];},setPosition(){},setLocalPosition(){},setLocalScale(){},setEulerAngles(){},setLocalEulerAngles(){},setRotation(){},setLocalRotation(){}};
 for(const presentation of ["flow","boxing_collider"]){
   const model=buildGameplaySceneModel({presentation,nowMs:1000,targets:[],colliderSettings:settings(true),...(presentation==="flow"?{equipmentColliderPoses:[up,pose("right_wrist","flow",{x:2.5,y:1,z:.45})]}:{equipmentColliderPoses:[pose("left_wrist","boxing",{x:.5,y:1,z:.45}),pose("right_wrist","boxing",{x:2.5,y:1,z:.45})]})});
   for(const [left,right] of [["#AABBCC","#123456"],["#FF0088","#00DD33"]]){
-    renderer[paletteSymbol](left,right);
+    renderer.setGameplayTheme({noteColors:{left,right},playfieldColor:"#335577"});
     for(const [index,color] of [left,right].entries()){
       renderer.applyColliderOverlayAppearance(boxes(model)[index],entity);
       const rgb=color.match(/[\dA-F]{2}/g).map((channel)=>parseInt(channel,16)/255);
@@ -124,7 +123,7 @@ for(const presentation of ["flow","boxing_collider"]){
     }
   }
 }
-renderer[paletteSymbol](null,null);
+renderer.setGameplayTheme(null);
 const miss=(id,hand)=>({id,kind:"flow",hand,family:"flow",cell:5,cells:[],lane:null,beatCenterMs:1000,judgement:"miss",missCommitMs:1181});
 for(const nowMs of [1181,1281,1529]){
   const result=buildGameplaySceneModel({presentation:"flow",nowMs,targets:[miss("left","left"),miss("right","right")]});

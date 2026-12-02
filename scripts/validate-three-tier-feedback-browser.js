@@ -44,6 +44,9 @@ try {
       const canvas = document.querySelector("#primary canvas");
       renderer.resize({ widthCssPx: width, heightCssPx: height, devicePixelRatio: 1 });
       renderer.setEnvironmentVisible(false);
+      // m5ix.22: note fills are the theme's note colours (a target appearanceColor is ignored); the theme supplies the
+      // #2468AC this check has always expected for the left note.
+      renderer.setGameplayTheme({ noteColors: { left: "#2468AC", right: "#39C96B" }, playfieldColor: "#2693FF" });
       const target = (judgement, tier) => ({
         id: "three-tier-glb", kind: "flow", hand: "left", family: "flow", cell: 5, cells: [], lane: "left",
         beatCenterMs: 1000, direction: "right", appearanceColor: "#2468AC", judgement, tier,
@@ -110,7 +113,9 @@ try {
           iconPixels: { blue: count(glbScreen, 28, blue), gray: count(glbScreen, 28, gray) },
         };
       };
-      return { almost: capture("miss", "almost", 1200), boxerGood: capture("miss", "good", 1200, true), great: capture("hit", "great", 1000), miss: capture("miss", "miss", 1200) };
+      const captured = { almost: capture("miss", "almost", 1200), boxerGood: capture("miss", "good", 1200, true), great: capture("hit", "great", 1000), miss: capture("miss", "miss", 1200) };
+      renderer.setGameplayTheme(null);
+      return captured;
     }, { width, height });
     for (const [state, sample] of Object.entries(result)) {
       assert.equal(sample.ready, "ready", `${viewport}/${state}: real pinned GLBs ready`);
@@ -123,7 +128,7 @@ try {
     }
     const near = result.almost;
     assert.equal(near.icon.state, "miss", `${viewport}: no fabricated hit or slice`);
-    assert.equal(near.icon.tint, "#2468AC", `${viewport}: intact icon keeps authored color`);
+    assert.equal(near.icon.tint, "#2468AC", `${viewport}: intact icon keeps the theme note colour`);
     assert.equal(near.feedback.text, "Almost");
     assert.equal(near.feedback.face, "#facc15");
     assert.equal(near.feedback.texture, "aero-feedback-almost");

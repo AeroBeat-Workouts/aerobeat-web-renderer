@@ -116,6 +116,7 @@ try {
     }
     if (gl.linkProgram === original.linkProgram || gl.clear === original.clear || gl.drawElements === original.drawElements) throw new Error("WebGL instrumentation unavailable");
     const renderer = new Renderer();
+    renderer.setGameplayTheme({ noteColors: { left: "#D42F81", right: "#39C96B" }, playfieldColor: "#2693FF" }); // m5ix.22: live fill = theme note colour
     const liveTarget = { id: "live-flow", kind: "flow", hand: "left", family: "flow", cell: 5, cells: [], lane: null, beatCenterMs: 1900, direction: "up", appearanceColor: "#D42F81" };
     const idle = { presentation: "flow", nowMs: 1300, targets: [liveTarget], aftermath: [] };
     // Read the browser-resolved canvas (not PlayCanvas's possibly non-null MSAA

@@ -228,7 +228,7 @@ try {
     // camera is not the canonical pose; scale is pinned from the probe, never assumed).
     const D5_NOW_MS = 1300;
     const d5EntryFor = (sliceT, direction = "up", hitCommitMs = 850) => {
-      const entry = { targetId: "d5", hitCommitMs, family: "flow", hand: "neutral", mode: "slice", spawn: { x: 0, y: 1, z: 0 }, seed: 42, shape: "arrow", direction, appearanceColor: "#3B82C4" };
+      const entry = { targetId: "d5", hitCommitMs, family: "flow", hand: "neutral", mode: "slice", spawn: { x: 0, y: 1, z: 0 }, seed: 42, shape: "arrow", direction, appearanceColor: "#3B82C4" }; // ignored since m5ix.22 (older-caller tolerance)
       if (sliceT !== undefined) entry.sliceT = sliceT;
       return entry;
     };
@@ -469,6 +469,9 @@ try {
     // corpse clip materials must never leak into their independent live pool.
     const liveTarget = { id: "live-flow", kind: "flow", hand: "left", family: "flow", cell: 5, cells: [], lane: null, beatCenterMs: D5_NOW_MS + 600, direction: "up", appearanceColor: "#D42F81" };
     const composite = { ...idleFrame, nowMs: D5_NOW_MS, targets: [liveTarget], aftermath: [d5EntryFor(.25, "down", D5_NOW_MS)] };
+    // m5ix.22: the live fill is the theme's left note colour (the target appearanceColor is ignored), so the theme
+    // supplies the same #D42F81 this check always expected. The track keeps its authored glass for this frame.
+    renderer.setGameplayTheme({ noteColors: { left: "#D42F81", right: "#39C96B" }, playfieldColor: "#2693FF" });
     renderer.renderGameplayFrame(composite);
     const live = renderer.lastModel.objects.find((o) => o.kind === "icon" && o.targetId === liveTarget.id);
     const livePool = renderer.assetPools.get("directional-arrow/rounded-outline-v1") ?? [];
@@ -487,6 +490,7 @@ try {
     const compositeEvidence = { live: Boolean(live), liveColor: live?.appearanceColor, livePixelCount, liveClipFree,
       fill: liveFill ? [liveFill.material.diffuse.r, liveFill.material.diffuse.g, liveFill.material.diffuse.b] : [],
       separatePools: liveSlot != null && !corpsePool.includes(liveSlot), variants: renderer.sliceVariantMaterials.size };
+    renderer.setGameplayTheme(null);
 
     // --- (b) Boxing straight punch aftermath: projected position/size shifts toward the background over 0→500 ms ---
     const punchEntry = {
@@ -815,7 +819,7 @@ try {
     "corpse clip materials and entities must not contaminate the live arrow");
   assert.equal(evidence.compositeEvidence.liveColor, "#D42F81");
   assert.ok(evidence.compositeEvidence.fill[0] > .7 && evidence.compositeEvidence.fill[1] < .3 && evidence.compositeEvidence.fill[2] > .4,
-    `live fill retains song color ${JSON.stringify(evidence.compositeEvidence.fill)}`);
+    `live fill is the theme's left note colour ${JSON.stringify(evidence.compositeEvidence.fill)}`);
   assert.ok(evidence.compositeEvidence.variants === 18,
     `two arrow halves plus four Any halves × three part materials already owned; no scored-cut growth: ${evidence.compositeEvidence.variants}`);
   for (const state of evidence.orbGeometry) {

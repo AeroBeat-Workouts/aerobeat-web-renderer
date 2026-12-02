@@ -46,7 +46,9 @@ const cueMaterialRoles=new Map([
   // fist (per-hand song color); shading depth is baked as vertex-color AO (COLOR_0),
   // so the unlit in-engine material still reads as a shaded glove.
   ["boxing-glove/boxing-glove-v1",new Map([["mat/glove_body","glove_body_tint"]])],
-  ["knee-pad/segmented-lightwrap-v1",new Map([["mat/glove_match_tint","knee_pad_tint"]])]
+  ["knee-pad/segmented-lightwrap-v1",new Map([["mat/glove_match_tint","knee_pad_tint"]])],
+  // m5ix.22: the glass takes the active theme's playfield colour; the cyan lane edges stay authored (structure).
+  ["track/blue-glass-v1",new Map([["mat/blue_glass","track_glass"],["mat/cyan_edge","track_edge"]])]
 ]);
 
 export const gameplayAssetSet=Object.freeze({

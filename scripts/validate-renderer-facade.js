@@ -5,12 +5,12 @@ import * as pc from "playcanvas";
 import { defaultGameplayCameraPose } from "../src/gameplay-camera-pose.js";
 import {
   aeroPlayCanvasRendererServiceId,buildGameplaySceneModel,compactRendererVisualProfile,createAeroPlayCanvasRenderer,CURSOR_LOST_DIM_ALPHA,defaultRendererTuning,equipmentPoseContractsCommit,gameplayIconIds,
-  gameplayWorldGrid,normalizeBrandingIconManifest,normalizeIconAtlasData,rasterizeBrandingIconAtlas,timestampToWorldZ,worldPositionForCell
+  gameplayWorldGrid,normalizeBrandingIconManifest,normalizeIconAtlasData,rasterizeBrandingIconAtlas,timestampToWorldZ,worldPositionForCell,colorTokenToRgba
 } from "../src/index.js";
 
 assert.equal(aeroPlayCanvasRendererServiceId,"aero.renderer.playcanvas");
 assert.equal(equipmentPoseContractsCommit,"9544415ee5e42deaa4de99967c961d158d6720d7","renderer cylinder and pose semantics must remain pinned to the shared contracts owner commit");
-const debugRenderer=createAeroPlayCanvasRenderer();const effectivePaletteSymbol=Symbol.for("aerobeat.web-renderer.internal-effective-palette"),effectivePaletteDescriptor=Object.getOwnPropertyDescriptor(debugRenderer,effectivePaletteSymbol);assert.deepEqual({enumerable:effectivePaletteDescriptor?.enumerable,writable:effectivePaletteDescriptor?.writable,configurable:effectivePaletteDescriptor?.configurable},{enumerable:false,writable:false,configurable:false},"effective marker palette seam is private and immutable");assert.throws(()=>debugRenderer[effectivePaletteSymbol]("#aabbcc","#DDEEFF"),/palette is invalid/u);debugRenderer[effectivePaletteSymbol]("#AABBCC","#DDEEFF");assert.equal(Object.keys(debugRenderer).some((key)=>key.toLowerCase().includes("palette")),false);assert.equal(JSON.stringify(debugRenderer.describe()).includes("#AABBCC")||JSON.stringify(debugRenderer.describe()).includes("#DDEEFF"),false,"effective marker colors never enter diagnostics");debugRenderer[effectivePaletteSymbol](null,null);debugRenderer.resetDebugCamera();const debugRotation=new pc.Quat().setFromEulerAngles(debugRenderer.debugPitch*180/Math.PI,debugRenderer.debugYaw*180/Math.PI,0),debugForward=debugRotation.transformVector(new pc.Vec3(0,0,-1));assert.ok(debugForward.z<-.99,"reset debug camera must face negative-Z gameplay");assert.ok(Math.abs(debugForward.y)<1e-12,"reset debug camera must use Derrick-reviewed level pitch");assert.equal(debugRenderer.debugYaw,0);
+const debugRenderer=createAeroPlayCanvasRenderer();assert.equal(Object.getOwnPropertySymbols(debugRenderer).length,0,"m5ix.22: the per-song effective-palette seam is removed");assert.equal(debugRenderer[Symbol.for("aerobeat.web-renderer.internal-effective-palette")],undefined);debugRenderer.resetDebugCamera();const debugRotation=new pc.Quat().setFromEulerAngles(debugRenderer.debugPitch*180/Math.PI,debugRenderer.debugYaw*180/Math.PI,0),debugForward=debugRotation.transformVector(new pc.Vec3(0,0,-1));assert.ok(debugForward.z<-.99,"reset debug camera must face negative-Z gameplay");assert.ok(Math.abs(debugForward.y)<1e-12,"reset debug camera must use Derrick-reviewed level pitch");assert.equal(debugRenderer.debugYaw,0);
 const motionFrame=Object.freeze({presentation:"flow",nowMs:0,targets:[]});
 const approximate=(actual,expected,message,tolerance=1e-9)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${message}: ${actual} != ${expected}`);
 const makeMotionRenderer=(yaw=0)=>{let now=0;const renderer=createAeroPlayCanvasRenderer({now:()=>now});renderer.debugEnabled=true;renderer.debugYaw=yaw;return{renderer,advance(milliseconds){now+=milliseconds;renderer.renderGameplayFrame(motionFrame);}};};
@@ -71,7 +71,7 @@ const directions=["up","up-right","right","down-right","down","down-left","left"
 const directionModel=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:directions.map((direction,index)=>({...target(`d${index}`,index),direction}))});assert.deepEqual(directionModel.objects.filter((entry)=>entry.kind==="icon").map((entry)=>entry.rotationZRad),[0,-Math.PI/4,-Math.PI/2,-Math.PI*3/4,Math.PI,Math.PI*3/4,Math.PI/2,Math.PI/4],"+Y-authored arrow must rotate only around local Z from authoritative direction");
 const directionless=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[{...target("dot",5),direction:null}]}).objects.find((entry)=>entry.targetId==="dot");assert.equal(directionless?.iconId,null);assert.equal(directionless?.assetId,"any-note/outlined-circle-v1");
 const bombModel=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[{id:"bomb",kind:"bomb",hand:"neutral",family:"bomb",cell:6,cells:[],lane:null,beatCenterMs:1000,appearanceColor:"#00FF00"}]});const bombObject=bombModel.objects.find((entry)=>entry.targetId==="bomb");assert.equal(bombObject?.assetId,"bomb/urchin-v1","truthful bomb semantics must use the canonical urchin");assert.equal(bombObject?.appearanceColor,null,"bomb appearance must remain fixed even when an appearance field is present");assert.equal(bombModel.objects.some((entry)=>entry.kind==="shadow"),false,"bombs have no fake shadows");const safeModel=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[{id:"safe-beat",kind:"safe",hand:"neutral",family:"safe",cell:6,cells:[],lane:null,beatCenterMs:1000}]});assert.equal(safeModel.objects.some((entry)=>entry.kind==="shadow"),false,"safe beats have no fake shadows");
-const privateAppearance=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[{...target("palette-arrow",1,1700),appearanceColor:"#FF0000"},{...target("palette-circle",2,1900),direction:null,appearanceColor:"#808080"}]}).objects.filter((entry)=>entry.kind==="icon");assert.deepEqual(privateAppearance.map((entry)=>[entry.targetId,entry.appearanceColor]),[["palette-circle","#808080"],["palette-arrow","#FF0000"]],"eligible Flow notes must retain only their validated private appearance token");const punchAppearance=buildGameplaySceneModel({presentation:"boxing_spatial_grid",nowMs:1000,targets:[{id:"palette-punch",kind:"punch",hand:"left",family:"straight",cell:1,cells:[],lane:"left",beatCenterMs:1700,appearanceColor:"#123ABC"}]}).objects.find((entry)=>entry.targetId==="palette-punch");assert.equal(punchAppearance?.appearanceColor,"#123ABC","eligible Boxing punches must retain validated private appearance");for(const appearanceColor of["#123abc","#123ABCG","#123ABCFF","red",123,null,undefined])assert.throws(()=>buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[{...target("bad-appearance",1,1700),appearanceColor}]}),/appearance color is invalid/u,"eligible appearance must be strict uppercase opaque #RRGGBB");
+const privateAppearance=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[{...target("palette-arrow",1,1700),appearanceColor:"#FF0000"},{...target("palette-circle",2,1900),direction:null,appearanceColor:"#808080"}]}).objects.filter((entry)=>entry.kind==="icon");assert.deepEqual(privateAppearance.map((entry)=>[entry.targetId,entry.appearanceColor]),[["palette-circle","#2693ff"],["palette-arrow","#2693ff"]],"m5ix.22: a Flow note fill is its theme hand colour; the song appearanceColor is ignored");const punchAppearance=buildGameplaySceneModel({presentation:"boxing_spatial_grid",nowMs:1000,targets:[{id:"palette-punch",kind:"punch",hand:"left",family:"straight",cell:1,cells:[],lane:"left",beatCenterMs:1700,appearanceColor:"#123ABC"}]}).objects.find((entry)=>entry.targetId==="palette-punch");assert.equal(punchAppearance?.appearanceColor,"#2693ff","m5ix.22: a Boxing punch fill is its theme hand colour");for(const appearanceColor of["#123abc","#123ABCG","red",123,null,undefined])assert.equal(buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[{...target("ignored-appearance",1,1700),appearanceColor}]}).objects.find((entry)=>entry.kind==="icon")?.appearanceColor,"#2693ff","m5ix.22: any target appearanceColor is ignored");
 const gridTargets=[
   {id:"punch",kind:"punch",hand:"left",family:"straight",cell:1,cells:[],lane:"left",beatCenterMs:1000},
   {id:"guard",kind:"guard",hand:"both",family:"guard",cell:null,cells:[5,6],lane:null,beatCenterMs:1000,appearanceColor:"#00FF00"},
@@ -215,7 +215,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
 // aerobeat-web-assembly-m5ix.4: in-world VR HUD input contract (no XR session in node).
 {
   const renderer=createAeroPlayCanvasRenderer();
-  assert.deepEqual(renderer.describe().xr,{presenting:false,space:null,hud:{visible:false,lines:[]}},"flat mode exposes a hidden, empty HUD");
+  assert.deepEqual(renderer.describe().xr,{presenting:false,space:null,floor:null,trackJoin:null,hud:{visible:false,lines:[]}},"flat mode exposes a hidden, empty HUD and no track join");
   renderer.setXrHud(null);
   renderer.setXrHud({lines:["3"],emphasis:"countdown"});
   assert.deepEqual(renderer.describe().xr.hud,{visible:false,lines:["3"]},"a HUD request outside VR is retained but never shown");
@@ -225,4 +225,80 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   renderer.setXrHud(null);assert.deepEqual(renderer.describe().xr.hud,{visible:false,lines:[]});
   renderer.destroy();
   console.log("VR HUD input contract passed.");
+}
+
+// aerobeat-web-assembly-m5ix.22: theme gameplay colours (setGameplayTheme) and the VR track join (setXrFloor + rig hitPlaneDistanceM).
+{
+  const {xrTrackJoinGeometry,defaultRendererThemeTokens:tokens}=await import("../src/index.js");
+  const renderer=createAeroPlayCanvasRenderer();
+  assert.equal(renderer.describe().gameplayTheme,null,"no gameplay theme by default");
+  const theme={noteColors:{left:"#ff2a6d",right:"#05D9E8"},playfieldColor:"#1a1aFF"};
+  renderer.setGameplayTheme(theme);
+  assert.deepEqual(renderer.describe().gameplayTheme,{noteColors:{left:"#FF2A6D",right:"#05D9E8"},playfieldColor:"#1A1AFF"},"describe exposes the theme, uppercased");
+  assert.ok(Object.isFrozen(renderer.describe().gameplayTheme)&&Object.isFrozen(renderer.describe().gameplayTheme.noteColors));
+  for(const bad of[undefined,"#FF0000",[],{},{noteColors:{left:"#FF0000",right:"#00FF00"}},{noteColors:{left:"#FF0000",right:"#00FF00"},playfieldColor:"#0000FF",extra:1},{noteColors:{left:"#FF0000"},playfieldColor:"#0000FF"},{noteColors:{left:"#FF0000",right:"#00FF00",x:"#000000"},playfieldColor:"#0000FF"},{noteColors:{left:"#F00",right:"#00FF00"},playfieldColor:"#0000FF"},{noteColors:{left:"#FF0000FF",right:"#00FF00"},playfieldColor:"#0000FF"},{noteColors:{left:"red",right:"#00FF00"},playfieldColor:"#0000FF"},{noteColors:{left:"#FF0000",right:"#00FF00"},playfieldColor:12}])assert.throws(()=>renderer.setGameplayTheme(/** @type {never} */(bad)),/gameplay_theme_invalid/,"bad gameplay themes throw gameplay_theme_invalid");
+  assert.equal(renderer.describe().gameplayTheme?.playfieldColor,"#1A1AFF","a rejected update keeps the previous theme");
+  // Precedence over setTheme's hand colours; setTheme keeps guard/obstacle/receptor.
+  renderer.theme=Object.freeze({...tokens,leftHandColor:"#111111",rightHandColor:"#222222",guardColor:"#333333"});
+  assert.equal(renderer.effectiveHandColor("left"),"#FF2A6D");assert.equal(renderer.effectiveHandColor("right"),"#05D9E8");
+  assert.equal(renderer.roleColor("left"),"#FF2A6D");assert.equal(renderer.roleColor("guard"),"#333333","setTheme keeps owning the guard colour");
+  const pendingNote=(id,hand,appearanceColor)=>({id,kind:/** @type {const} */("flow"),hand,family:/** @type {const} */("flow"),cell:5,cells:[],lane:null,beatCenterMs:1600,direction:/** @type {const} */("up"),appearanceColor});
+  const iconColors=(appearance)=>buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[pendingNote("l","left",appearance),pendingNote("r","right",appearance)]},renderer.effectiveThemeTokens()).objects.filter((entry)=>entry.kind==="icon").map((entry)=>entry.appearanceColor);
+  assert.deepEqual(iconColors("#123456"),["#FF2A6D","#05D9E8"],"live note fills follow the gameplay theme");
+  assert.deepEqual(iconColors("#ABCDEF"),iconColors("#123456"),"a target appearanceColor changes nothing");
+  // Corpses: an aftermath appearanceColor is tolerated and ignored; the fill source is the hand colour.
+  const entry=(appearanceColor)=>({targetId:"c",hitCommitMs:1000,family:/** @type {const} */("punch"),hand:/** @type {const} */("left"),mode:/** @type {const} */("straight"),spawn:{x:0,y:1,z:0},seed:7,shape:/** @type {const} */("arrow"),...(appearanceColor?{appearanceColor}:{})});
+  const corpse=(appearanceColor)=>buildGameplaySceneModel({presentation:"boxing_spatial_grid",nowMs:1100,targets:[],aftermath:[entry(appearanceColor)]}).objects.find((object)=>object.kind==="aftermath");
+  assert.equal(corpse("#FF0000")?.appearanceColor,null);assert.deepEqual(corpse("#FF0000"),corpse(undefined),"an aftermath appearanceColor is ignored");
+  assert.doesNotThrow(()=>buildGameplaySceneModel({presentation:"flow",nowMs:1100,targets:[],aftermath:[entry("not-a-colour")]}),"older callers' appearanceColor never throws");
+  const fill=renderer.aftermathCorpsePartColor("note_fill",{role:"left"},{diffuse:{r:1,g:1,b:1}}),hand=colorTokenToRgba("#FF2A6D",[0,0,0,1]),gray=.2126*hand[0]+.7152*hand[1]+.0722*hand[2];
+  approximate(fill[0],hand[0]+(gray-hand[0])*.92,"corpse fill desaturates from the theme hand colour");
+  renderer.setGameplayTheme(null);assert.equal(renderer.describe().gameplayTheme,null);assert.equal(renderer.effectiveHandColor("left"),"#111111","null restores setTheme's hand colours");
+  renderer.theme=tokens;assert.equal(renderer.effectiveHandColor("left"),tokens.leftHandColor);
+  // Theme and floor are element configuration: they survive detach.
+  renderer.setGameplayTheme(theme);
+  const floor={elementId:"floor-disc",shape:"disc",rotates:false,radius:1,topHeight:0,trackJoin:{bearing:0,width:1.2}};
+  renderer.setXrFloor(floor);
+  assert.deepEqual(renderer.describe().xr.floor,{radius:1,topHeight:0,trackJoin:{bearing:0,width:1.2}},"extra floor keys are ignored");
+  for(const bad of[undefined,{},{radius:.8,topHeight:0,trackJoin:{bearing:0,width:1}},{radius:3.1,topHeight:0,trackJoin:{bearing:0,width:1}},{radius:1,topHeight:.2,trackJoin:{bearing:0,width:1}},{radius:1,topHeight:0,trackJoin:{bearing:90,width:1}},{radius:1,topHeight:0,trackJoin:{bearing:0,width:.4}},{radius:1,topHeight:0,trackJoin:{bearing:0,width:3.5}},{radius:1,topHeight:0},{radius:"1",topHeight:0,trackJoin:{bearing:0,width:1}},{radius:NaN,topHeight:0,trackJoin:{bearing:0,width:1}}])assert.throws(()=>renderer.setXrFloor(/** @type {never} */(bad)),/xr_floor_invalid/,"bad floors throw xr_floor_invalid");
+  renderer.detach();
+  assert.equal(renderer.describe().gameplayTheme?.noteColors.left,"#FF2A6D","the gameplay theme survives detach");
+  assert.equal(renderer.describe().xr.floor?.radius,1,"the floor survives detach");
+  // VR track join geometry: Flow (cell 0.6 m, hit 0.9 m, shoulders 1.45 m) and Boxing (cell span/4, span 1.7 m).
+  const trackY=gameplayWorldGrid.floorY-.08,tan35=Math.tan(35*Math.PI/180);
+  const rigFor=(cell,hit,shoulder)=>({position:{x:0,y:1-shoulder/cell,z:hit/cell},yawDegrees:0,scale:1/cell,hitPlaneDistanceM:hit});
+  for(const [mode,cell,hit] of[["flow",.6,.9],["boxing",1.7/4,.875*(1.7/2-.18)]]){
+    const rig=rigFor(cell,hit,1.45),join=xrTrackJoinGeometry(renderer.xrFloor,rig);assert.ok(join,`${mode} join exists`);
+    const s=1/cell,edgeZ=(hit-1)*s,floorTopY=1-1.45*s,drop=trackY-floorTopY,run=drop/tan35;
+    approximate(join.edgeZ,edgeZ,`${mode} ramp bottom at the floor's north edge`);approximate(join.floorTopY,floorTopY,`${mode} floor top`);approximate(join.trackY,trackY,`${mode} track surface`);
+    approximate(join.rampDropWU,drop,`${mode} drop`);approximate(join.rampRunWU,run,`${mode} 35 degree run`);approximate(join.nearZ,edgeZ-run,`${mode} track near end`);approximate(join.joinWidthWU,1.2*s,`${mode} join width`);
+    // Back to reference metres: the ramp bottom is radius metres ahead of the body centre, at the floor top height.
+    approximate(join.edgeZ/s-hit,-1,`${mode} edge is -radius from the body centre along facing`);approximate((join.floorTopY-rig.position.y)/s,0,`${mode} edge at topHeight`);
+    approximate(Math.atan2(join.rampDropWU,join.rampRunWU)*180/Math.PI,35,`${mode} ramp slope`);
+    const model=buildGameplaySceneModel({presentation:mode==="flow"?"flow":"boxing_spatial_grid",nowMs:1000,targets:[],xrTrackJoin:{nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,joinWidth:join.joinWidthWU}});
+    const track=model.objects.find((object)=>object.kind==="track"),ramp=model.objects.find((object)=>object.kind==="track_ramp");
+    approximate((track?.position.z??0)+36,join.nearZ,`${mode} track near end moves to the ramp top`);
+    assert.deepEqual(ramp?.ramp,{nearZ:join.nearZ,edgeZ:join.edgeZ,topY:trackY,bottomY:join.floorTopY,topWidth:4.2,bottomWidth:join.joinWidthWU},`${mode} ramp spans track to floor`);
+    assert.ok(model.objects.filter((object)=>object.kind==="timing").every((object)=>object.position.z+object.scale.z/2<=join.nearZ+1e-9),`${mode} timing tiles stop at the track's near end`);
+  }
+  // No ramp when the floor is not below the track: the flat track extends straight to the edge.
+  const high=xrTrackJoinGeometry({radius:1,topHeight:0,trackJoin:{bearing:0,width:1}},{position:{x:0,y:0,z:1.5},yawDegrees:0,scale:1/.6,hitPlaneDistanceM:.9});
+  assert.equal(high?.rampRunWU,0);approximate(high?.nearZ??NaN,high?.edgeZ??0,"no ramp: track runs to the edge");
+  assert.equal(buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[],xrTrackJoin:{nearZ:high.nearZ,edgeZ:high.edgeZ,floorTopY:high.floorTopY,joinWidth:1}}).objects.some((object)=>object.kind==="track_ramp"),false);
+  assert.equal(xrTrackJoinGeometry(renderer.xrFloor,{position:{x:0,y:0,z:0},yawDegrees:0,scale:1}),null,"no join without hitPlaneDistanceM");
+  for(const bad of[{nearZ:0,edgeZ:-1,floorTopY:0,joinWidth:1},{nearZ:0,edgeZ:1,floorTopY:0,joinWidth:0},{nearZ:0,edgeZ:1,floorTopY:0},{nearZ:0,edgeZ:1,floorTopY:NaN,joinWidth:1}])assert.throws(()=>buildGameplaySceneModel({presentation:"flow",nowMs:0,targets:[],xrTrackJoin:/** @type {never} */(bad)}),/XR track join is invalid/);
+  // Guidance bands never render past the moved near end.
+  const beats=Array.from({length:40},(_,index)=>500+index*250),flowJoin=xrTrackJoinGeometry(renderer.xrFloor,rigFor(.6,.9,1.45));
+  const bands=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:beats,xrTrackJoin:{nearZ:flowJoin.nearZ,edgeZ:flowJoin.edgeZ,floorTopY:flowJoin.floorTopY,joinWidth:flowJoin.joinWidthWU}}).objects.filter((object)=>object.kind==="guidance_band");
+  assert.ok(bands.length>0&&bands.every((band)=>band.position.z<=flowJoin.nearZ),"guidance bands stop at the track's near end");
+  // Flat frames are unchanged (no xrTrackJoin): the track keeps its 4 WU extension and there is no ramp.
+  const flat=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[]});assert.equal(flat.objects.find((object)=>object.kind==="track")?.position.z,-32);assert.equal(flat.objects.some((object)=>object.kind==="track_ramp"),false);
+  // The facade only injects the join while XR presents; rig hitPlaneDistanceM must be finite >= 0.
+  assert.equal(renderer.currentXrTrackJoin(),null,"no track join outside VR");
+  renderer.xr=/** @type {never} */({presenting:true,rig:{setLocalPosition(){},setLocalEulerAngles(){},setLocalScale(){}}});
+  for(const hitPlaneDistanceM of[-.1,NaN,"1"])assert.throws(()=>renderer.setXrRig(/** @type {never} */({...rigFor(.6,.9,1.45),hitPlaneDistanceM})),/xr_rig_invalid/);
+  renderer.setXrRig(rigFor(.6,.9,1.45));approximate(renderer.describe().xr.trackJoin?.nearZ??NaN,flowJoin.nearZ,"describe reports the join while presenting");
+  renderer.setXrFloor(null);assert.equal(renderer.describe().xr.trackJoin,null,"no floor, no join");
+  renderer.xr=null;renderer.destroy();
+  console.log("m5ix.22 gameplay theme (validation, precedence, describe, appearanceColor ignored) and VR track join geometry (Flow/Boxing, no-ramp, guidance/timing clipping) passed.");
 }

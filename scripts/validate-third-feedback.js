@@ -1,12 +1,13 @@
 // @ts-check
 import assert from "node:assert/strict";
-import { buildGameplaySceneModel, createAeroPlayCanvasRenderer, defaultRendererTuning, defaultTestPresentationConfig } from "../src/index.js";
+import { buildGameplaySceneModel, createAeroPlayCanvasRenderer, defaultRendererThemeTokens, defaultRendererTuning, defaultTestPresentationConfig } from "../src/index.js";
 
 const CENTER_MS=1000;
 const LATE_MS=180;
 const COMMIT_MS=CENTER_MS+LATE_MS+1;
 const SPEED=.006;
-const APPEARANCE="#2468AC";
+// m5ix.22: a live note fill is its theme hand colour; a target appearanceColor (song palette) is ignored.
+const APPEARANCE=defaultRendererThemeTokens.leftHandColor,SONG_COLOR="#2468AC";
 const MISS="#2a3038";
 const presentations=/** @type {const} */(["flow","boxing_spatial_grid","boxing_lanes"]);
 const approximate=(actual,expected,message)=>assert.ok(Math.abs(actual-expected)<=1e-12,`${message}: ${actual} != ${expected}`);
@@ -19,8 +20,8 @@ renderer.resetTestPresentationConfig();
 assert.equal(renderer.testPresentationConfig,defaultTestPresentationConfig,"renderer reset must restore the canonical singleton");
 
 const targetFor=(presentation,id="same-id")=>presentation==="boxing_lanes"
-  ? {id,kind:/** @type {const} */("punch"),hand:/** @type {const} */("left"),family:/** @type {const} */("straight"),cell:null,cells:[],lane:/** @type {const} */("left"),beatCenterMs:CENTER_MS,direction:/** @type {const} */("right"),appearanceColor:APPEARANCE,judgement:/** @type {const} */("pending")}
-  : {id,kind:/** @type {const} */(presentation==="flow"?"flow":"punch"),hand:/** @type {const} */("left"),family:/** @type {const} */(presentation==="flow"?"flow":"straight"),cell:5,cells:[],lane:/** @type {const} */("left"),beatCenterMs:CENTER_MS,direction:/** @type {const} */("right"),appearanceColor:APPEARANCE,judgement:/** @type {const} */("pending")};
+  ? {id,kind:/** @type {const} */("punch"),hand:/** @type {const} */("left"),family:/** @type {const} */("straight"),cell:null,cells:[],lane:/** @type {const} */("left"),beatCenterMs:CENTER_MS,direction:/** @type {const} */("right"),appearanceColor:SONG_COLOR,judgement:/** @type {const} */("pending")}
+  : {id,kind:/** @type {const} */(presentation==="flow"?"flow":"punch"),hand:/** @type {const} */("left"),family:/** @type {const} */(presentation==="flow"?"flow":"straight"),cell:5,cells:[],lane:/** @type {const} */("left"),beatCenterMs:CENTER_MS,direction:/** @type {const} */("right"),appearanceColor:SONG_COLOR,judgement:/** @type {const} */("pending")};
 const frame=(presentation,nowMs,target)=>({presentation,nowMs,timingWindowBeforeMs:180,timingWindowAfterMs:LATE_MS,targets:[target]});
 const parts=(model,id="same-id")=>({icon:model.objects.find(entry=>entry.targetId===id&&entry.kind==="icon"),shadow:model.objects.find(entry=>entry.targetId===id&&entry.kind==="shadow"),label:model.objects.find(entry=>entry.targetId===id&&entry.kind==="feedback")});
 
@@ -32,7 +33,7 @@ for(const presentation of presentations){
     const sample=parts(buildGameplaySceneModel(frame(presentation,nowMs,pending)));
     assert.equal(sample.icon?.targetId,"same-id",`${presentation} preserves pending ID at ${nowMs}`);
     approximate(sample.icon?.position.z??NaN,(nowMs-CENTER_MS)*SPEED,`${presentation} pending target continues through the inclusive late window`);
-    assert.equal(sample.icon?.appearanceColor,APPEARANCE,`${presentation} pending target retains authored appearance`);
+    assert.equal(sample.icon?.appearanceColor,APPEARANCE,`${presentation} pending target retains its theme hand colour (song appearanceColor ignored)`);
     assert.equal(sample.icon?.whiteCore,undefined,`${presentation} pending target carries no white success-core after crossing (0.0.62 Option A)`);
     assert.equal(sample.shadow,undefined,`${presentation} pending beat emits no fake shadow`);
   }

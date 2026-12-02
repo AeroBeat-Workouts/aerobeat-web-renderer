@@ -1,14 +1,15 @@
 // @ts-check
 import assert from "node:assert/strict";
-import { buildGameplaySceneModel, defaultRendererTuning } from "../src/index.js";
+import { buildGameplaySceneModel, defaultRendererThemeTokens, defaultRendererTuning } from "../src/index.js";
 
 const CENTER_MS = 1000;
 const COMMIT_MS = 1181;
-const APPEARANCE = "#2468AC";
+// m5ix.22: the fill is the theme hand colour; the target's song appearanceColor is ignored.
+const APPEARANCE = defaultRendererThemeTokens.leftHandColor, SONG_COLOR = "#2468AC";
 const targetFor = (judgement, tier) => ({
   id: "tier-test", kind: "flow", hand: "left", family: "flow", cell: 5, cells: [],
   lane: "left", beatCenterMs: CENTER_MS, direction: "right",
-  appearanceColor: APPEARANCE, judgement, tier,
+  appearanceColor: SONG_COLOR, judgement, tier,
   ...(judgement === "hit" ? { feedbackProgress: 0 } : { missCommitMs: COMMIT_MS }),
 });
 const frame = (nowMs, target) => ({

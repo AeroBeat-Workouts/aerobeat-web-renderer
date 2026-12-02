@@ -101,6 +101,23 @@ const DEBUG_NORMAL_UNITS_PER_SECOND=3.5;
 const DEBUG_BOOST_UNITS_PER_SECOND=12;
 const DEBUG_MAX_DELTA_MS=100;
 const XR_HUD_CANVAS_WIDTH=1024,XR_HUD_CANVAS_HEIGHT=384,XR_HUD_WIDTH_METRES=1;
+/** Developer panel (athlete score dev mode): a monospace text panel to the right of the athlete's view. */
+const XR_DEV_PANEL_CANVAS_WIDTH=1024,XR_DEV_PANEL_CANVAS_HEIGHT=768,XR_DEV_PANEL_WIDTH_METRES=0.8,XR_DEV_PANEL_MAX_LINES=18,XR_DEV_PANEL_MAX_CHARS=72;
+/** Rig-local placement: 0.75 m right, 1.5 m up, 1.3 m ahead, turned 30 degrees to face the athlete. */
+const XR_DEV_PANEL_POSITION=Object.freeze({x:0.75,y:1.5,z:-1.3}),XR_DEV_PANEL_YAW_DEGREES=-30;
+/**
+ * Draw the developer panel: translucent dark rectangle, left-aligned monospace lines.
+ * @param {CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D} context
+ * @param {readonly string[]} lines
+ */
+function drawXrDevPanelCanvas(context,lines){
+  const width=XR_DEV_PANEL_CANVAS_WIDTH,height=XR_DEV_PANEL_CANVAS_HEIGHT,pad=24,size=30,step=40;
+  context.clearRect(0,0,width,height);
+  context.fillStyle="rgba(4,8,14,0.7)";context.fillRect(0,0,width,height);
+  context.strokeStyle="rgba(160,240,255,0.6)";context.lineWidth=4;context.strokeRect(2,2,width-4,height-4);
+  context.font=`${size}px ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace`;context.textAlign="left";context.textBaseline="top";
+  lines.forEach((line,index)=>{context.fillStyle=index===0?"#9ff1ff":"#e8f6ff";context.fillText(line,pad,pad+index*step,width-2*pad);});
+}
 /**
  * The 2D context of a HUD canvas, or null where 2D drawing is unavailable.
  * @param {HTMLCanvasElement|OffscreenCanvas} canvas
@@ -140,7 +157,7 @@ export class AeroPlayCanvasRenderer {
   constructor(options={}){
     this.serviceId=aeroPlayCanvasRendererServiceId;
     this.contextAttributes=options.contextAttributes??{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:false};
-    this.canvas=null;this.app=null;this.appStarted=false;this.cameraEntity=null;/** @type {import("playcanvas").Entity|null} Hosted mode: the gameplay world root under the host's XR rig. */ this.hostedWorldRoot=null;/** @type {{rig:import("playcanvas").Entity,parked:boolean,flat:{scale:number,anchor:{x:number,y:number,z:number},restore:{position:import("playcanvas").Vec3,euler:import("playcanvas").Vec3,fov:number},offUpdate:()=>void}|null,restore:{gammaCorrection:number,toneMapping:number,ambient:import("playcanvas").Color,exposure:number}}|null} */ this.hosted=null;this.fixedCamera=null;/** @type {{presenting:boolean,space:string|null,rig:any,fade?:any,onFrame:((info:{frame:unknown,timestampMs:number})=>void)|null,onEnd:(()=>void)|null,offUpdate:(()=>void)|null,offEnd:(()=>void)|null}|null} */ this.xr=null;/** @type {{lines:readonly string[],emphasis:"normal"|"countdown"}|null} */ this.xrHudRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrHud=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayHazardGlowLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.shadowReceiverLayer=null;this.pool=[];this.assetPools=new Map();this.assetPoolGeneration=-1;this.aftermathAssetPools=new Map();this.assetMaterials=new WeakMap();this.materialStates=new WeakMap();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.activeCount=0;this.overlayEntities=[];this.entityMaterials=new WeakMap();this.ownedMaterials=new Set();this.sliceVariantMaterials=new Map();this.materialUidCounter=0;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.shadowLightEntity=null;
+    this.canvas=null;this.app=null;this.appStarted=false;this.cameraEntity=null;/** @type {import("playcanvas").Entity|null} Hosted mode: the gameplay world root under the host's XR rig. */ this.hostedWorldRoot=null;/** @type {{rig:import("playcanvas").Entity,parked:boolean,flat:{scale:number,anchor:{x:number,y:number,z:number},restore:{position:import("playcanvas").Vec3,euler:import("playcanvas").Vec3,fov:number},offUpdate:()=>void}|null,restore:{gammaCorrection:number,toneMapping:number,ambient:import("playcanvas").Color,exposure:number}}|null} */ this.hosted=null;this.fixedCamera=null;/** @type {{presenting:boolean,space:string|null,rig:any,fade?:any,onFrame:((info:{frame:unknown,timestampMs:number})=>void)|null,onEnd:(()=>void)|null,offUpdate:(()=>void)|null,offEnd:(()=>void)|null}|null} */ this.xr=null;/** @type {{lines:readonly string[],emphasis:"normal"|"countdown"}|null} */ this.xrHudRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrHud=null;/** @type {{lines:readonly string[]}|null} */ this.xrDevPanelRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrDevPanel=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayHazardGlowLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.shadowReceiverLayer=null;this.pool=[];this.assetPools=new Map();this.assetPoolGeneration=-1;this.aftermathAssetPools=new Map();this.assetMaterials=new WeakMap();this.materialStates=new WeakMap();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.activeCount=0;this.overlayEntities=[];this.entityMaterials=new WeakMap();this.ownedMaterials=new Set();this.sliceVariantMaterials=new Map();this.materialUidCounter=0;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.shadowLightEntity=null;
     this.iconAtlasData=null;this.iconEntries=new Map();this.iconTexture=null;this.iconAtlasError=null;this.atlasRestorePending=false;
     /** Hosted-world lifecycle counters (m5ix.19): full builds, cheap reuses of a parked world, and own Applications created. */ this.hostedWorldBuilds=0;this.hostedWorldReuses=0;this.applicationsCreated=0;
     this.state="unsupported";this.contextLost=false;this.destroyed=false;this.errorMessage=null;this.frameCount=0;this.drawCount=0;this.contextRestoreCount=0;
@@ -228,7 +245,7 @@ export class AeroPlayCanvasRenderer {
     // A parked world whose host application was destroyed (e.g. the menu rebuilt for another theme) is only forgotten.
     if(this.hosted&&!this.app?.graphicsDevice){this.forgetHostedWorld();return this.detach();}
     this.stopHostedFlat();
-    if(this.hosted&&this.xr)this.finishXrPresentation(this.xr);else this.endXrPresentation();this.destroyXrHud();this.xrHudRequest=null;this.setDebugCameraEnabled(false);this.debugCameraAuthoringInputEnabled=true;
+    if(this.hosted&&this.xr)this.finishXrPresentation(this.xr);else this.endXrPresentation();this.destroyXrHud();this.xrHudRequest=null;this.destroyXrDevPanel();this.xrDevPanelRequest=null;this.setDebugCameraEnabled(false);this.debugCameraAuthoringInputEnabled=true;
     if(this.canvas){this.canvas.removeEventListener("webglcontextlost",this.onContextLost);this.canvas.removeEventListener("webglcontextrestored",this.onContextRestored);}
     this.destroyInstantiatedPools();this.destroyHazardGlow();this.destroyShadowLight();this.environmentOwner.dispose();this.environmentLoadPromise=null;this.gameplayAssetLoader.dispose();this.gameplayAssetLoadPromise=null;for(const material of this.ownedMaterials)material.destroy();this.ownedMaterials.clear();this.materialStates=new WeakMap();
     const app=this.app,hosted=this.hosted;this.removeGameplayLayers();if(hosted){const cam=this.cameraEntity?.camera;if(cam){cam.gammaCorrection=hosted.restore.gammaCorrection;cam.toneMapping=hosted.restore.toneMapping;}if(app){app.scene.ambientLight=hosted.restore.ambient;app.scene.exposure=hosted.restore.exposure;}try{this.hostedWorldRoot?.destroy();}catch{}}this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.appStarted=false;this.cameraEntity=null;this.pool=[];this.assetPools=new Map();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.overlayEntities=[];this.iconTexture=null;this.atlasRestorePending=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();this.cursorDiagnostics=Object.freeze({instanceCount:0,assetId:"athlete-marker/sphere-v1",roles:Object.freeze([]),depthTest:true,depthWrite:true});this.equipmentDiagnostics=Object.freeze({instanceCount:0,roles:Object.freeze([]),modes:Object.freeze([]),depthTest:true,depthWrite:false});
@@ -665,7 +682,7 @@ export class AeroPlayCanvasRenderer {
       state.offUpdate=()=>app.xr?.off("update",onUpdate);state.offEnd=()=>app.xr?.off("end",onEnd);
       // Hand the loop back to PlayCanvas: the instance no-op shadows AppBase.requestAnimationFrame.
       delete app.requestAnimationFrame;
-      const begin=(space,fallback)=>{state.space=space;camera.camera.startXr(pc.XRTYPE_VR,space,{callback:(error)=>{if(this.xr!==state)return;if(error){if(fallback){fallback(error);return;}this.finishXrPresentation(state);reject(error);return;}state.presenting=true;this.applyClearColor();this.syncXrHud();this.applyXrPerformance(true);resolve();}});};
+      const begin=(space,fallback)=>{state.space=space;camera.camera.startXr(pc.XRTYPE_VR,space,{callback:(error)=>{if(this.xr!==state)return;if(error){if(fallback){fallback(error);return;}this.finishXrPresentation(state);reject(error);return;}state.presenting=true;this.applyClearColor();this.syncXrHud();this.syncXrDevPanel();this.applyXrPerformance(true);resolve();}});};
       const space=options.spaceType??pc.XRSPACE_LOCALFLOOR;
       begin(space,space===pc.XRSPACE_LOCALFLOOR?()=>begin(pc.XRSPACE_LOCAL,null):null);
     });
@@ -681,7 +698,7 @@ export class AeroPlayCanvasRenderer {
     const onEnd=()=>this.finishXrPresentation(state);
     app.xr.on("update",onUpdate);app.xr.on("end",onEnd);
     state.offUpdate=()=>app.xr?.off("update",onUpdate);state.offEnd=()=>app.xr?.off("end",onEnd);
-    this.syncXrHud();this.applyXrPerformance(true);resolve();
+    this.syncXrHud();this.syncXrDevPanel();this.applyXrPerformance(true);resolve();
   }
   /**
    * Quest performance while presenting: fixed foveated rendering, a steady 72 Hz target and no
@@ -707,7 +724,7 @@ export class AeroPlayCanvasRenderer {
   parkHosted(){
     const hosted=this.hosted;if(!hosted||hosted.parked||this.destroyed)return this.describe();
     if(this.xr)this.finishXrPresentation(this.xr);
-    this.stopHostedFlat();this.xrHudRequest=null;if(this.xrHud)this.xrHud.entity.enabled=false;
+    this.stopHostedFlat();this.xrHudRequest=null;if(this.xrHud)this.xrHud.entity.enabled=false;this.xrDevPanelRequest=null;if(this.xrDevPanel)this.xrDevPanel.entity.enabled=false;
     this.clearSceneObjects();this.clearOverlayEntities();if(this.hazardGlowEntity)this.hazardGlowEntity.enabled=false;
     if(this.hostedWorldRoot)this.hostedWorldRoot.enabled=false;
     const cam=this.cameraEntity?.camera,ids=this.gameplayLayerIds();
@@ -729,7 +746,7 @@ export class AeroPlayCanvasRenderer {
   /** The host application is gone: drop the parked world's references without touching its (destroyed) objects. */
   forgetHostedWorld(){
     if(this.xr){this.xr.offUpdate?.();this.xr.offEnd?.();this.xr=null;}if(this.hosted?.flat){this.hosted.flat.offUpdate();}
-    this.xrHud=null;this.trackRamp=null;this.xrRigState=null;this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.cameraEntity=null;this.canvas=null;this.shadowLightEntity=null;this.shadowFloorEntity=null;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.gameplayHazardGlowLayer=null;this.shadowReceiverLayer=null;this.ownedMaterials.clear();this.assetPools=new Map();this.aftermathAssetPools=new Map();this.pool=[];this.feedbackPool=[];this.markerPool=[];this.equipmentPools=new Map();this.overlayEntities=[];this.gameplayAssetLoader.dispose();this.environmentOwner.dispose();
+    this.xrHud=null;this.xrDevPanel=null;this.trackRamp=null;this.xrRigState=null;this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.cameraEntity=null;this.canvas=null;this.shadowLightEntity=null;this.shadowFloorEntity=null;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.gameplayHazardGlowLayer=null;this.shadowReceiverLayer=null;this.ownedMaterials.clear();this.assetPools=new Map();this.aftermathAssetPools=new Map();this.pool=[];this.feedbackPool=[];this.markerPool=[];this.equipmentPools=new Map();this.overlayEntities=[];this.gameplayAssetLoader.dispose();this.environmentOwner.dispose();
   }
   /**
    * Flat hosted mode (m5ix.20, no XR): the host application's own "update" drives gameplay frames, and the host
@@ -800,6 +817,50 @@ export class AeroPlayCanvasRenderer {
     if(hud.drawnKey!==key){const context=xrHudContext(hud.canvas);if(context){drawXrHudCanvas(context,request.lines,request.emphasis);const pixels=context.getImageData(0,0,XR_HUD_CANVAS_WIDTH,XR_HUD_CANVAS_HEIGHT).data;hud.texture.lock().set(pixels);hud.texture.unlock();}hud.drawnKey=key;}
     hud.entity.enabled=true;
   }
+  /**
+   * Show (or hide with null) the developer text panel in VR (athlete score dev mode). It floats in the
+   * athlete's frame to the right of the view (rig-local 0.75, 1.5, -1.3 m, turned to face the athlete),
+   * 0.8 m wide, unlit, alpha blended, depth-test off; up to 18 left-aligned monospace lines of up to 72
+   * characters. Read only: drawing it changes nothing else. Drawn only while presenting; the texture is
+   * re-uploaded only when the text changes. Ending the session clears it.
+   * @param {{lines:string[]}|null} panel
+   */
+  setXrDevPanel(panel){
+    if(panel===null){this.xrDevPanelRequest=null;if(this.xrDevPanel)this.xrDevPanel.entity.enabled=false;return;}
+    if(typeof panel!=="object"||Array.isArray(panel))throw new TypeError("xr_dev_panel_invalid");
+    for(const key of Object.keys(panel))if(key!=="lines")throw new TypeError(`xr_dev_panel_unknown_field:${key}`);
+    const lines=panel.lines;
+    if(!Array.isArray(lines)||lines.length<1||lines.length>XR_DEV_PANEL_MAX_LINES||!lines.every((line)=>typeof line==="string"&&line.length<=XR_DEV_PANEL_MAX_CHARS))throw new TypeError("xr_dev_panel_lines_invalid");
+    this.xrDevPanelRequest=Object.freeze({lines:Object.freeze([...lines])});
+    this.syncXrDevPanel();
+  }
+  /** Create/update the developer panel quad for the current request; never runs outside VR presentation. */
+  syncXrDevPanel(){
+    const request=this.xrDevPanelRequest,rig=this.xr?.presenting?this.xr.rig:null;
+    if(!request||!rig||!this.app||this.destroyed){if(this.xrDevPanel)this.xrDevPanel.entity.enabled=false;return;}
+    if(!this.xrDevPanel){
+      /** @type {HTMLCanvasElement|OffscreenCanvas|null} */ let canvas=null;
+      if(typeof document!=="undefined"&&typeof document.createElement==="function"){canvas=document.createElement("canvas");canvas.width=XR_DEV_PANEL_CANVAS_WIDTH;canvas.height=XR_DEV_PANEL_CANVAS_HEIGHT;}
+      else if(typeof OffscreenCanvas!=="undefined")canvas=new OffscreenCanvas(XR_DEV_PANEL_CANVAS_WIDTH,XR_DEV_PANEL_CANVAS_HEIGHT);
+      if(!canvas)return;
+      const texture=new pc.Texture(this.app.graphicsDevice,{name:"aero-xr-dev-panel",width:XR_DEV_PANEL_CANVAS_WIDTH,height:XR_DEV_PANEL_CANVAS_HEIGHT,format:pc.PIXELFORMAT_RGBA8,mipmaps:true,minFilter:pc.FILTER_LINEAR_MIPMAP_LINEAR,magFilter:pc.FILTER_LINEAR,addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});
+      const material=new pc.StandardMaterial();material.name="aero-xr-dev-panel";material.useLighting=false;material.diffuse=new pc.Color(0,0,0);material.emissive=new pc.Color(1,1,1);material.emissiveMap=texture;material.opacityMap=texture;material.opacityMapChannel="a";material.blendType=pc.BLEND_NORMAL;material.depthTest=false;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.update();
+      const camera=this.cameraEntity?.camera,layer=camera?.layers.includes(pc.LAYERID_UI)?pc.LAYERID_UI:pc.LAYERID_WORLD;
+      const entity=new pc.Entity("aero-xr-dev-panel",this.app);entity.setLocalPosition(XR_DEV_PANEL_POSITION.x,XR_DEV_PANEL_POSITION.y,XR_DEV_PANEL_POSITION.z);entity.setLocalEulerAngles(0,XR_DEV_PANEL_YAW_DEGREES,0);
+      const quad=new pc.Entity("aero-xr-dev-panel-quad",this.app);quad.addComponent("render",{type:"plane",material,layers:[layer],castShadows:false,receiveShadows:false});
+      // Plane lies in XZ (+Y normal); +90 deg about X turns it upright facing +Z with the canvas top up.
+      quad.setLocalEulerAngles(90,0,0);quad.setLocalScale(XR_DEV_PANEL_WIDTH_METRES,1,XR_DEV_PANEL_WIDTH_METRES*XR_DEV_PANEL_CANVAS_HEIGHT/XR_DEV_PANEL_CANVAS_WIDTH);
+      for(const instance of quad.render?.meshInstances??[])instance.drawOrder=99999;
+      entity.addChild(quad);rig.addChild(entity);
+      this.xrDevPanel={entity,material,texture,canvas,drawnKey:""};
+    }
+    if(this.xrDevPanel.entity.parent!==rig)this.xrDevPanel.entity.reparent(rig);
+    const panel=this.xrDevPanel,key=request.lines.join("\n");
+    if(panel.drawnKey!==key){const context=xrHudContext(panel.canvas);if(context){drawXrDevPanelCanvas(context,request.lines);const pixels=context.getImageData(0,0,XR_DEV_PANEL_CANVAS_WIDTH,XR_DEV_PANEL_CANVAS_HEIGHT).data;panel.texture.lock().set(pixels);panel.texture.unlock();}panel.drawnKey=key;}
+    panel.entity.enabled=true;
+  }
+  /** Destroy the developer panel quad, its material and texture (the request is kept). */
+  destroyXrDevPanel(){const panel=this.xrDevPanel;if(!panel)return;this.xrDevPanel=null;try{panel.entity.destroy();}catch{}try{panel.material.destroy();}catch{}try{panel.texture.destroy();}catch{}}
   /** Destroy the HUD quad, its material and texture (the request is kept). */
   destroyXrHud(){const hud=this.xrHud;if(!hud)return;this.xrHud=null;try{hud.entity.destroy();}catch{}try{hud.material.destroy();}catch{}try{hud.texture.destroy();}catch{}}
   /**
@@ -832,10 +893,10 @@ export class AeroPlayCanvasRenderer {
     if(this.xr!==state)return;try{state.fade?.destroy();}catch{}this.applyXrPerformance(false);this.xr=null;this.xrRigState=null;if(this.trackRamp)this.trackRamp.entity.enabled=false;state.presenting=false;state.offUpdate?.();state.offEnd?.();
     const app=this.app,camera=this.cameraEntity;
     // Hosted: the HUD quad is only hidden (reused by the next run in the same scene).
-    if(state.hosted){this.xrHudRequest=null;if(this.xrHud)this.xrHud.entity.enabled=false;try{state.onEnd?.();}catch(error){console.error("xr end handler failed:",error);}return;}
+    if(state.hosted){this.xrHudRequest=null;if(this.xrHud)this.xrHud.entity.enabled=false;this.xrDevPanelRequest=null;if(this.xrDevPanel)this.xrDevPanel.entity.enabled=false;try{state.onEnd?.();}catch(error){console.error("xr end handler failed:",error);}return;}
     if(app){app.requestAnimationFrame=()=>{};if(app.frameRequestId){try{cancelAnimationFrame(app.frameRequestId);}catch{}app.frameRequestId=null;}}
     if(camera&&app){camera.reparent(app.root);}
-    this.destroyXrHud();this.xrHudRequest=null;
+    this.destroyXrHud();this.xrHudRequest=null;this.destroyXrDevPanel();this.xrDevPanelRequest=null;
     try{state.rig?.destroy();}catch{}
     if(app&&!this.destroyed){this.applySize();this.resetProductionCameraParallax();this.applyClearColor();}
     try{state.onEnd?.();}catch(error){console.error("xr end handler failed:",error);}
@@ -1523,7 +1584,7 @@ export class AeroPlayCanvasRenderer {
   manualTick(){if(!this.app)return;this.syncEnvironmentAnchor();if(this.atlasRestorePending&&this.iconAtlasData){this.createAtlasTexture();this.atlasRestorePending=false;}if(this.xr?.presenting||this.hosted){this.app.renderNextFrame=true;projectionReadyRenderers.add(this);return;}const now=globalThis.performance?.now?.()??Date.now();if(!this.appStarted){this.app.renderNextFrame=true;this.app.tick(now);this.app.start();this.appStarted=true;this.app.renderNextFrame=true;this.app.tick(now);}this.app.renderNextFrame=true;this.app.tick(now);projectionReadyRenderers.add(this);}
   applyClearColor(){if(this.hosted)return;const rgba=colorTokenToRgba(this.background.colors[0],[0,0,0,0]);this.cameraEntity.camera.clearColor=new pc.Color(rgba[0],rgba[1],rgba[2],this.xr?.presenting?1:this.background.kind==="solid"?rgba[3]:0);}
   getCapabilities(){const degradations=[];if(!this.app)degradations.push("playcanvas_unavailable");const assets=this.gameplayAssetLoader.describe();if(assets.state==="fallback")degradations.push(`gameplay_assets_fallback:${assets.fallbackReason??"unknown"}`);if(assets.state==="error")degradations.push("gameplay_assets_error");return Object.freeze({serviceId:aeroPlayCanvasRendererServiceId,playcanvas:Boolean(this.app),engineVersion:"2.21.4",exactContainerResize:true,dprAware:true,contextLossRecovery:true,alphaMaskIcons:Boolean(this.iconTexture),canonicalGameplayAssets:assets.state==="ready",manualRendering:true,secondAnimationFrame:false,liveTuning:true,maxDevicePixelRatio:this.tuning.dprCap,degradations:Object.freeze(degradations)});}
-  describe(){const activeIntentCount=new Set([...this.debugKeyboardIntents,...this.debugDomIntents]).size;return Object.freeze({serviceId:aeroPlayCanvasRendererServiceId,state:this.state,supported:Boolean(this.app),attached:Boolean(this.canvas&&this.app),contextLost:this.contextLost,destroyed:this.destroyed,frameCount:this.frameCount,drawCount:this.drawCount,contextRestoreCount:this.contextRestoreCount,viewportWidth:this.canvas?.width??0,viewportHeight:this.canvas?.height??0,widthCssPx:this.widthCssPx,heightCssPx:this.heightCssPx,devicePixelRatio:this.devicePixelRatio,renderScale:this.renderScale,themeId:this.themeId,themeVersion:this.themeVersion,themeHash:this.themeHash,gameplayTheme:this.gameplayTheme,tuningId:this.tuning.id,tuningVersion:this.tuning.version,tuningHash:this.tuning.hash,tuningRequiresRegeneration:false,visualProfile:this.visualProfile,visualProfileIdentity:this.visualProfile.identity,visualProfileSettings:this.visualProfile.settings,visualScalesId:[this.tuning.noteScaleFactor,this.tuning.obstacleScaleFactor,this.tuning.bombScaleFactor,this.tuning.markerScaleFactor].map((v)=>String(v)).join("|"),experimental:true,gameplayAssets:this.gameplayAssetLoader.describe(),environment:this.environmentOwner.describe(),sceneVisuals:this.sceneDiagnostics,cursors:this.cursorDiagnostics,equipment:this.equipmentDiagnostics,iconAtlasReady:Boolean(this.iconTexture),iconAtlasError:this.iconAtlasError,errorMessage:this.errorMessage,debugCameraEnabled:this.debugEnabled,debugListenerCount:this.debugListeners.length,debugCaptureMode:this.debugCaptureMode,debugCameraSpeedMode:this.debugGuiSpeedMode,debugCameraBoostActive:this.debugShiftActive||this.debugGuiSpeedMode==="boost",debugActiveIntentCount:activeIntentCount,pointerLockActive:Boolean(this.canvas&&typeof document!=="undefined"&&document.pointerLockElement===this.canvas),pooledEntityCount:this.pool.length,activeEntityCount:this.activeCount,engine:"playcanvas",engineVersion:"2.21.4",manualRendering:!this.xr?.presenting,hosted:Object.freeze({active:Boolean(this.hosted&&!this.hosted.parked),parked:Boolean(this.hosted?.parked),flat:Boolean(this.hosted?.flat),worldBuilds:this.hostedWorldBuilds,worldReuses:this.hostedWorldReuses}),applicationsCreated:this.applicationsCreated,xr:Object.freeze({presenting:Boolean(this.xr?.presenting),space:this.xr?.space??null,floor:this.xrFloor,trackJoin:this.currentXrTrackJoin(),hud:Object.freeze({visible:Boolean(this.xr?.presenting&&this.xrHud?.entity.enabled),lines:Object.freeze([...(this.xrHudRequest?.lines??[])])})})});}
+  describe(){const activeIntentCount=new Set([...this.debugKeyboardIntents,...this.debugDomIntents]).size;return Object.freeze({serviceId:aeroPlayCanvasRendererServiceId,state:this.state,supported:Boolean(this.app),attached:Boolean(this.canvas&&this.app),contextLost:this.contextLost,destroyed:this.destroyed,frameCount:this.frameCount,drawCount:this.drawCount,contextRestoreCount:this.contextRestoreCount,viewportWidth:this.canvas?.width??0,viewportHeight:this.canvas?.height??0,widthCssPx:this.widthCssPx,heightCssPx:this.heightCssPx,devicePixelRatio:this.devicePixelRatio,renderScale:this.renderScale,themeId:this.themeId,themeVersion:this.themeVersion,themeHash:this.themeHash,gameplayTheme:this.gameplayTheme,tuningId:this.tuning.id,tuningVersion:this.tuning.version,tuningHash:this.tuning.hash,tuningRequiresRegeneration:false,visualProfile:this.visualProfile,visualProfileIdentity:this.visualProfile.identity,visualProfileSettings:this.visualProfile.settings,visualScalesId:[this.tuning.noteScaleFactor,this.tuning.obstacleScaleFactor,this.tuning.bombScaleFactor,this.tuning.markerScaleFactor].map((v)=>String(v)).join("|"),experimental:true,gameplayAssets:this.gameplayAssetLoader.describe(),environment:this.environmentOwner.describe(),sceneVisuals:this.sceneDiagnostics,cursors:this.cursorDiagnostics,equipment:this.equipmentDiagnostics,iconAtlasReady:Boolean(this.iconTexture),iconAtlasError:this.iconAtlasError,errorMessage:this.errorMessage,debugCameraEnabled:this.debugEnabled,debugListenerCount:this.debugListeners.length,debugCaptureMode:this.debugCaptureMode,debugCameraSpeedMode:this.debugGuiSpeedMode,debugCameraBoostActive:this.debugShiftActive||this.debugGuiSpeedMode==="boost",debugActiveIntentCount:activeIntentCount,pointerLockActive:Boolean(this.canvas&&typeof document!=="undefined"&&document.pointerLockElement===this.canvas),pooledEntityCount:this.pool.length,activeEntityCount:this.activeCount,engine:"playcanvas",engineVersion:"2.21.4",manualRendering:!this.xr?.presenting,hosted:Object.freeze({active:Boolean(this.hosted&&!this.hosted.parked),parked:Boolean(this.hosted?.parked),flat:Boolean(this.hosted?.flat),worldBuilds:this.hostedWorldBuilds,worldReuses:this.hostedWorldReuses}),applicationsCreated:this.applicationsCreated,xr:Object.freeze({presenting:Boolean(this.xr?.presenting),space:this.xr?.space??null,floor:this.xrFloor,trackJoin:this.currentXrTrackJoin(),hud:Object.freeze({visible:Boolean(this.xr?.presenting&&this.xrHud?.entity.enabled),lines:Object.freeze([...(this.xrHudRequest?.lines??[])])}),devPanel:Object.freeze({visible:Boolean(this.xr?.presenting&&this.xrDevPanel?.entity.enabled),lines:Object.freeze([...(this.xrDevPanelRequest?.lines??[])])})})});}
   destroy(){if(this.destroyed)return this.describe();this.destroyed=true;this.detach();this.iconEntries.clear();this.iconAtlasData=null;this.state="destroyed";return this.describe();}
   fail(error){this.state="error";this.errorMessage=error instanceof Error?error.message:"Renderer operation failed";}
 }

@@ -215,7 +215,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
 // aerobeat-web-assembly-m5ix.4: in-world VR HUD input contract (no XR session in node).
 {
   const renderer=createAeroPlayCanvasRenderer();
-  assert.deepEqual(renderer.describe().xr,{presenting:false,space:null,floor:null,trackJoin:null,hud:{visible:false,lines:[]}},"flat mode exposes a hidden, empty HUD and no track join");
+  assert.deepEqual(renderer.describe().xr,{presenting:false,space:null,floor:null,trackJoin:null,hud:{visible:false,lines:[]},devPanel:{visible:false,lines:[]}},"flat mode exposes a hidden, empty HUD and dev panel, and no track join");
   renderer.setXrHud(null);
   renderer.setXrHud({lines:["3"],emphasis:"countdown"});
   assert.deepEqual(renderer.describe().xr.hud,{visible:false,lines:["3"]},"a HUD request outside VR is retained but never shown");
@@ -225,6 +225,22 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   renderer.setXrHud(null);assert.deepEqual(renderer.describe().xr.hud,{visible:false,lines:[]});
   renderer.destroy();
   console.log("VR HUD input contract passed.");
+}
+
+// aerobeat-web-assembly-3r8t.6: VR developer panel input contract (athlete score dev mode; no XR session in node).
+{
+  const renderer=createAeroPlayCanvasRenderer();
+  renderer.setXrDevPanel(null);
+  const lines=Array.from({length:18},(_,i)=>`line ${i} `.padEnd(72,"."));
+  renderer.setXrDevPanel({lines});
+  assert.deepEqual(renderer.describe().xr.devPanel,{visible:false,lines},"a dev panel request outside VR is retained but never shown");
+  assert.equal(renderer.xrDevPanel,null,"no dev panel quad is created outside VR presentation");
+  assert.deepEqual(renderer.describe().xr.hud,{visible:false,lines:[]},"the dev panel leaves the HUD alone");
+  for(const bad of[undefined,"x",[],{},{lines:[]},{lines:Array(19).fill("a")},{lines:["x".repeat(73)]},{lines:[1]},{lines:["ok"],extra:true}])assert.throws(()=>renderer.setXrDevPanel(/** @type {never} */(bad)),TypeError,"bad dev panel shapes throw TypeError");
+  assert.deepEqual(renderer.describe().xr.devPanel.lines,lines,"a rejected dev panel update leaves the previous request intact");
+  renderer.setXrDevPanel(null);assert.deepEqual(renderer.describe().xr.devPanel,{visible:false,lines:[]});
+  renderer.destroy();
+  console.log("VR developer panel input contract passed.");
 }
 
 // aerobeat-web-assembly-m5ix.22: theme gameplay colours (setGameplayTheme) and the VR track join (setXrFloor + rig hitPlaneDistanceM).

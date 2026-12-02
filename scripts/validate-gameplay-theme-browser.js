@@ -125,11 +125,11 @@ try{
     cam.setLocalPosition(0,1.6,.15);cam.setLocalEulerAngles(-38,0,0);await frame();shots["vr-athlete"]=canvas.toDataURL("image/png");
     cam.setLocalPosition(2.4,.9,-1.6);cam.setLocalEulerAngles(-16,72,0);await frame();shots["vr-side"]=canvas.toDataURL("image/png");
     // Rig material: the ramp uses the theme playfield colour like the track glass.
-    const rampColor=[ramp.material.diffuse.r,ramp.material.diffuse.g,ramp.material.diffuse.b],rampOpacity=ramp.material.opacity,rampDepthWrite=ramp.material.depthWrite;
+    const rampColor=[ramp.material.diffuse.r,ramp.material.diffuse.g,ramp.material.diffuse.b],rampOpacity=ramp.material.opacity,rampDepthWrite=ramp.material.depthWrite;const layer=[...(ramp.entity.render?.layers??[])],worldLayer=pc.LAYERID_WORLD;
     // Ending the session hides the ramp and clears the join.
     await renderer.endXrPresentation();const afterEnd={trackJoin:renderer.describe().xr.trackJoin,rampEnabled:Boolean(renderer.trackRamp?.entity.enabled)};
     renderer.parkHosted();renderer.destroy();app.destroy();canvas.remove();
-    return{join,positions,rigVertices,trackNear,bands,shots,rampColor,rampOpacity,rampDepthWrite,afterEnd,presenting:describe.xr.presenting,floor:describe.xr.floor,layer:ramp?.entity.render.layers};
+    return{join,positions,rigVertices,trackNear,bands,shots,rampColor,rampOpacity,rampDepthWrite,afterEnd,presenting:describe.xr.presenting,floor:describe.xr.floor,layer,worldLayer};
   });
   const vrShots=[];for(const [name,png] of Object.entries(vr.shots))vrShots.push(await savePng(name,png));
   const close=(a,b,m,t=1e-4)=>assert.ok(Math.abs(a-b)<=t,`${m}: ${a} != ${b}`);
@@ -148,7 +148,7 @@ try{
   close(vr.rigVertices[2][0],.6,"ramp bottom half width (m)");close(vr.rigVertices[3][0],-.6,"ramp bottom half width (m)");
   assert.ok(vr.bands.length>0&&vr.bands.every((z)=>z<=j.nearZ+1e-9),"guidance bands stop at the track near end");
   assert.deepEqual(vr.rampColor.map((v)=>Math.round(v*255)),[0x70,0x40,0xE0],"ramp uses the playfield colour");close(vr.rampOpacity,.52,"ramp uses the glass opacity");assert.equal(vr.rampDepthWrite,false);
-  assert.deepEqual(vr.afterEnd,{trackJoin:null,rampEnabled:false},"ending XR hides the ramp");
+  assert.deepEqual(vr.layer,[vr.worldLayer],"ramp in the World layer");assert.deepEqual(vr.afterEnd,{trackJoin:null,rampEnabled:false},"ending XR hides the ramp");
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({flat:{flow:f.flow.notes.map((n)=>[n.id,n.changed]),boxing:f.boxing.notes.map((n)=>[n.id,n.changed]),track:f.track.changed},vr:{join:vr.join,rigBottom:vr.rigVertices.slice(2)},screenshots:[...flatShots,...vrShots]}));
   console.log("ORACLE gameplay-theme PASS (note fills follow the theme, appearanceColor ignored, track tint follows playfieldColor, flat geometry unchanged by setXrFloor; VR ramp from the track near end onto the floor's north edge)");

@@ -6,6 +6,8 @@ import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerob
 /** @typedef {Readonly<{mode:'flow'|'boxing',head:Readonly<{x:number,y:number,z:number,orientation?:Readonly<{x:number,y:number,z:number,w:number}>}>,equipmentPoses:ReadonlyArray<import('@aerobeat/web-contracts/equipment-pose-contracts').AeroResolvedEquipmentPose>,opacity:number}>} GhostFrame */
 // Presentation-only companion placement, independent of recording/calibration and all judge geometry.
 const presentationOffset=Object.freeze({x:-3.3,y:-.3,z:-1.5});
+// Calibrated XR eyes sit much closer than the flat camera; retain the same lateral lane gap.
+const xrPresentationOffset=Object.freeze({x:-3.3,y:-.3,z:-4.5});
 const presentationScale=.6;
 /** @param {unknown} value @param {string[]} keys */
 function exact(value,keys){return typeof value==="object"&&value!==null&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));}
@@ -57,6 +59,8 @@ export class GhostActor {
     if(frame.opacity===0){this.hide();return;}
     if(!this.root)this.create(app,worldRoot);
     const root=/** @type {pc.Entity} */(this.root),material=/** @type {pc.ShaderMaterial} */(this.material),h=judgeToPresentationPoint(frame.head),x=h.x,y=h.y,z=frame.head.z;
+    const offset=app.xr?.active?xrPresentationOffset:presentationOffset;
+    root.setLocalPosition(offset.x,offset.y,offset.z);
     // Fixed neutral proportions preserve the 1-WU grid pitch; no claim of tracked legs.
     this.pose(0,[x,y,z],[.40,.52,.34]);if(frame.head.orientation){const q=frame.head.orientation;this.parts[0].setLocalRotation(q.x,q.y,q.z,q.w);}this.pose(1,[x,y-.36,z],[.20,.22,.20]);this.pose(2,[x,y-.87,z],[.78,.90,.36]);this.pose(3,[x,y-1.47,z],[.60,.38,.36]);
     for(let side=0;side<2;side++){
@@ -74,7 +78,7 @@ export class GhostActor {
     material.setParameter("u_opacity",frame.opacity);material.setParameter("u_bandSpacing",.58*root.getWorldTransform().getScale(new pc.Vec3()).y);root.enabled=true;this.visible=true;this.mode=frame.mode;
   }
   hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;}
-  describe(){return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length,materialCount:this.material?1:0,pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled).length:0,presentationOffsetWorldUnits:presentationOffset,presentationScale});}
+  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length,materialCount:this.material?1:0,pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled).length:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
   destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];}
   /** Host has already destroyed its graphics resources. Drop references only. */
   forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;}

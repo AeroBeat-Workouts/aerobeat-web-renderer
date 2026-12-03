@@ -1,10 +1,10 @@
 # Approved A ghost renderer
 
-Status: consumed renderer789a9a3 unchanged. Parent actual-PB screenshot raises visibility failure over the real photosphere. Direct actual-built head1.7/.65 reproduction draws full actor and contradicts layer/default-framing hypotheses. Need actual-PB screenshot-time opacity/camera facts before a demonstrated renderer fix; see 2026-12-03-ghost-actual-scene-debug.md. No push authorized. Bead: aerobeat-web-renderer-514.
+Status: parent supplied actual retained-PB XR clipping at full opacity. Real IWER before-edit counterfactual demonstrates the fixed flat offset clips XR; XR-only rootZ-4.5 brings full actor/equipment inside both eyes beside lane. Minimal actor-only selection implemented; unchanged flat/frame/lifecycle checks pass. Focused source-native IWER Flow/Boxing regression passes at actual-PB1440x1200, including exact flat-return clearing and full both-eye bounds; ready for additive commit and parent rebuild. See 2026-12-03-ghost-xr-framing.md. Consumed789 immutable; no push authorized. Bead: aerobeat-web-renderer-514.
 Owner: renderer Lead worker 5760798a-e7ce-4614-9d15-8acad3746955. Parent assembly Bead: aerobeat-web-assembly-7s3p.
 
 ## Current action
-Diagnose the actual-PB visibility discrepancy without editing consumed789. Actual loaded-scene direct stage+manualTick proves full actor with photosphere and correct layer order. Parent owns PB rerun; collect actual shader opacity/camera/FOV/layers at failure, then apply only a demonstrated additive renderer correction. Canonical checkout remains untouched.
+Finish focused source-native IWER regression for the demonstrated XR clipping fix; commit additive clean HEAD without push or amend. Parent owns consumer rebuild/repin and actual retained-PB recapture. Canonical/shared source remains untouched.
 
 ## References and contract
 Parent: /home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.plans/2026-12-03-ghosts-runtime.md

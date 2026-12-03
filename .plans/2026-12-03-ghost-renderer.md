@@ -1,10 +1,10 @@
 # Approved A ghost renderer
 
-Status: parent inspected and accepted revised default-camera framing. Observed cyan faintness corrected and captured at assembly maximum opacity 0.65; combined head/placement/visibility followup ready atop 639422d. No push authorized. Bead: aerobeat-web-renderer-514.
+Status: consumed renderer789a9a3 unchanged. Parent actual-PB screenshot raises visibility failure over the real photosphere. Direct actual-built head1.7/.65 reproduction draws full actor and contradicts layer/default-framing hypotheses. Need actual-PB screenshot-time opacity/camera facts before a demonstrated renderer fix; see 2026-12-03-ghost-actual-scene-debug.md. No push authorized. Bead: aerobeat-web-renderer-514.
 Owner: renderer Lead worker 5760798a-e7ce-4614-9d15-8acad3746955. Parent assembly Bead: aerobeat-web-assembly-7s3p.
 
 ## Current action
-Hand off the revised visible-placement candidate for parent inspection and assembly integration. Commit owned files in this detached sparse worktree; do not push. Canonical checkout remains untouched.
+Diagnose the actual-PB visibility discrepancy without editing consumed789. Actual loaded-scene direct stage+manualTick proves full actor with photosphere and correct layer order. Parent owns PB rerun; collect actual shader opacity/camera/FOV/layers at failure, then apply only a demonstrated additive renderer correction. Canonical checkout remains untouched.
 
 ## References and contract
 Parent: /home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.plans/2026-12-03-ghosts-runtime.md

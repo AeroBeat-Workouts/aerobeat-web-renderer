@@ -40,6 +40,23 @@ for(const mode of ["flow","boxing"]){
     }
   }
 }
+const xrFrames=[];
+for(const mode of ["flow","boxing"]){
+  for(const orientation of [{x:0,y:0,z:0,w:1},equipmentEulerDegreesToQuaternion({x:15,y:70,z:-10})]){
+    const input=structuredClone(frame(mode));input.head.orientation={...orientation};
+    const result=normalizeGhostFrame(input);
+    assert.ok(result);
+    assert.deepEqual(result.head,input.head,"XR head quaternion must be retained without synthesis or conversion");
+    assert.notEqual(result.head.orientation,input.head.orientation,"XR quaternion must be copied");
+    assert.ok(Object.isFrozen(result.head.orientation),"XR quaternion snapshot must be frozen");
+    input.head.orientation.x=99;
+    assert.deepEqual(result.head.orientation,orientation,"caller mutation must not change XR quaternion snapshot");
+    xrFrames.push({...frame(mode),head:{...frame(mode).head,orientation:{...orientation}}});
+    validCases++;
+  }
+}
+assert.equal(Object.hasOwn(normalizeGhostFrame(frame()).head,"orientation"),false,
+  "webcam head without orientation must stay orientation-free");
 const mutable=structuredClone(frame());
 const snapshot=normalizeGhostFrame(mutable);
 assert.ok(snapshot);
@@ -68,6 +85,13 @@ for(const key of ["mode","head","equipmentPoses","opacity"]){
 invalid("extra frame key",{...base,score:10});
 for(const mode of [null,"boxing_lanes","FLOW",1])invalid("invalid mode",{...base,mode});
 for(const head of [null,[],{x:1,y:2},{...base.head,w:1}])invalid("invalid head shape",{...base,head});
+for(const orientation of [undefined,null,[],{},
+  {x:0,y:0,z:0},{x:0,y:0,z:0,w:1,extra:0},
+  {x:0,y:0,z:0,w:0},{x:0,y:0,z:0,w:2},
+  {x:0,y:0,z:0,w:-2},{x:0,y:0,z:0,w:"1"},
+  {x:NaN,y:0,z:0,w:1},{x:0,y:Infinity,z:0,w:1}])
+  invalid("malformed/non-normalized head orientation",{...base,head:{...base.head,orientation}});
+invalid("unknown head key with orientation",{...base,head:{...base.head,orientation:{x:0,y:0,z:0,w:1},yaw:0}});
 for(const key of ["x","y","z"]){
   for(const value of [NaN,Infinity,-Infinity,"1",null])
     invalid(`non-finite/non-number head ${key}`,{...base,head:{...base.head,[key]:value}});
@@ -94,8 +118,10 @@ for(const {name,value} of bad)assert.throws(()=>normalizeGhostFrame(value),TypeE
 const actor=new GhostActor();
 const initialActor=actor.describe();
 const emptyGhost={visible:false,mode:null,actorCount:0,pooledActorCount:0,
-  meshCount:0,materialCount:0,pooledPartCount:0,visiblePartCount:0,lateralOffsetWorldUnits:-7};
+  meshCount:0,materialCount:0,pooledPartCount:0,visiblePartCount:0,
+  presentationOffsetWorldUnits:{x:-3.3,y:-.3,z:-1.5},presentationScale:.6};
 assert.deepEqual(initialActor,emptyGhost,"new actor exposes only bounded, empty diagnostics");
+assert.ok(Object.isFrozen(initialActor.presentationOffsetWorldUnits),"presentation offset diagnostics must be frozen");
 actor.setFrame(null,null,normalizeGhostFrame(frame("flow",0)));
 assert.deepEqual(actor.describe(),emptyGhost,"zero opacity must not allocate graphics resources");
 actor.hide();assert.deepEqual(actor.describe(),initialActor,"hide before allocation is idempotent");
@@ -114,6 +140,10 @@ renderer.setGhostFrame(null);assertDetached("null detached frame creates no acto
 for(const mode of ["flow","boxing"]){
   renderer.setGhostFrame(frame(mode));
   assertDetached(`${mode} detached frame stays hidden without allocating a pool`);
+}
+for(const xrFrame of xrFrames){
+  renderer.setGhostFrame(xrFrame);
+  assertDetached("XR head orientation detached staging stays hidden without allocating");
 }
 for(const {name,value} of bad){
   assert.throws(()=>renderer.setGhostFrame(value),TypeError,`facade rejects ${name}`);

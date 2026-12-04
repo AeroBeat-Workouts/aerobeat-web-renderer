@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import * as pc from 'playcanvas';
 import { createAeroPlayCanvasRenderer } from '../src/index.js';
 import { createTransitionCueTimeline } from '../src/transition-cue-model.js';
 import { TransitionSignComponent } from '../src/transition-sign-component.js';
@@ -11,6 +12,37 @@ const expected=vm.runInNewContext(reference.slice(reference.indexOf('const saber
 assert.equal(JSON.stringify({saberPath,gloveSource,footPaths,arrowSource}),expected);
 assert.deepEqual(Object.values(transitionLabels),['FLOW','BOXING','TURN LEFT','TURN RIGHT','SWITCH STANCE']);
 assert.deepEqual(transitionPalettes,{aqua:['#39dcff','#ff639c','#101c2c'],winter:['#dcefff','#e9ca86','#10243d'],newyear:['#ffd972','#f79cc9','#251c39']});
+// Invoke the real private mesh builder, recording GPU-bound float32 colors only.
+// No public test API and no parallel renderer; production tint order is exercised.
+{
+ const source=readFileSync(new URL('../src/transition-sign-component.js',import.meta.url),'utf8');
+ const start=source.indexOf('function frameMesh('),end=source.indexOf('\n}',start)+2;
+ assert.ok(start>=0&&end>start);
+ class RecordedMesh{setPositions(v){this.positions=v;}setColors(c){this.colors=new Float32Array(c);}update(){}}
+ const frameMesh=vm.runInNewContext(source.slice(start,end)+';frameMesh',{pc:{Color:pc.Color,Mesh:RecordedMesh,PRIMITIVE_TRIANGLES:pc.PRIMITIVE_TRIANGLES},transitionPalettes});
+ for(const [theme,palette]of Object.entries(transitionPalettes)){
+  const n=theme==='aqua'?72:theme==='winter'?6:4,expected=[];
+  const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+  const shade=(rgb,f)=>rgb.map(v=>v*f),emit=(color,count)=>{for(let i=0;i<count;i++)expected.push(color);};
+  for(const front of[shade(rgb(palette[0]),.65),rgb(palette[2]),shade(rgb(palette[0]),.3),rgb(palette[2])]){
+   for(let i=1;i<n-1;i++){emit(front,3);emit(shade(front,.6),3);}emit(shade(front,.48),6*n);
+  }
+  const mesh=frameMesh(undefined,theme);assert.equal(mesh.positions.length,expected.length*3);assert.equal(mesh.colors.length,expected.length*4);
+  expected.forEach((srgb,index)=>{
+   for(let channel=0;channel<3;channel++){
+    const linear=mesh.colors[index*4+channel],wanted=srgb[channel];
+    assert.ok(Math.abs(linear-Math.pow(wanted,2.2))<1e-7,`${theme} vertex${index} channel${channel}: decode AFTER final V6 tint`);
+    // Exact installed GLSL GAMMA_SRGB output, including its epsilon.
+    assert.equal(Math.round(Math.pow(linear+1e-7,1/2.2)*255),Math.round(wanted*255),`${theme} shaded display-byte roundtrip`);
+   }
+   assert.equal(mesh.colors[index*4+3],1);
+  });
+  if(theme==='aqua'){
+   const firstPlateVertex=(12*n-12)*4;
+   assert.deepEqual(Array.from(mesh.colors.slice(firstPlateVertex,firstPlateVertex+3),v=>Math.round(Math.pow(v+1e-7,1/2.2)*255)),[16,28,44],'opaque Aqua plate returns approved display bytes');
+  }
+ }
+}
 const renderer=createAeroPlayCanvasRenderer();assert.deepEqual(renderer.transitionCueTimeline.cues,[]);
 const timeline=[{id:'box',kind:'boxing',startMs:1000,endMs:4000}];renderer.setTransitionCueTimeline(timeline);const retained=renderer.transitionCueTimeline;assert.throws(()=>renderer.setTransitionCueTimeline([{...timeline[0],endMs:0}]));assert.equal(renderer.transitionCueTimeline,retained);
 let hidden=0,disposed=0;renderer.transitionSign={hide(){hidden++;},dispose(){disposed++;}};
@@ -30,4 +62,4 @@ try{
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
 }finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;}
-console.log('PASS native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');
+console.log('PASS final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');

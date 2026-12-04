@@ -22,6 +22,45 @@ Design truth: assembly `.plans/mockups/transition-cue-v6.html` at `8a155b34addee
 
 Parent confirms c67's normal bridge consumes real session.timelinePositionMs. A sign-only turn is insufficient. Add optional `frame.gameplayLaneFrame={pivot:{x,y,z},yawDegrees}` in presentation coordinates. One dedicated gameplayLaneRoot transforms actual notes, track, render equipment, cursors, feedback and the sign about the calibrated body pivot. Background/environment/worldRoot/camera/XR rig stay fixed. Positive PlayCanvas Y yaw turns canonical -Z toward left -X. All input poses are lane-local, not pre-rotated into fixed world. Assembly alone owns headed calibration and SDK heading time. Omitted frame resets identity. Replace the earlier sign-only hook with this one native hook; normal bridge must not double-apply any heading. Relevant source regression checks real PlayCanvas entity matrices at90degrees, aligned target/track/equipment, unchanged background/camera/rig, seek/reset, and parent-owned actual normal browser QA.
 
+## Frame color diagnosis —15:44 ET, before code changes
+
+### Exact observed failure and expected behavior
+
+Parent's actual normal0d5/genuine BOXING paused GPU sample at(640,244) inside the opaque Aqua plate is RGBA(72,93,115,255), not approved #101c2c=(16,28,44,255). This pixel observation is parent-reported; this source worker has not rerun a browser. Native ink comparison in `.mixed-direction-plan/.tmp/engine-review-0d5cbdfc-live-capture/v6-native-comparison.json` reports17changed pixels/1048576=.0016212463%, so native artwork already passes its5% tolerance. Required behavior: retain V6's final display-space palette AND its .65/.6/.48 shaded faces without altering global camera, ink, geometry, placement or timing.
+
+### Execution path and most likely root cause
+
+Real authored cue → facade.syncTransitionSign → component.update → private frameMesh. frameMesh parses hex into display/sRGB-normalized floats, applies V6 display-space prism tint factors, then triangle pushes those final display values directly into vertex colors. The unlit frame StandardMaterial has emissiveVertexColor=true. Hosted facade lines252/774 set GAMMA_SRGB, TONEMAP_LINEAR and exposure1. PlayCanvas GLSL gammaCorrectOutput applies pow(linear+0.0000001,1/2.2). Thus it treats the already-encoded display colors as linear and encodes them again. pow([16,28,44]/255,1/2.2)*255 rounds to exactly the observed(72,93,115). This deterministic agreement identifies missing vertex input decoding, not a palette error. Installed pc.Color.linear explicitly computes component^2.2; that is the matching engine input conversion.
+
+### Alternative hypotheses and previous fixes
+
+1. Wrong native icon/Canvas palette: contradicted by exact native token source and passing ink comparison. Do not change it.
+2. Lighting/exposure: contradicted by unlit frame, linear tone mapping/exposure1 and exact gamma prediction. Do not alter the whole scene.
+3. Screenshot compression or alpha blending: lower likelihood; parent sampled an opaque plate and the three channels match output encoding. Actual corrected GPU readback will distinguish this.
+No frame-color corrective code has previously been attempted. Earlier source tests checked exact input tokens/poses but did not exercise color-space encoding through the frame mesh; that missing regression allowed the bug.
+
+### Unknowns, minimal reproduction and proposed verification
+
+Parent still owns actual GPU readback after repin/build, all five real states and real Aqua. Winter/NewYear remain untested in engine. Minimal reproduction: normal private game → genuine15e09 import/Start → pause BOXING cue → sample the unobscured plate. Before changing code, the source regression will execute the actual private frameMesh function with recorded Mesh storage and real pc.Color, inspecting all prism face colors. Assert decoded inputs and matching gamma-output roundtrip, including float32 vertex storage and every V6 shade applied BEFORE decoding. Old direct-emission source must fail. No browser or whole-project suite in this worker.
+
+### Recommended fix and debugging record
+
+Convert each FINAL shaded triangle RGB through pc.Color.linear immediately before vertex emission. Keep alpha1 and all other data unchanged. Use the existing source regression script/recorded adapter style, no new facade API or framework. Then relevant focused Node test, source type check, syntax/diff, minimal commit/push. Parent repins/builds and checks actual GPU plate(16,28,44) and all five events; source pass is not that GPU verdict. Spark wrapper stays unchanged and has NO GO.
+
+Problem: themed native frame too bright.
+Observed symptom: opaque Aqua #101c2c becomes(72,93,115).
+Root cause: display-encoded tinted vertex colors supplied as linear emissive input, then gamma-encoded again.
+Evidence: frameMesh10–14, unlit material28, facade252/774, installed Color.linear and gamma shader, exact parent pixel prediction.
+Failed approaches: none; previous source token tests omitted actual mesh encoding.
+Corrective action: decode final tinted RGB at triangle emission, not before shading.
+Verification test: all-theme actual private frameMesh emitted values and output roundtrip; parent actual Aqua GPU sample afterward.
+Related files/components: transition-sign-component.js and validate-transition-sign-source.js only, plus this plan.
+Remaining uncertainty: corrected actual GPU and five-state output pending parent-owned build/QA.
+
+### Corrective result —15:49 ET
+
+Only triangle RGB emission now uses pc.Color.linear AFTER all original V6 display-space tint operations. Palette/native Canvas, material, geometry and frame/lane/timing are untouched. Existing focused script invokes private production frameMesh through its recorded adapter with real pc.Color and float32 vertex storage:3792vertices across all3source themes, every front/back/side shade, exact output-byte roundtrips, Aqua opaque plate(16,28,44), alpha1. New test failed against unchanged old source at aqua vertex0 channel0, then PASS with the fix. Focused source lifecycle/art test, affected source check:types, both changed JS syntax checks and git diff --check PASS. These are source-only results; no browser, whole-project test, Spark wrapper change or GO. Parent next repins this source/builds and verifies actual Aqua GPU plate and all five events. Winter/NewYear remain untested in engine. Source Bead stays open pending actual QA.
+
 ## Status
 
 Before-code checkpoint `f1613a4` pushed. README read; no renderer AGENTS.md found. Worktree detached and isolated. Implementation complete: prepared timeline/pose module, native artwork, merged native prism frame and one reused texture, normal facade wiring, lifecycle cleanup and docs. Ordinary coder d7ff06db-3a13-4662-b3e2-bf5ec48ab8ef was verified running and delivered only pure timeline/poses/tests; main worker integrated and verified. No additional reviewers or proof framework.

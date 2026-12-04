@@ -227,6 +227,26 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   console.log("VR HUD input contract passed.");
 }
 
+// Owned XR canvases intentionally read pixels after each changed text key.
+// Exercise the production sync methods at canvas/texture boundaries, without a GPU.
+{
+  const renderer=createAeroPlayCanvasRenderer(),prototype=Object.getPrototypeOf(renderer);renderer.destroy();
+  for(const [method,slot,request] of [["syncXrHud","xrHud","xrHudRequest"],["syncXrDevPanel","xrDevPanel","xrDevPanelRequest"]]){
+    let reads=0,acquisitions=0,uploads=0;const uploaded=new Uint8Array(4),rig=new pc.Entity(),entity=new pc.Entity();rig.addChild(entity);
+    const context={clearRect(){},fillRect(){},strokeRect(){},beginPath(){},moveTo(){},arcTo(){},closePath(){},fill(){},fillText(){},getImageData(x,y,width,height){assert.equal(x,0);assert.equal(y,0);assert.ok(width>0&&height>0);return{data:new Uint8ClampedArray([++reads,2,3,255])};}};
+    const canvas={getContext(id,options){assert.equal(id,"2d");assert.deepEqual(options,{willReadFrequently:true},`${method}: request readback-optimized context from first acquisition`);acquisitions++;return context;}};
+    const state={app:{},destroyed:false,xr:{presenting:true,rig},[slot]:{entity,canvas,texture:{lock(){return uploaded;},unlock(){uploads++;}},drawnKey:""}};
+    for(const [index,text] of ["Score 0","Score 0","Score 50","Score 50","Score 75"].entries()){
+      state[request]={lines:[text],emphasis:"normal"};prototype[method].call(state);
+      const expected=[1,1,2,2,3][index];
+      assert.equal(reads,expected,`${method}: only changed keys read pixels`);assert.equal(acquisitions,expected);assert.equal(uploads,expected);
+      assert.deepEqual([...uploaded],[expected,2,3,255],`${method}: changed pixels reach texture lock`);
+    }
+    rig.destroy();
+  }
+  console.log("Native XR HUD/dev-panel frequent-read context options, changed-key readback/upload and unchanged-key reuse passed (source-only).");
+}
+
 // aerobeat-web-assembly-3r8t.6: VR developer panel input contract (athlete score dev mode; no XR session in node).
 {
   const renderer=createAeroPlayCanvasRenderer();

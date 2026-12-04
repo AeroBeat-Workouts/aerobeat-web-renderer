@@ -119,11 +119,12 @@ function drawXrDevPanelCanvas(context,lines){
   lines.forEach((line,index)=>{context.fillStyle=index===0?"#9ff1ff":"#e8f6ff";context.fillText(line,pad,pad+index*step,width-2*pad);});
 }
 /**
- * The 2D context of a HUD canvas, or null where 2D drawing is unavailable.
+ * The HUD/dev-panel context, optimized for getImageData on every changed text key,
+ * or null where 2D drawing is unavailable.
  * @param {HTMLCanvasElement|OffscreenCanvas} canvas
  * @returns {CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D|null}
  */
-function xrHudContext(canvas){return /** @type {CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D|null} */(/** @type {{getContext:(id:string)=>unknown}} */(canvas).getContext("2d"));}
+function xrHudContext(canvas){return /** @type {CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D|null} */(/** @type {{getContext:(id:string,options:CanvasRenderingContext2DSettings)=>unknown}} */(canvas).getContext("2d",{willReadFrequently:true}));}
 /**
  * Draw the HUD text: rounded translucent dark panel, centred white bold system-ui lines.
  * @param {CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D} context

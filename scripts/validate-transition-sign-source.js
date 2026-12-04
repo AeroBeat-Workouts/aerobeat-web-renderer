@@ -22,12 +22,12 @@ try{
  const root={enabled:false,setLocalPosition(...p){this.position=p;},setLocalEulerAngles(...a){this.euler=a;},setLocalScale(...s){this.scale=s;},destroy(){calls.push(['destroy-root']);}};
  const component=Object.assign(Object.create(TransitionSignComponent.prototype),{root,context:ctx,canvas:{},texture:{setSource(){calls.push(['upload']);},destroy(){calls.push(['destroy-texture']);}},material:{destroy(){calls.push(['destroy-material']);}},frameMaterial:{destroy(){calls.push(['destroy-frame-material']);}},mesh:{destroy(){calls.push(['destroy-mesh']);}},theme:'aqua',drawnKey:'',disposed:false});
  const prepared=createTransitionCueTimeline(timeline);
- component.update(prepared,999,undefined,-56);assert.equal(root.enabled,false);
- component.update(prepared,1288,undefined,-56);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
- component.update(prepared,1288,undefined,-56);assert.equal(calls.filter(([key])=>key==='upload').length,1,'paused clock reuses uploaded ink');
- component.update(prepared,1000,{origin:{x:2,y:3,z:4},yawDegrees:90},-56);assert.equal(root.euler[1],90);assert.ok(Math.abs(root.position[2]-4)<1e-8);assert.ok(root.position[0]<2-56);assert.equal(component.active.phase,0,'seek/restart recomputes from true clock');
+ component.update(prepared,999,-56);assert.equal(root.enabled,false);
+ component.update(prepared,1288,-56);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
+ component.update(prepared,1288,-56);assert.equal(calls.filter(([key])=>key==='upload').length,1,'paused clock reuses uploaded ink');
+ component.update(prepared,1000,-56);assert.equal(root.euler[1],0,'only the shared native gameplay lane parent rotates');assert.equal(root.position[0],0);assert.equal(component.active.phase,0,'seek/restart recomputes from true clock');
  assert.ok(calls.some(([key,text])=>key==='strokeText'&&text==='BOXING'));assert.ok(calls.some(([key,text])=>key==='fillText'&&text==='BOXING'));assert.ok(!calls.some(([key])=>key==='fillRect'||key==='strokeRect'),'no label backing or border');
- component.update(prepared,4000,undefined,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
+ component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
 }finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;}
 console.log('PASS native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');

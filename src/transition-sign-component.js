@@ -29,14 +29,14 @@ export class TransitionSignComponent{
   this.frame=new pc.Entity('aero-transition-sign-frame',app);this.root.addChild(this.frame);
   /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
- /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {{origin:{x:number,y:number,z:number},yawDegrees:number}|undefined} lane @param {number} farthestNoteZ */
- update(timeline,nowMs,lane,farthestNoteZ){
+ /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ */
+ update(timeline,nowMs,farthestNoteZ){
   if(this.disposed)return;const sample=sampleTransitionCue(timeline,nowMs);this.active=sample;if(!sample){this.hide();return;}
-  const origin=lane?.origin??{x:0,y:0,z:0},yaw=lane?.yawDegrees??0;if(![origin.x,origin.y,origin.z,yaw,farthestNoteZ].every(Number.isFinite))throw new TypeError('Transition lane frame invalid');
+  if(!Number.isFinite(farthestNoteZ))throw new TypeError('Transition spawn depth invalid');
   // V6's plane -20.2 is the minimum. Real spawn may be farther away. Move the
   // entire sign behind it and scale its proportions, without following the head.
-  const z=Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(z)/20.2,localY=4.25*scale,a=yaw*Math.PI/180;
-  this.root.setLocalPosition(origin.x+Math.sin(a)*z,origin.y+localY,origin.z+Math.cos(a)*z);this.root.setLocalEulerAngles(0,yaw,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
+  const z=Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(z)/20.2,localY=4.25*scale;
+  this.root.setLocalPosition(0,localY,z);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}
   const key=`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;
   const ctx=this.context;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1024,1024);ctx.setTransform(128,0,0,-128,512,512);paintTransitionSign(ctx,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing);this.texture.setSource(this.canvas);this.drawnKey=key;

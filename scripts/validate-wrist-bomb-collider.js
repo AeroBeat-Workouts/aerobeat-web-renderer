@@ -48,6 +48,9 @@ assert.equal(material.depthTest,true);
 assert.equal(material.depthWrite,false);
 const created=[];
 renderer.app={root:{children:[],addChild(entity){this.children.push(entity);}}};
+// This primitive-material unit uses recorded nodes; native lane ancestry/matrices
+// are exercised with real PlayCanvas Entities in validate-gameplay-lane-frame.js.
+renderer.gameplayLaneRoot=renderer.app.root;
 renderer.makeDetachedEntity=(name,type)=>{const entity={name,type,destroyed:false,destroy(){this.destroyed=true;}};created.push(entity);return entity;};
 const sphere=renderer.acquireColliderOverlayEntity(leftOnly[0],0);
 assert.equal(sphere.type,"sphere","wrist collider draws a PlayCanvas sphere primitive");

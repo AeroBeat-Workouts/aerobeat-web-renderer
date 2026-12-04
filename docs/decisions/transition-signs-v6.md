@@ -11,14 +11,14 @@ renderer.setTransitionCueTimeline([
 ], {theme:'winter'});
 // Each normal frame: real SDK/song clock, never performance.now or a local timer.
 renderer.renderGameplayFrame({...normalFrame,nowMs:actualSongTimeMs,
-  transitionLaneFrame:{origin:actualLaneOrigin,yawDegrees:actualLaneYawDegrees}});
+  gameplayLaneFrame:{pivot:calibratedBodyPivot,yawDegrees:actualLaneYawDegrees}});
 // Song unload / new song with no cues:
 renderer.setTransitionCueTimeline([]);
 ```
 
 These are prepared authored windows, not an authoring decoder or a new trigger system. Assembly owns SDK mode, heading and target-stance dispatch at their true authored action times. The sign only illustrates the window. A stance begins opposite the target, follows V6's one-way cosine clock easing, and completes one swap, then holds; Flow, Boxing and arrows also play once then hold, not a wall-clock loop. Empty timelines, clear and scene park hide synchronously. Detach, destroy and graphics-context loss release texture/material/mesh resources. Absolute clock sampling naturally handles pause, seek and restart.
 
-The lane frame is presentation-world-relative under the renderer's existing world root. It must agree with the lane used for real notes; do not double-apply a rotation already on that root. Only the sign entity is transformed. No camera, world, head, score, gameplay or target geometry is changed.
+The native lane frame is presentation-world-relative under the renderer's existing fixed world root. A dedicated gameplayRoot applies T(pivot)×Ry(yaw)×T(-pivot) to real target/track/equipment/cursor/aftermath/feedback/collider roots and the sign together. Positive Y yaw turns canonical -Z toward left -X. Assembly supplies the same current heading used by its derived calibration without mutating committed body calibration; all anchors and pose orientations remain canonical lane inputs, not already rotated fixed-world values. Omitted frame resets identity, making seek/restart absolute rather than cumulative. Background/environment, camera, XR rig and world root remain unchanged. The earlier sign-only transitionLaneFrame hook is replaced to avoid a second transform. Source gameplay/scoring geometry values are unchanged; this is their native visual projection into the current lane.
 
 ## Source token parity
 
@@ -51,5 +51,7 @@ The lane frame is presentation-world-relative under the renderer's existing worl
 - No actual screenshot/diff metric, browser rendering, Quest visibility, performance, installed build or end-to-end SDK dispatch verdict is supplied by this source lane. Parent owns five structural screenshot anchors, representative long labels in other themes, comparisons/metrics, true event dispatch, scoring continuity and real playback QA. The original six product rows are not satisfied by these source tests.
 
 ## Focused checks
+
+`node scripts/validate-gameplay-lane-frame.js` (also in `check:renderer`) invokes the real facade pool methods and real PlayCanvas Entity/Mat4 transforms. Flat and hosted cases cover 90-degree pivot rotation shared by actual note/track/equipment/cursor/aftermath/feedback roots, sign-child transform, unchanged world/environment/camera/rig matrices, absolute turn seek/reset, atomic invalid input and root cleanup/rebuild. It is transform-only Node evidence with minimal app and asset adapters, not actual GPU, SDK or browser playback. The actual sign constructor uses the same gameplayRoot in the production facade; parent normal-build QA still checks its real rendering.
 
 `node scripts/validate-transition-cue-model.js` covers pure absolute-time lifecycle, target stance, defaults and1515exact approved pose comparisons. `node scripts/validate-transition-sign-source.js` covers native path/hex/label parity and production facade/component methods using recorded resource adapters. These are Node source regressions, not real GPU/browser acceptance. They read the approved sibling V6 mockup; set `TRANSITION_CUE_V6_REFERENCE` to its actual path in another checkout layout. Existing `npm run check:types`, `check:jsdoc`, `check:imports`, `check:components`, `check:console`, and `check:renderer` remain the normal relevant package checks. The package exports JS source and has no separate bundle/build script; assembly owns the real normal-scene build.

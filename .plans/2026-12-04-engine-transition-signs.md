@@ -1,5 +1,13 @@
 # Engine transition signs: renderer source lane
 
+## Final source-lane acceptance —16:45 ET
+
+Parent authorized closing source Bead `aerobeat-web-renderer-sve` after actual assembly060eb93c QA with renderer475a1167 (including c5f09d3 color fix). All five live Aqua GPU states have unobscured labels/art above the unchanged HUD. Field #101c2c and .65rimRGB37/143/166 match exactly;40same-load reference/native tokens match. Ink differences are17/0/0/0/168 of1048576pixels, max0.016022%<5%. Complete unmasked world diffs and approved placement residuals remain visible in the parent's evidence, not claimed as whole-world pixel parity.
+
+Evidence: `/home/derrick/.dsh/projects/aerobeat/.mixed-direction-plan/.ui-fidelity/evidence/engine-v6-native-060eb93c/README.md`. Actual Spark run `/home/derrick/.dsh/projects/aerobeat/.mixed-engine-review-71/spark-signs-71/20261204T212041Z-2900711/` passed genuine package/native five cues,37s natural audio, correct gear/body, transport and restart. Pre-context limits8GiB/8core/CPUs8–15 were verified on110threads; cleanup left no recorded process/thread IDs, profile, cgroup, PIDfiles or listeners. C4 claim retained. Owned wrapper README now records this actual success rather than prepared-only status.
+
+This closes only the renderer source assignment. Winter/NewYear engine, physical Quest comfort/performance, full-song scoring, positive detector-generated transitions and the original six product acceptance requirements remain outside this closure. No product change, rebuild, browser rerun or claim operation accompanies this documentation/ledger close. The sections below preserve implementation and diagnosis history.
+
 ## Decision and next check
 
 Implement the approved V6 world sign in the normal renderer. Owner is delegated worker60, source Bead `aerobeat-web-renderer-sve`; parent Lead71 owns assembly and actual browser QA. Base renderer `1f41ed848798b73c40ba1f8fe963b4cb9ffd87cd`. Parent approval/scope: assembly `.plans/2026-12-04-engine-transition-signs.md`, before-code checkpoint `82756b510188e9818e2646ec9ef41665ab380615`.

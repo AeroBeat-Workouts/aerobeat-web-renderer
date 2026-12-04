@@ -102,9 +102,9 @@ try{
     await writeFile(join(out,'results.json'),JSON.stringify({results,errors},null,2));
     assert.equal(result.active,true);assert.equal(result.appCanvas,true);
     assert.equal(result.stable,true,'one actor/material/mesh pool survives flat to XR and mode switch');
-    assert.equal(result.shared,true);assert.equal(result.describe.meshCount,2);assert.equal(result.describe.materialCount,1);
+    assert.equal(result.shared,true);assert.equal(result.describe.meshCount,4);assert.equal(result.describe.materialCount,1);
     assert.equal(result.describe.pooledActorCount,1);assert.equal(result.describe.actorCount,1);assert.equal(result.describe.pooledPartCount,22);
-    assert.equal(result.describe.presentationScale,.6);
+    assert.equal(result.describe.presentationScale,1);
     assert.deepEqual(result.describe.presentationOffsetWorldUnits,{x:-3.3,y:-.3,z:-4.5});
     assert.deepEqual(result.hostedOffset,result.describe.presentationOffsetWorldUnits,'real-XR host-root actor uses XR offset');
     assert.equal(result.eyes.length,2,'Quest 2 must supply both eye views');

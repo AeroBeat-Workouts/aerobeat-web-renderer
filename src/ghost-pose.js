@@ -1,0 +1,69 @@
+// @ts-check
+// Cosmetic inference only: no tracked anatomy, frame history, score or collision state.
+export const ghostArmLengths = Object.freeze({ upper: .58, lower: .55 });
+const epsilon = 1e-6;
+
+/** @param {number[]} point */
+function isPoint(point) {
+  return Array.isArray(point) && point.length === 3 &&
+    [point[0], point[1], point[2]].every(Number.isFinite);
+}
+
+/**
+ * Deterministic two-bone arm in +Y-up world coordinates; back is +Z.
+ * The pole prefers outward X, down Y and back Z. At pole alignment a
+ * least-aligned world axis supplies a deterministic perpendicular instead.
+ * Targets clamp to [abs(upper-lower)+1e-6, upper+lower-1e-6] WU.
+ * Absolute coordinates use ordinary doubles: sub-unit joint offsets cannot be
+ * preserved on astronomically large shoulders (although results stay finite).
+ * @param {number[]} shoulder Three finite world coordinates.
+ * @param {number[]} target Three finite world coordinates.
+ * @param {'left'|'right'|-1|1} side Left/-1 or right/+1.
+ * @returns {{elbow:number[],hand:number[]}}
+ */
+export function solveGhostArm(shoulder, target, side) {
+  if (!isPoint(shoulder) || !isPoint(target) ||
+      !["left", "right", -1, 1].includes(side)) {
+    throw new TypeError("ghost_arm_invalid");
+  }
+  const sign = side === "left" || side === -1 ? -1 : 1;
+  let delta = target.map((value, i) => value - shoulder[i]);
+  let scale = Math.max(...delta.map(Math.abs));
+  // Opposite finite coordinates can overflow subtraction. Divide first only
+  // in that case, preserving small ordinary displacements at large origins.
+  if (!Number.isFinite(scale)) {
+    scale = Math.max(...target.map(Math.abs), ...shoulder.map(Math.abs));
+    delta = target.map((value, i) => value / scale - shoulder[i] / scale);
+  } else if (scale > 0) {
+    delta = delta.map(value => value / scale);
+  }
+  const norm = Math.hypot(...delta);
+  const direction = norm > 0 ? delta.map(value => value / norm) : [0, -1, 0];
+  const { upper, lower } = ghostArmLengths;
+  const distance = Math.max(Math.abs(upper - lower) + epsilon,
+    Math.min(upper + lower - epsilon, scale * norm));
+  let pole = [sign, -.65, .35];
+  let dot = pole.reduce((sum, value, i) => sum + value * direction[i], 0);
+  let bend = pole.map((value, i) => value - dot * direction[i]);
+  let bendLength = Math.hypot(...bend);
+  if (bendLength < 1e-8) {
+    const axis = direction.map(Math.abs).indexOf(Math.min(...direction.map(Math.abs)));
+    pole = [0, 0, 0];
+    pole[axis] = 1;
+    dot = direction[axis];
+    bend = pole.map((value, i) => value - dot * direction[i]);
+    bendLength = Math.hypot(...bend);
+  }
+  bend = bend.map(value => value / bendLength);
+  // Reproject once after normalization to remove cancellation near the pole.
+  dot = bend.reduce((sum, value, i) => sum + value * direction[i], 0);
+  bend = bend.map((value, i) => value - dot * direction[i]);
+  bendLength = Math.hypot(...bend);
+  bend = bend.map(value => value / bendLength);
+  const along = (upper * upper - lower * lower + distance * distance) / (2 * distance);
+  const height = Math.sqrt(Math.max(0, upper * upper - along * along));
+  return {
+    elbow: shoulder.map((value, i) => value + direction[i] * along + bend[i] * height),
+    hand: shoulder.map((value, i) => value + direction[i] * distance),
+  };
+}

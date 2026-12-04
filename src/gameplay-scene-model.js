@@ -16,15 +16,12 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{x:number,y:number,z:number}} AeroWorldPosition */
 /** @typedef {{x:number,y:number,z:number}} AeroWorldScale */
 /** @typedef {{id:string,kind:"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"|"knee",hand:"left"|"right"|"both"|"neutral",family:"straight"|"hook"|"uppercut"|"knee_left"|"knee_right"|"flow"|"guard"|"squat"|"weave"|"obstacle"|"bomb"|"safe",cell:number|null,cells:readonly number[],gameplayGeometry?:import("@aerobeat/web-contracts/obstacle-contracts").AeroObstacleGameplayGeometry,sourceGeometry?:import("@aerobeat/web-contracts/obstacle-contracts").AeroObstacleSourceGeometry,lane:"left"|"right"|null,beatCenterMs:number,approachLeadMs?:number,endMs?:number,intervalStartMs?:number,intervalEndMs?:number,judgement?:"pending"|"hit"|"miss",tier?:"great"|"good"|"almost"|"miss",feedbackProgress?:number,missCommitMs?:number,contactPulseProgress?:number,direction?:import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection|null,requiresDirection?:boolean,bounceStartMs?:number,normalSpawnMs?:number,skyPreludeStartMs?:number,arrivalGroupIdentity?:string,heightWorldY?:number}} AeroRenderableTarget */
-/** Unbounded normalized calibrated athlete-grid coordinate; no inferred depth. @typedef {{x:number,y:number}} AeroMeasuredKneePoint */
-/** @typedef {{hip:AeroMeasuredKneePoint,knee:AeroMeasuredKneePoint,ankle:AeroMeasuredKneePoint}} AeroMeasuredLeg */
-/** @typedef {{left:AeroMeasuredLeg|null,right:AeroMeasuredLeg|null}} AeroMeasuredKneeJoints */
-/** @typedef {{hip:AeroMeasuredKneePoint,knee:AeroMeasuredKneePoint,ankle:AeroMeasuredKneePoint|null}} AeroVisualLeg */
-/** @typedef {{left:AeroVisualLeg|null,right:AeroVisualLeg|null}} AeroVisualKneeJoints */
-/** @typedef {{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number}} AeroKneeColliderVisualSettings */
-/** @typedef {{lowered:{x:number,y:number,z:number},raised:{x:number,y:number,z:number}}} AeroKneePadRotationTuning */
+/** Caller-owned judge-space position, already resolved by the shared sequence helper. @typedef {{x:number,y:number}} AeroKneeHandPoint */
+/** @typedef {{cuePosition:AeroKneeHandPoint,actualPosition:AeroKneeHandPoint|null,actualProgress:number|null}} AeroKneeHandView */
+/** @typedef {{cuePhase:"inactive"|"prepare"|"hold"|"descent"|"recovery"|"complete",sequencePhase:"prepare"|"hold"|"wait"|"descent"|"recovery"|"complete"|"failed"|"cancelled",active:boolean,expectedProgress:number,hands:Partial<Record<"left"|"right",AeroKneeHandView>>}} AeroKneeHandSequenceView */
+/** @typedef {{eventId:string,trails:Partial<Record<"left"|"right",readonly AeroKneeHandPoint[]>>,view:AeroKneeHandSequenceView}} AeroKneeHandSequence */
 /** @typedef {{active:boolean,xDeflection:number,yDeflection:number}} AeroDesiredCameraDeflection */
-/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,kneeEnabled?:boolean,kneeJoints?:AeroMeasuredKneeJoints,kneeVisualJoints?:AeroVisualKneeJoints,kneePreview?:boolean,kneePreviewJoints?:AeroMeasuredKneeJoints,kneeTargetAssetId?:string,kneePadAssetId?:string,kneeColliderSettings?:AeroKneeColliderVisualSettings,kneePadRotationTuning?:AeroKneePadRotationTuning,colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
+/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,kneeEnabled?:boolean,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
 /** @typedef {"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"} AeroAftermathFamily */
 /** Bounded assembly-owned hit-success aftermath entry; the 7-beat FIFO and eviction marking are assembly-owned. Punch `mode` picks the launch curve: `straight` | `hook` | `uppercut` — hooks take the hand sign toward center (left +X, right -X). Flow `mode` is `single` or `slice` (slice = two complementary side pieces with seeded horizontal separation + independent tumble). Guard `mode` is `bonk` (tiny pop impulse, then falls to the floor). 0.0.56 W2: `shape` carries the hit note's ACTUAL asset shape (`"arrow"` for directional notes, `"orb"` for directionless / any notes) so the "hit corpse" is a cut-in-half of the note's real glyph — not a generic circle for everything. Absent (legacy entries) falls back to the per-family default. m5ix.22: the corpse fill desaturates from the note's HAND colour (the active gameplay theme's note colour); an `appearanceColor` key from older callers is tolerated and ignored. 0.0.63 D5: optional `sliceT` (number 0..1) is the fraction along the glyph's long axis where the saber blade actually crossed at cut time (0 = tail, 1 = tip/head, 0.5 = midpoint); the renderer retains this scored metadata but the visual always splits the authored GLB along local X=0 for its entire tail-to-tip length (or an orb diameter), independent of crossing. @typedef {{targetId:string,hitCommitMs:number,family:AeroAftermathFamily,hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"single"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",sliceT?:number,guardSeparationWU?:number,evictedAtMs?:number,direction?:import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection|null}} AeroAftermathEntry */
 /** Assembly-owned bounded hazard-contact event (obstacle head collision, bomb touch); the renderer only derives the vignette envelope. @typedef {{eventId:string,atMs:number}} AeroHazardContactEvent */
@@ -37,7 +34,7 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{id:string,version:string,hash:string,dprCap:number,roleScale:number,noteScaleFactor:number,obstacleScaleFactor:number,bombScaleFactor:number,markerScaleFactor:number,worldUnitsPerMs:number,futureCullMs:number,spentCullMs:number,targetSize:number,obstacleHeight:number,timingZoneHeight:number,feedbackDurationMs:number,hitPulseScale:number,greatEndScale:number,aftermathGravityWUPerS2:number,aftermathRestitution:number,aftermathBounceCount:number,aftermathEvictedFadeMs:number,aftermathSettledTumbleRadPerS:number,aftermathSliceSeparationWU:number,aftermathSliceWiderSeparationWU:number,aftermathLaunchVelocities:AeroAftermathLaunchVelocities,hazardGlowRampMs:number,hazardGlowDecayMs:number,hazardVignetteIntensity:number,hazardVignettePulseHz:number,hazardVignettePulseDepth:number,hazardVignetteRampMs:number,hazardVignetteDecayMs:number}} AeroRendererTuning */
 /** @typedef {{text:"Great"|"Good"|"Almost"|"Miss",holdMs:number,fadeMs:number,totalMs:number,elapsedMs:number,alpha:number,faceColor:string,separationColor:string,depthBias:number,apparentHeightCssPx:number,offsetX:number,offsetY:number,scale:number,animation:"bounce"|"shake"}} AeroFeedbackVisual */
 /** @typedef {{elapsedMs:number,durationMs:number,progress:number}} AeroRemovalVisual */
-/** @typedef {{id:string,kind:"icon"|"obstacle"|"cell"|"lane"|"track"|"track_ramp"|"timing"|"shadow"|"feedback"|"guidance_band"|"aftermath"|"hazard_glow"|"knee_pad"|"knee_marker"|"knee_collider"|"tolerance_cone"|"collider_square"|"collider_volume"|"wrist_bomb_collider",role:AeroVisualRole,targetId:string|null,position:AeroWorldPosition,scale:AeroWorldScale,rotationZRad:number,alpha:number,iconId:string|null,assetId:string|null,appearanceColor:string|null,state:AeroSceneTargetState|null,transparent:boolean,intervalStartMs:number|null,intervalEndMs:number|null,sortDepth:number,renderOrder:number,guardPairKey:string|null,guardPairIndex:number|null,removal:AeroRemovalVisual|null,feedback:AeroFeedbackVisual|null,aftermath?:AeroAftermathVisual|AeroHazardGlowVisual|AeroToleranceConeVisual|AeroColliderSquareVisual|null,shape?:"capsule"|"cylinder",capsule?:Readonly<{start:AeroWorldPosition,end:AeroWorldPosition,radius:number,orientation:import("@aerobeat/web-contracts/equipment-pose-contracts").AeroQuaternion}>,kneeOrientation?:Readonly<{x:number,y:number,z:number}>,ramp?:AeroTrackRampVisual}} AeroGameplaySceneObject */
+/** @typedef {{id:string,kind:"icon"|"obstacle"|"cell"|"lane"|"track"|"track_ramp"|"timing"|"shadow"|"feedback"|"guidance_band"|"aftermath"|"hazard_glow"|"knee_hand_trail"|"tolerance_cone"|"collider_square"|"collider_volume"|"wrist_bomb_collider",role:AeroVisualRole,targetId:string|null,position:AeroWorldPosition,scale:AeroWorldScale,rotationZRad:number,alpha:number,iconId:string|null,assetId:string|null,appearanceColor:string|null,state:AeroSceneTargetState|null,transparent:boolean,intervalStartMs:number|null,intervalEndMs:number|null,sortDepth:number,renderOrder:number,guardPairKey:string|null,guardPairIndex:number|null,removal:AeroRemovalVisual|null,feedback:AeroFeedbackVisual|null,aftermath?:AeroAftermathVisual|AeroHazardGlowVisual|AeroToleranceConeVisual|AeroColliderSquareVisual|null,shape?:"capsule"|"cylinder",capsule?:Readonly<{start:AeroWorldPosition,end:AeroWorldPosition,radius:number,orientation:import("@aerobeat/web-contracts/equipment-pose-contracts").AeroQuaternion}>,ramp?:AeroTrackRampVisual}} AeroGameplaySceneObject */
 /** VR track join ramp (m5ix.22), presentation world units: a planar strip from the track's near end (z = nearZ, y = topY, width topWidth) down to the theme floor's north edge (z = edgeZ, y = bottomY, width bottomWidth), centred on x = 0. @typedef {Readonly<{nearZ:number,edgeZ:number,topY:number,bottomY:number,topWidth:number,bottomWidth:number}>} AeroTrackRampVisual */
 /** Renderer-internal frame field the facade injects while XR is presenting with a known theme floor: the track's near end moves to `nearZ` (may be negative) and, when the floor is below the track surface, a ramp runs down to the floor edge at `edgeZ`/`floorTopY` with bottom width `joinWidth`. @typedef {Readonly<{nearZ:number,edgeZ:number,floorTopY:number,joinWidth:number}>} AeroXrTrackJoinFrame */
 /** Closed-form aftermath pose for one icon entity. 0.0.59 B14: the corpse has ONE phase — an uninterrupted fall off-screen — so `settleMs` is the off-screen crossing time and `phase` is always "flight". 0.0.63 D5: slice halves retain scored `sliceT` (0..1) only as metadata; the visible seam ignores it. @typedef {{targetId:string,family:AeroAftermathFamily,elapsedMs:number,settleMs:number,phase:"flight",sliceSign:1|-1|null,offsetXWU:number,sliceT?:number,shape?:"arrow"|"orb"}} AeroAftermathVisual */
@@ -172,8 +169,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   const experiment=normalizeGameplayVisualExperimentConfig(experimentConfig);
   if(!isPresentation(frame?.presentation)||!Number.isFinite(frame.nowMs)||!Array.isArray(frame.targets)||!(frame.showGameplayGrid===undefined||typeof frame.showGameplayGrid==="boolean")||!(frame.reducedMotion===undefined||typeof frame.reducedMotion==="boolean"))throw new TypeError("Gameplay frame is invalid");
   if(frame.kneeEnabled!==undefined&&typeof frame.kneeEnabled!=="boolean")throw new TypeError("Knee variant enabled state is invalid");
-  if(frame.kneePreview!==undefined&&typeof frame.kneePreview!=="boolean")throw new TypeError("Knee preview state is invalid");
-  const kneeVisual=normalizeKneeVisualFrame(frame);
+  const kneeSequences=normalizeKneeHandSequences(frame);
   if(frame.noseMarkerVisible!==undefined&&typeof frame.noseMarkerVisible!=="boolean")throw new TypeError("Frame nose marker visibility is invalid");
   if(frame.noseMarkerScale!==undefined&&(!Number.isFinite(frame.noseMarkerScale)||frame.noseMarkerScale<0||frame.noseMarkerScale>2))throw new TypeError("Frame nose marker scale is invalid");
   if(frame.trackExtensionWorldUnits!==undefined&&(!Number.isFinite(frame.trackExtensionWorldUnits)||frame.trackExtensionWorldUnits<0||frame.trackExtensionWorldUnits>20))throw new TypeError("Frame track extension is invalid");
@@ -251,12 +247,15 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   addPresentationFloor(objects,frame,reach);
   for(const cell of validateCellList(frame.safeCells??[],"Safe cells"))addCellState(objects,cell,"safe",reach,frame.presentation==="boxing_collider");
   for(const cell of validateCellList(frame.blockedCells??[],"Blocked cells"))addCellState(objects,cell,"obstacle",reach,frame.presentation==="boxing_collider");
-  objects.push(...kneeVisualObjects(kneeVisual));
-  const sorted=[...frame.targets].sort((a,b)=>b.beatCenterMs-a.beatCenterMs||a.id.localeCompare(b.id));
-  if(sorted.length>128)throw new TypeError("Gameplay frame cannot exceed 128 targets");
+  if(frame.kneeEnabled===true&&frame.presentation!=="flow"&&frame.overlay!=="tracking_lost")objects.push(...kneeHandSequenceObjects(kneeSequences));
+  const sequenceIds=new Set(kneeSequences.map(sequence=>sequence.eventId));
+  if(frame.targets.length>128)throw new TypeError("Gameplay frame cannot exceed 128 targets");
+  if(frame.targets.some(target=>target?.kind==="knee"&&!sequenceIds.has(target.id)))throw new TypeError("Legacy knee target requires a matching hand sequence eventId");
+  // Sequence views own all knee visuals; matched legacy records must never reach
+  // ordinary target motion, guidance or debug collider overlays.
+  const sorted=frame.targets.filter(target=>target.kind!=="knee").sort((a,b)=>b.beatCenterMs-a.beatCenterMs||a.id.localeCompare(b.id));
   if(sorted.some((target)=>{if(target===null||typeof target!=="object")return false;const height=ownEnumerableDataAdmission(target,"heightWorldY");return height.present&&(!height.admitted||typeof height.value!=="number"||!Number.isFinite(height.value));}))throw new TypeError("Gameplay target heightWorldY must be a finite own enumerable number");
   if(sorted.some((target)=>target?.kind==="guard"&&target.family!=="guard"))throw new TypeError("Gameplay guard target family is invalid");
-  if(sorted.some((target)=>target?.kind==="knee"&&(!kneeVisual.enabled||target.family!==`knee_${target.hand}`||!(["left","right"].includes(target.hand))||target.cell!==(target.hand==="left"?9:10)||target.cells?.length!==0)))throw new TypeError("Knee targets require enabled Boxing and the matching lowest-row side");
   const guidanceMode=frame.guidanceBandMode??experiment.guidanceBandMode;
   const guidance=buildGuidanceBands(frame,sorted,window,guidanceMode,presentationConfig,tuning);
   objects.push(...guidance.objects);
@@ -412,8 +411,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const removal=state==="hit"?Object.freeze({elapsedMs,durationMs:REMOVAL_MS,progress:clamp(elapsedMs/REMOVAL_MS,0,1)}):null;
   const targetVisible=state==="hit"?elapsedMs<REMOVAL_MS:state==="miss"?elapsedMs<MISS_EXPIRY_MS:true;
   const removalScale=removal?0.92*(1-removal.progress):1;
-  const assetId=assetForTarget(target,frame.kneeTargetAssetId??gameplayAssetForRole("knee-target").id);
-  const rotation=target.kind==="knee"?0:target.direction?directionRotation(target.direction):0;
+  const assetId=assetForTarget(target);
+  const rotation=target.direction?directionRotation(target.direction):0;
   const pairKey=target.kind==="guard"?target.id:null;
   const nearContact=state==="miss"&&(target.tier==="good"||target.tier==="almost");
   const iconAppearanceColor=state==="miss"&&!nearContact?MISS_COLOR:appearanceColor;
@@ -485,7 +484,7 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning){
   return Object.freeze({objects:Object.freeze(kept.map((entry,index)=>guidanceBand(frame,index,entry.z,entry.alpha))),culledCount:culled});
 }
 /** @param {AeroRenderableTarget} target */
-function isGuidanceEligible(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard"||target.kind==="knee";}
+function isGuidanceEligible(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** One reduced-alpha or full-extent band. Continuation alpha is exactly half the arrival alpha (.32 → .16). @param {AeroGameplayFrame} frame @param {number} index @param {number} z @param {number} alpha */
 function guidanceBand(frame,index,z,alpha){const lanes=frame.presentation==="boxing_lanes"?boxingLanes(defaultTestPresentationConfig):[{x:0,width:4}],left=Math.min(...lanes.map((lane)=>lane.x-lane.width/2)),right=Math.max(...lanes.map((lane)=>lane.x+lane.width/2));return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:TRACK_SURFACE_Y+.018,z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
 /**
@@ -526,20 +525,19 @@ function feedbackMotion(animation,elapsedMs,durationMs){
 /** @param {AeroRenderableTarget} target */
 function isDynamicNoteFillTarget(target){return target.kind==="flow"&&target.family==="flow"||target.kind==="punch"&&["straight","hook","uppercut"].includes(target.family);}
 /** @param {AeroRenderableTarget} target */
-function isBeatBounceSemanticTarget(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard"||target.kind==="knee";}
+function isBeatBounceSemanticTarget(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** @param {AeroRenderableTarget} target */
-function assetForTarget(target,kneeTargetAssetId){if(target.kind==="knee")return kneeTargetAssetId;if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
+function assetForTarget(target){if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
 /** @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
 function targetPositions(frame,target,config,reach){
   // The caller resolves shoulder-relative height every frame, including already-visible IDs.
   // Preserve the authored X and add bounce/sky only after this final base Y is selected.
-  const targetY=frame.presentation==="boxing_collider"&&["punch","guard","knee"].includes(target.kind)&&target.heightWorldY!==undefined?target.heightWorldY:null;
+  const targetY=frame.presentation==="boxing_collider"&&["punch","guard"].includes(target.kind)&&target.heightWorldY!==undefined?target.heightWorldY:null;
   if(frame.presentation==="boxing_lanes"||frame.presentation==="boxing_collider"){
     const lanes=boxingLanes(config);
     if(target.family==="squat")return lanes.map(lane=>({x:lane.x,y:lane.y}));
     // Guards carry the authored pair of target cells. Honor its spacing in both
     // Boxing presentations rather than replacing it with fixed lane centers.
-    if(target.kind==="knee")return [{x:target.hand==="left"?-.5:.5,y:targetY??(frame.presentation==="boxing_collider"?presentationRowY(reach,2):0)}];
     if(target.kind==="guard"){
       if(target.cells.length<2)return lanes.map(lane=>({x:lane.x,y:lane.y}));
       const cells=target.cells.slice(0,2);
@@ -578,70 +576,68 @@ function targetState(target,nowMs,interval,window){if(target.judgement==="hit")r
 function normalizeHitTier(tier){return tier==="good"||tier==="almost"?"good":"great";}
 /** @param {AeroRenderableTarget} target */
 function obstacleInterval(target){const startMs=Number(target.intervalStartMs??target.beatCenterMs),endMs=Number(target.intervalEndMs??target.endMs??startMs);if(target.intervalEndMs!==undefined&&target.endMs!==undefined&&target.intervalEndMs!==target.endMs)throw new TypeError("Flow obstacle end bounds conflict");if(!Number.isFinite(startMs)||!Number.isFinite(endMs)||startMs<0||endMs<=startMs||endMs>86_400_000)throw new TypeError("Flow obstacle interval is invalid");return Object.freeze({startMs,endMs});}
-/** Play measured joints and opt-in Test-only preview joints remain mutually exclusive and never persist across frames. */
-function normalizeKneeVisualFrame(frame){
-  const enabled=frame.kneeEnabled===true&&frame.presentation!=="flow"&&frame.overlay!=="tracking_lost";
-  const target=frame.kneeTargetAssetId??gameplayAssetForRole("knee-target").id,pad=frame.kneePadAssetId??gameplayAssetForRole("knee-pad").id;
-  if(gameplayAssetForRole("knee-target").id!==target||gameplayAssetForRole("knee-pad").id!==pad)throw new TypeError("Unknown pinned knee asset variant");
-  const preview=frame.kneePreview===true;
-  if(preview&&(frame.kneeJoints!==undefined||frame.kneeVisualJoints!==undefined))throw new TypeError("Knee preview cannot consume measured Play joints");
-  if(!preview&&frame.kneePreviewJoints!==undefined)throw new TypeError("Knee preview joints require an explicit visual-only preview");
-  const joints=preview?frame.kneePreviewJoints:frame.kneeJoints;
-  if(joints!==undefined&&(!joints||typeof joints!=="object"||Array.isArray(joints)||!Object.hasOwn(joints,"left")||!Object.hasOwn(joints,"right")||Reflect.ownKeys(joints).length!==2))throw new TypeError("Knee visual joints are invalid");
-  /** @type {AeroMeasuredKneeJoints} */ const legs={left:null,right:null};
-  for(const side of /** @type {const} */(["left","right"])){
-    const leg=joints?.[side];if(leg===undefined||leg===null)continue;
-    if(typeof leg!=="object"||Array.isArray(leg)||!Object.hasOwn(leg,"hip")||!Object.hasOwn(leg,"knee")||!Object.hasOwn(leg,"ankle")||Reflect.ownKeys(leg).length!==3)throw new TypeError("Measured knee leg is invalid");
-    for(const key of /** @type {const} */(["hip","knee","ankle"])){
-      const point=leg[key];if(!point||typeof point!=="object"||Array.isArray(point)||!Object.hasOwn(point,"x")||!Object.hasOwn(point,"y")||Reflect.ownKeys(point).length!==2||![point.x,point.y].every(Number.isFinite))throw new TypeError("Measured knee point is invalid");
+/** Exact plain DTO records, including frozen records returned by the gameplay helper. */
+function isKneeHandRecord(value,keys){
+  if(!value||typeof value!=="object"||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))return false;
+  const ownKeys=Reflect.ownKeys(value);
+  return ownKeys.length===keys.length&&keys.every(key=>{const descriptor=Object.getOwnPropertyDescriptor(value,key);return descriptor&&"value" in descriptor&&descriptor.enumerable;});
+}
+/** @param {unknown} point @returns {point is AeroKneeHandPoint} */
+function isKneeHandPoint(point){return point!==null&&typeof point==="object"&&"x" in point&&"y" in point&&isKneeHandRecord(point,["x","y"])&&typeof point.x==="number"&&typeof point.y==="number"&&Number.isFinite(point.x)&&Number.isFinite(point.y);}
+/** @param {number} value */
+function isKneeHandProgress(value){return Number.isFinite(value)&&value>=0&&value<=1;}
+/** Validate supplied views only; never derive gesture progress, phase or time. @param {AeroGameplayFrame} frame */
+function normalizeKneeHandSequences(frame){
+  const sequences=frame.kneeHandSequences;
+  if(sequences===undefined)return [];
+  if(!Array.isArray(sequences)||sequences.length>16)throw new TypeError("Knee hand sequences must be an array of at most 16 events");
+  const ids=new Set();
+  for(const sequence of sequences){
+    if(!isKneeHandRecord(sequence,["eventId","trails","view"])||typeof sequence.eventId!=="string"||sequence.eventId.length<1||sequence.eventId.length>128||ids.has(sequence.eventId))throw new TypeError("Knee hand sequence event is invalid or duplicated");
+    ids.add(sequence.eventId);
+    const view=sequence.view;
+    if(!isKneeHandRecord(view,["cuePhase","sequencePhase","active","expectedProgress","hands"])||typeof view.active!=="boolean"||!isKneeHandProgress(view.expectedProgress)||!["inactive","prepare","hold","descent","recovery","complete"].includes(view.cuePhase)||!["prepare","hold","wait","descent","recovery","complete","failed","cancelled"].includes(view.sequencePhase))throw new TypeError("Knee hand sequence view is invalid");
+    const hands=view.hands&&typeof view.hands==="object"?Reflect.ownKeys(view.hands):[];
+    if(hands.length<1||hands.length>2||hands.some(hand=>hand!=="left"&&hand!=="right")||!isKneeHandRecord(view.hands,hands)||!isKneeHandRecord(sequence.trails,hands))throw new TypeError("Knee hand sequence requires one or two matching hands");
+    for(const hand of hands){
+      const points=sequence.trails[hand],handView=view.hands[hand];
+      if(!Array.isArray(points)||points.length<2||points.length>64)throw new TypeError("Knee hand trail requires 2 to 64 points");
+      // Iterate every index so sparse trails fail rather than skipping missing points.
+      for(let i=0;i<points.length;i++){
+        if(!isKneeHandPoint(points[i]))throw new TypeError("Knee hand trail point is invalid");
+        const point=kneeHandPresentationPoint(points[i]);
+        if(i>0){const previous=kneeHandPresentationPoint(points[i-1]),length=Math.hypot(point.x-previous.x,point.y-previous.y);if(!Number.isFinite(length)||length<=0)throw new TypeError("Knee hand trail segment is invalid");}
+      }
+      if(!isKneeHandRecord(handView,["cuePosition","actualPosition","actualProgress"])||!isKneeHandPoint(handView.cuePosition)||!(handView.actualPosition===null||isKneeHandPoint(handView.actualPosition))||!(handView.actualProgress===null||isKneeHandProgress(handView.actualProgress))||(handView.actualPosition===null)!==(handView.actualProgress===null))throw new TypeError("Knee hand cue or actual progress is invalid");
+      kneeHandPresentationPoint(handView.cuePosition);
+      if(handView.actualPosition!==null)kneeHandPresentationPoint(handView.actualPosition);
     }
-    legs[side]=leg;
   }
-  const visualJoints=frame.kneeVisualJoints;
-  if(visualJoints!==undefined){
-    if(!visualJoints||typeof visualJoints!=="object"||Array.isArray(visualJoints)||Reflect.ownKeys(visualJoints).length!==2||!Object.hasOwn(visualJoints,"left")||!Object.hasOwn(visualJoints,"right"))throw new TypeError("Knee visual joints are invalid");
-    for(const side of /** @type {const} */(["left","right"])){
-      const leg=visualJoints[side];if(leg===null)continue;
-      if(!leg||typeof leg!=="object"||Array.isArray(leg)||Reflect.ownKeys(leg).length!==3||!Object.hasOwn(leg,"hip")||!Object.hasOwn(leg,"knee")||!Object.hasOwn(leg,"ankle"))throw new TypeError("Knee visual leg is invalid");
-      for(const key of /** @type {const} */(["hip","knee","ankle"])){
-        const point=leg[key];if(key==="ankle"&&point===null)continue;
-        if(!point||typeof point!=="object"||Array.isArray(point)||Reflect.ownKeys(point).length!==2||!Object.hasOwn(point,"x")||!Object.hasOwn(point,"y")||typeof point.x!=="number"||typeof point.y!=="number"||![point.x,point.y].every(Number.isFinite))throw new TypeError("Knee visual point is invalid");
+  return sequences;
+}
+/** The helper already supplies judge-space XY; do not normalize or interpolate it again. @param {AeroKneeHandPoint} point */
+function kneeHandPresentationPoint(point){
+  const position={...judgeToPresentationPoint(point),z:.45};
+  if(!Object.values(position).every(Number.isFinite))throw new TypeError("Knee hand presentation point is nonfinite");
+  return position;
+}
+/** @param {readonly AeroKneeHandSequence[]} sequences @returns {AeroGameplaySceneObject[]} */
+function kneeHandSequenceObjects(sequences){
+  const objects=[];
+  for(const {eventId,trails,view} of sequences){
+    if(!view.active)continue;
+    for(const hand of /** @type {const} */(["left","right"])){
+      const handView=view.hands[hand];if(!handView)continue;
+      const id=`knee-hand-${eventId}-${hand}`,points=trails[hand].map(kneeHandPresentationPoint);
+      const icon=(suffix,position,assetId,size)=>sceneObject(`${id}-${suffix}`,"icon",hand,eventId,position,{x:size,y:size,z:size},null,assetId,0,1,null,false,false,null,null,.45,10,null,null,null);
+      objects.push(icon("cue",kneeHandPresentationPoint(handView.cuePosition),ASSET.guard,1));
+      objects.push(icon("endpoint",{...points[points.length-1]},gameplayAssetForRole("knee-target").id,1));
+      if(handView.actualPosition!==null&&handView.actualProgress!==null)objects.push(icon("progress",kneeHandPresentationPoint(handView.actualPosition),ASSET.circle,.22));
+      for(let i=0;i<points.length-1;i++){
+        const a=points[i],b=points[i+1],dx=b.x-a.x,dy=b.y-a.y;
+        objects.push(sceneObject(`${id}-trail-${i}`,"knee_hand_trail",hand,eventId,{x:a.x+dx/2,y:a.y+dy/2,z:.45},{x:Math.hypot(dx,dy),y:.035,z:.035},null,null,Math.atan2(dy,dx),.65,null,false,true,null,null,.45,9,null,null,null));
       }
     }
-  }
-  const settings=frame.kneeColliderSettings??{colliderVisible:false,colliderScale:1,colliderDepthForward:1,colliderDepthBackward:0};
-  if(!settings||typeof settings!=="object"||typeof settings.colliderVisible!=="boolean"||![settings.colliderScale,settings.colliderDepthForward,settings.colliderDepthBackward].every((v)=>Number.isFinite(v)&&v>=0))throw new TypeError("Knee collider visual settings are invalid");
-  const rotation=frame.kneePadRotationTuning??{lowered:{x:0,y:0,z:0},raised:{x:0,y:0,z:0}};
-  for(const pose of [rotation?.lowered,rotation?.raised])if(!pose||![pose.x,pose.y,pose.z].every((v)=>Number.isFinite(v)&&Math.abs(v)<=360))throw new TypeError("Knee pad rotation tuning is invalid");
-  return {enabled,preview,target,pad,legs,visualJoints,settings,rotation};
-}
-/** @param {ReturnType<typeof normalizeKneeVisualFrame>} visual */
-function kneeVisualObjects(visual){
-  /** @type {AeroGameplaySceneObject[]} */ const objects=[];
-  if(!visual.enabled)return objects;
-  for(const side of /** @type {const} */(["left","right"])){
-    const fullLeg=visual.legs[side],leg=fullLeg??(visual.preview?null:visual.visualJoints?.[side]);if(!leg)continue;
-    // Input supplies unbounded normalized calibrated-grid X/Y, not world-space
-    // coordinates or measured depth. Match the wrist judge-to-presentation shift.
-    /** @param {AeroMeasuredKneePoint} point */
-    const project=(point)=>({...judgeToPresentationPoint({x:4*point.x-.5,y:2.5-3*point.y}),z:.45});
-    const knee=project(leg.knee),hip=project(leg.hip),ankle=leg.ankle===null?null:project(leg.ankle);
-    const upper=Math.hypot(hip.x-knee.x,hip.y-knee.y),lower=ankle===null?null:Math.hypot(ankle.x-knee.x,ankle.y-knee.y);
-    if(upper<1e-6||(lower!==null&&lower<1e-6))continue;
-    if(!visual.preview){const dot=sceneObject(`knee-marker-${side}`,"knee_marker",side,null,{...knee},{x:1,y:1,z:1},null,"athlete-marker/sphere-v1",0,1,null,false,false,null,null,knee.z,41,null,null,null,null,"#F4C20D");objects.push(dot);}
-    const bend=ankle===null?0:Math.acos(Math.max(-1,Math.min(1,((hip.x-knee.x)*(ankle.x-knee.x)+(hip.y-knee.y)*(ankle.y-knee.y))/(upper*lower))))/Math.PI;
-    // A complete leg retains its original shin/bend rotation. Without an ankle,
-    // orient the visual from the measured thigh, never inventing a shin or depth.
-    const shinAngle=ankle===null?Math.atan2(knee.x-hip.x,hip.y-knee.y)*180/Math.PI:Math.atan2(ankle.x-knee.x,knee.y-ankle.y)*180/Math.PI;
-    const degrees={x:visual.rotation.lowered.x+(visual.rotation.raised.x-visual.rotation.lowered.x)*bend,y:visual.rotation.lowered.y+(visual.rotation.raised.y-visual.rotation.lowered.y)*bend,z:shinAngle+visual.rotation.lowered.z+(visual.rotation.raised.z-visual.rotation.lowered.z)*bend};
-    const pad=sceneObject(`knee-pad-${side}`,"knee_pad",side,null,{...knee},{x:1,y:1,z:1},null,visual.pad,0,1,null,false,false,null,null,knee.z,42,null,null,null,null);
-    objects.push(Object.freeze({...pad,kneeOrientation:Object.freeze(degrees)}));
-    if(visual.preview||!fullLeg||!visual.settings.colliderVisible||visual.settings.colliderScale===0)continue;
-    const radius=.27*visual.settings.colliderScale,front=.27*visual.settings.colliderDepthForward,back=.27*visual.settings.colliderDepthBackward;
-    if(![radius,front,back,radius*2,front+back].every(Number.isFinite))throw new TypeError("Knee collider geometry is nonfinite");
-    const start={x:knee.x,y:knee.y,z:knee.z+back},end={x:knee.x,y:knee.y,z:knee.z-front};
-    const volume=sceneObject(`knee-collider-${side}`,"knee_collider",side,null,{x:knee.x,y:knee.y,z:knee.z+(back-front)/2},{x:radius*2,y:radius*2,z:front+back},null,null,0,.16,null,false,true,null,null,knee.z,44,null,null,null,null,"#F4C20D");
-    objects.push(Object.freeze({...volume,shape:"cylinder",capsule:Object.freeze({start:Object.freeze(start),end:Object.freeze(end),radius,orientation:Object.freeze({x:0,y:0,z:0,w:1})})}));
   }
   return objects;
 }
@@ -1183,6 +1179,7 @@ export function colliderOverlayObjects(frame,sorted,overlay){
   const reach=normalizeFrameRowReach(frame.rowReach);
   const window=timingWindow(frame);
   for(const target of sorted){
+    if(target.kind==="knee")continue;
     // 0.0.56 W1 (B2): the collider/tolerance overlay is a LIVE targeting aid — it must
     // DISAPPEAR the moment the beat resolves (hit or miss). Mirror the icon's own
     // resolution gate (`targetState`): skip any target whose state is `hit` or `miss`

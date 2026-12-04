@@ -1,6 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import {buildGameplaySceneModel} from "../src/gameplay-scene-model.js";
+import {AeroPlayCanvasRenderer} from "../src/renderer-facade.js";
+import {StandardMaterial} from "playcanvas";
 
 const trails={left:[{x:1,y:2.8},{x:1.2,y:1.8},{x:1.5,y:.4}],right:[{x:2,y:2.8},{x:1.8,y:1.8},{x:1.5,y:.4}]};
 const hand=(cuePosition,actualPosition=null,actualProgress=null)=>({cuePosition,actualPosition,actualProgress});
@@ -50,4 +52,31 @@ const paused=model({overlay:"paused",targets:[ordinary]});
 assert.equal(paused.overlay.kind,"paused");
 assert.ok(paused.objects.some(o=>o.targetId==="punch"&&o.kind==="icon"),"ordinary targets survive");
 assert.ok(paused.objects.some(o=>o.kind==="track"),"same world track survives");
+// Real paired preparation uses overlapping translated copies of the same shield.
+// Preserve all helper coordinates; separate only their native raster depth states.
+const paired=objects({kneeHandSequences:[{...sequence,view:{...view,hands:{left:hand({x:1.4,y:2.8}),right:hand({x:1.6,y:2.8})}}}]});
+const pairedLeft=find(paired,"left","cue"),pairedRight=find(paired,"right","cue");
+assert.deepEqual(pairedLeft.position,{x:1.4-1.5,y:2.8,z:.45});
+assert.deepEqual(pairedRight.position,{x:1.6-1.5,y:2.8,z:.45});
+assert.deepEqual(pairedLeft.scale,pairedRight.scale);
+assert.equal(pairedLeft.kneeCueDepthBias,0);
+assert.equal(pairedRight.kneeCueDepthBias,-4,"right paired shield resolves equal-depth faces without world displacement");
+assert.equal(find(moved,"left","cue").kneeCueDepthBias,0);
+assert.equal(find(rightOnly,"right","cue").kneeCueDepthBias,0,"right singleton stays authored");
+assert.ok(paired.filter(o=>!o.id.endsWith("-cue")).every(o=>o.kneeCueDepthBias===undefined),"endpoint/trail/progress geometry is untouched");
+// Exercise production state application on actual PlayCanvas material clones, no GPU.
+const source=new StandardMaterial();source.depthBias=.5;source.slopeDepthBias=.25;
+const materials=[source.clone(),source.clone(),source.clone()];
+const entity={};const context={assetMaterials:new Map([[entity,materials.map(material=>({sourceMaterial:source,meshInstance:{material}}))]])};
+const apply=(object)=>AeroPlayCanvasRenderer.prototype.applyKneeCueDepthBias.call(context,entity,object);
+apply(pairedRight);
+for(const material of materials){assert.equal(material.depthBias,-3.5);assert.equal(material.slopeDepthBias,-.75);assert.equal(material.depthTest,true);assert.equal(material.depthWrite,true);}
+assert.equal(source.depthBias,.5);assert.equal(source.slopeDepthBias,.25,"source GLB materials remain immutable");
+const ordinaryGuard=model({kneeHandSequences:[],targets:[{...ordinary,id:"guard",kind:"guard",family:"guard",hand:"both",cell:null,cells:[4,7],lane:null}]}).objects.find(o=>o.targetId==="guard"&&o.kind==="icon");
+for(const reuse of [find(rightOnly,"right","cue"),pairedLeft,ordinaryGuard]){
+  apply(pairedRight);apply(reuse);
+  for(const material of materials){assert.equal(material.depthBias,.5);assert.equal(material.slopeDepthBias,.25,"pooled singleton/ordinary art must not inherit paired cue bias");}
+}
+for(const material of [...materials,source])material.destroy();
+console.log("Paired knee cue raster bias, unchanged pickup geometry, singleton/ordinary pooled reset and immutable native source materials passed.");
 console.log("Upper-body knee scene model: direct helper positions, trail geometry, measured progress, endpoint, single-hand, Seated parity, synchronous loss and duplicate/legacy removal passed.");

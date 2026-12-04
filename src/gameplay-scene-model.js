@@ -247,7 +247,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   addPresentationFloor(objects,frame,reach);
   for(const cell of validateCellList(frame.safeCells??[],"Safe cells"))addCellState(objects,cell,"safe",reach,frame.presentation==="boxing_collider");
   for(const cell of validateCellList(frame.blockedCells??[],"Blocked cells"))addCellState(objects,cell,"obstacle",reach,frame.presentation==="boxing_collider");
-  if(frame.kneeEnabled===true&&frame.presentation!=="flow"&&frame.overlay!=="tracking_lost")objects.push(...kneeHandSequenceObjects(kneeSequences));
+  if(frame.kneeEnabled===true&&frame.overlay!=="tracking_lost")objects.push(...kneeHandSequenceObjects(kneeSequences));
   const sequenceIds=new Set(kneeSequences.map(sequence=>sequence.eventId));
   if(frame.targets.length>128)throw new TypeError("Gameplay frame cannot exceed 128 targets");
   if(frame.targets.some(target=>target?.kind==="knee"&&!sequenceIds.has(target.id)))throw new TypeError("Legacy knee target requires a matching hand sequence eventId");

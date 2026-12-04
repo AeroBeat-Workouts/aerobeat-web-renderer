@@ -13,6 +13,7 @@ const model=(change={})=>buildGameplaySceneModel({...base,...change});
 const objects=(change={})=>model(change).objects.filter(o=>o.targetId==="drop");
 const find=(list,hand,part)=>list.find(o=>o.id===`knee-hand-drop-${hand}-${part}`);
 const held=objects();
+assert.deepEqual(objects({presentation:"flow"}),held,"Flow and Boxing consume the exact same held helper objects");
 assert.equal(held.length,8,"two hands each have cue, endpoint and two connected trail segments; no invented progress");
 for(const side of ["left","right"]){
   const cue=find(held,side,"cue"),endpoint=find(held,side,"endpoint");
@@ -32,20 +33,27 @@ for(const side of ["left","right"]){
 }
 // Deliberately supply a cue that cannot be reconstructed from this clock/progress.
 const movingView={...view,cuePhase:"descent",sequencePhase:"descent",expectedProgress:.9,hands:{left:hand({x:.9,y:1.9},{x:1.1,y:2.2},.3)}};
-const moved=objects({nowMs:123456,kneeHandSequences:[{...sequence,trails:{left:trails.left},view:movingView}]});
+const movingFrame={nowMs:123456,kneeHandSequences:[{...sequence,trails:{left:trails.left},view:movingView}]};
+const moved=objects(movingFrame);
+assert.deepEqual(objects({...movingFrame,presentation:"flow"}),moved,"Flow preserves exact singleton cue and measured progress without inventing the opposite hand");
 assert.deepEqual(find(moved,"left","cue").position,{x:-.6,y:1.9,z:.45},"consume helper cue directly, never reconstruct timing");
 assert.deepEqual(find(moved,"left","progress").position,{x:1.1-1.5,y:2.2,z:.45},"actual progress remains distinct from authored cue");
 assert.equal(find(moved,"left","progress").assetId,"any-note/outlined-circle-v1");
 assert.equal(moved.some(o=>o.role==="right"),false,"explicit single-hand data does not synthesize another hand");
-const rightOnly=objects({kneeHandSequences:[{...sequence,trails:{right:trails.right},view:{...view,hands:{right:view.hands.right}}}]});
+const rightFrame={kneeHandSequences:[{...sequence,trails:{right:trails.right},view:{...view,hands:{right:view.hands.right}}}]};
+const rightOnly=objects(rightFrame);
+assert.deepEqual(objects({...rightFrame,presentation:"flow"}),rightOnly,"Flow right-only draws no invented left hand");
 assert.equal(rightOnly.length,4);assert.ok(rightOnly.every(o=>o.role==="right"),"right-only uses the same cue/path without synthesizing left");
 assert.deepEqual(objects({seated:true}),held,"Seated does not change the move");
+assert.deepEqual(objects({presentation:"flow",seated:true}),held,"Flow Seated retains the same shared geometry");
 assert.equal(objects({kneeHandSequences:[],kneeJoints:{left:{hip:{x:0,y:0},knee:{x:0,y:1},ankle:{x:0,y:2}},right:null},kneePreview:true}).length,0,"removed leg/preview inputs cannot render a fallback");
 const unchanged=JSON.stringify(sequence);objects();assert.equal(JSON.stringify(sequence),unchanged,"scene construction does not advance helper state or rewrite judge geometry");
-for(const change of [{kneeHandSequences:[]},{kneeHandSequences:undefined},{kneeEnabled:false},{presentation:"flow"},{overlay:"tracking_lost"},{kneeHandSequences:[{...sequence,view:{...view,active:false,cuePhase:"complete"}}]}])assert.equal(objects(change).length,0,"no retained/stale sequence visuals");
+for(const presentation of ["boxing_collider","flow"])for(const change of [{kneeHandSequences:[]},{kneeHandSequences:undefined},{kneeEnabled:false},{overlay:"tracking_lost"},{kneeHandSequences:[{...sequence,view:{...view,active:false,cuePhase:"complete"}}]}])assert.equal(objects({...change,presentation}).length,0,"no retained/stale sequence visuals in either presentation");
 const kneeTarget={id:"drop",kind:"knee",family:"knee_left",hand:"left",cell:9,cells:[],lane:"left",beatCenterMs:1000};
 assert.deepEqual(objects({targets:[kneeTarget]}),held,"one sequence has no duplicate ordinary moving knee icon or Show overlays");
 assert.throws(()=>model({kneeHandSequences:[],targets:[kneeTarget]}),/knee/i,"legacy target has no leg-tracking fallback");
+assert.deepEqual(objects({presentation:"flow",targets:[kneeTarget]}),held,"Flow also excludes duplicate ordinary knee icons");
+assert.throws(()=>model({presentation:"flow",kneeHandSequences:[],targets:[kneeTarget]}),/knee/i,"Flow admits no legacy leg-tracking fallback");
 for(const bad of [null,{},[{...sequence,eventId:""}],[sequence,sequence],[{...sequence,trails:{left:[{x:NaN,y:2},trails.left[1]],right:trails.right}}],[{...sequence,view:{...view,hands:{left:hand({x:Infinity,y:1})}}}],[{...sequence,view:{...view,hands:{left:hand({x:1,y:2},{x:1,y:2},2)}}}]])assert.throws(()=>model({kneeHandSequences:bad}),/knee|sequence|trail|hand/i);
 const ordinary={id:"punch",kind:"punch",family:"straight",hand:"left",cell:4,cells:[],lane:"left",beatCenterMs:1000};
 const paused=model({overlay:"paused",targets:[ordinary]});

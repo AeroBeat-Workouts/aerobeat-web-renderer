@@ -61,6 +61,28 @@ Remaining uncertainty: corrected actual GPU and five-state output pending parent
 
 Only triangle RGB emission now uses pc.Color.linear AFTER all original V6 display-space tint operations. Palette/native Canvas, material, geometry and frame/lane/timing are untouched. Existing focused script invokes private production frameMesh through its recorded adapter with real pc.Color and float32 vertex storage:3792vertices across all3source themes, every front/back/side shade, exact output-byte roundtrips, Aqua opaque plate(16,28,44), alpha1. New test failed against unchanged old source at aqua vertex0 channel0, then PASS with the fix. Focused source lifecycle/art test, affected source check:types, both changed JS syntax checks and git diff --check PASS. These are source-only results; no browser, whole-project test, Spark wrapper change or GO. Parent next repins this source/builds and verifies actual Aqua GPU plate and all five events. Winter/NewYear remain untested in engine. Source Bead stays open pending actual QA.
 
+## Live cue readability diagnosis —16:01 ET, before code changes
+
+Exact observed failure: inspected actual normal LIVE `engine-review-0feae05e/boxing.png` and `flow.png` with read_image. The unchanged score panel visibly covers the lower icon region and cue label during real play, not just pause. Parent measures frame x570–711/y225–366 and HUD x536–757/y275–355 at1280×720. Expected: full original frame/art/label remains readable while preserving the existing score HUD.
+
+Execution path/root cause: normal cue update computes z=-60.2, scale=abs(z)/20.2 and localY=4.25×scale; the fixed world anchor projects the sign centre near y295, placing its lower content directly behind the native HUD. Native modes/heading/gear/body now render correctly; parent reports resolved LIVE GPU captures and zero errors. Alternatives: pause-only overlay is disproved by these LIVE images; malformed art is contradicted by native-ink parity; gamma is a separate corrected issue. No placement fix has been attempted since the earlier floor-clearance anchor; that floor-only check did not include native HUD overlap.
+
+Minimal reproduction: genuine package normal VR Start → authored BOXING or FLOW cue with native score HUD visible. Before changing code, the existing adapter regression will require root=[0,10×scale,-60.2], same depth, same uniform scale and zero local yaw. Its failure on current4.25 confirms the placement seam. Recommended smallest fix: change ONLY cue anchor height to10×scale. Parent's projection predicts centre~192, full frame y~122–265 (above HUD top275), label~230. This is an explicit real-engine placement delta from the prototype/previous4.25 anchor, not an artwork/HUD redesign. No camera/head/world/HUD/geometry/angular size/palette/Canvas/timing change, no layout API.
+
+Unknowns/verification: parent must rebuild and capture actual five live states, pixel clearance/full-frame metrics and VR comfort (~20° label above head). The source regression/type check does not prove those screenshots. Winter/NewYear remain engine-untested. Parent owns the unrelated native harness restart hamburger action; this renderer fix will not force a hidden button. Spark wrapper is unchanged and has NO GO. Keep renderer-sve open until actual PASS.
+
+Problem: native score HUD obscures authored live cue.
+Observed symptom: lower artwork and label covered in actual BOXING/FLOW images.
+Root cause: floor-safe but HUD-overlapping fixed cue height4.25×distance scale.
+Evidence: inspected real0fe LIVE images and source update's unchanged anchor.
+Failed approaches: none; previous floor clearance alone was insufficient.
+Corrective action: fixed native cue anchor10×scale only.
+Verification test: unchanged scale/depth/yaw with raised anchor in existing adapter; parent actual screenshots afterward.
+Related components: transition-sign-component and existing source regression; placement decision doc.
+Remaining uncertainty: actual rebuilt five-state clearance/VR comfort.
+
+Corrective source result16:04: production change is only4.25→10 plus explanatory comment. Existing focused adapter asserted oldY12.665841584158418 against requiredY29.801980198019805 at z-60.2, failed before the fix, then passed with identical X/depth/uniformscale/yaw. Focused native-art/color/lifecycle regression, affected source typecheck, both JS syntax checks and diff check PASS. Placement decision doc updated; no browser or whole-project tests, no HUD/camera/art or Spark-wrapper edits. Parent next repins and measures actual five-state frame/label clearance; Bead remains open.
+
 ## Status
 
 Before-code checkpoint `f1613a4` pushed. README read; no renderer AGENTS.md found. Worktree detached and isolated. Implementation complete: prepared timeline/pose module, native artwork, merged native prism frame and one reused texture, normal facade wiring, lifecycle cleanup and docs. Ordinary coder d7ff06db-3a13-4662-b3e2-bf5ec48ab8ef was verified running and delivered only pure timeline/poses/tests; main worker integrated and verified. No additional reviewers or proof framework.

@@ -56,6 +56,10 @@ try{
  const prepared=createTransitionCueTimeline(timeline);
  component.update(prepared,999,-56);assert.equal(root.enabled,false);
  component.update(prepared,1288,-56);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
+ const distanceScale=60.2/20.2;
+ assert.deepEqual(root.position,[0,10*distanceScale,-60.2],'cue anchor raised above native LIVE score HUD; depth/X unchanged');
+ assert.deepEqual(root.scale,[distanceScale,distanceScale,distanceScale],'original distance-proportional angular size retained');
+ assert.deepEqual(root.euler,[0,0,0],'no cue/camera/head/world rotation');
  component.update(prepared,1288,-56);assert.equal(calls.filter(([key])=>key==='upload').length,1,'paused clock reuses uploaded ink');
  component.update(prepared,1000,-56);assert.equal(root.euler[1],0,'only the shared native gameplay lane parent rotates');assert.equal(root.position[0],0);assert.equal(component.active.phase,0,'seek/restart recomputes from true clock');
  assert.ok(calls.some(([key,text])=>key==='strokeText'&&text==='BOXING'));assert.ok(calls.some(([key,text])=>key==='fillText'&&text==='BOXING'));assert.ok(!calls.some(([key])=>key==='fillRect'||key==='strokeRect'),'no label backing or border');

@@ -37,7 +37,8 @@ export class TransitionSignComponent{
   if(!Number.isFinite(farthestNoteZ))throw new TypeError('Transition spawn depth invalid');
   // V6's plane -20.2 is the minimum. Real spawn may be farther away. Move the
   // entire sign behind it and scale its proportions, without following the head.
-  const z=Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(z)/20.2,localY=4.25*scale;
+  // Raise only the world cue anchor above the unchanged native LIVE score HUD.
+ const z=Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(z)/20.2,localY=10*scale;
   this.root.setLocalPosition(0,localY,z);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}
   const key=`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;

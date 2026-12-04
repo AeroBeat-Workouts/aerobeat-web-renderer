@@ -20,4 +20,10 @@ Design truth: assembly `.plans/mockups/transition-cue-v6.html` at `8a155b34addee
 
 ## Status
 
-Before-code plan checkpoint. README read; no renderer AGENTS.md found. Worktree detached and isolated. No code changes yet. One useful independent coder slice planned: pure prepared timeline/pose module and focused tests; main worker owns native artwork, GPU component, facade and integration. No additional reviewers or proof framework.
+Before-code checkpoint `f1613a4` pushed. README read; no renderer AGENTS.md found. Worktree detached and isolated. Implementation complete: prepared timeline/pose module, native artwork, merged native prism frame and one reused texture, normal facade wiring, lifecycle cleanup and docs. Ordinary coder d7ff06db-3a13-4662-b3e2-bf5ec48ab8ef was verified running and delivered only pure timeline/poses/tests; main worker integrated and verified. No additional reviewers or proof framework.
+
+Actual source checks PASS: two focused Node regressions,1515 exact approved pose samples plus native helper checks; byte-exact SVG path/transform parity; exact palettes/labels; recorded production-method absolute-time/lane/depth/hide/dispose behaviour (NOT actual GPU evidence); whole `check:types`, `check:jsdoc`, `check:imports`, `check:components`, `check:console`, existing `check:renderer`, syntax and diff checks. A final source review restored the V6 runtime cosine stance clock in addition to direct-pose parity, with101time samples in each direction. No browser started. This package has no separate bundle/build script; parent owns actual normal assembly build.
+
+The source component reuses the existing gameplay target layer so translucent walls composite in depth order. Placement uses actual spawn/prelude/current targets, distance-proportional size and a frame bottom above the real floor. These safe world-placement deltas, source-token parity and explicit remaining visual/VR evidence are recorded in `docs/decisions/transition-signs-v6.md`.
+
+Next: push exact renderer source pin/tree to review/mixed-engine-cues and hand off the stable API to Lead71 for normal assembly and actual all-theme/five-state/fidelity/clock/SDK QA. Keep Bead open until parent actual PASS; do not publish, change other lanes, or claim installed/headset acceptance.

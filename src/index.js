@@ -1,6 +1,8 @@
 // @ts-check
 
 export { AeroPlayCanvasRenderer, aeroPlayCanvasRendererServiceId, createAeroPlayCanvasRenderer, CURSOR_LOST_DIM_ALPHA, equipmentPoseContractsCommit } from "./renderer-facade.js";
+export { createTransitionCueTimeline, sampleTransitionCue, transitionSignPose } from "./transition-cue-model.js";
+export { transitionLabels, transitionPalettes } from "./transition-sign-art.js";
 export { defaultGameplayCameraPose, gameplayCameraPoseBounds, normalizeGameplayCameraPose } from "./gameplay-camera-pose.js";
 export { gloveGeometry, judgeToPresentationPoint, saberGeometry } from "@aerobeat/web-contracts/equipment-contracts";
 export { createTestPresentationConfig, defaultTestPresentationConfig, maximumTestPresentationConfigBytes, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationBounceOffsetY, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType, testPresentationConfigBounds, testPresentationConfigSchema, testPresentationConfigVersion, testPresentationEasings, testPresentationSkyModes, testPresentationSkyOffsetY } from "./test-presentation-config.js";

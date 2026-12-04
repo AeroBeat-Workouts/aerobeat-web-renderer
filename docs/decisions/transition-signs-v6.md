@@ -1,0 +1,55 @@
+# Authored transition signs in the normal world
+
+Source design: approved V6, assembly commit `8a155b34addeed0f83d73dd136da327bb2fb1fff`, approved2026-12-04. Owning renderer Bead `aerobeat-web-renderer-sve`. Parent engine plan and actual fidelity evidence live in the assembly repository. This document is source parity, not a browser, performance or physical headset verdict.
+
+## Assembly hook
+
+```js
+renderer.setTransitionCueTimeline([
+  {id:'switch-to-boxing',kind:'boxing',startMs:10000,endMs:12400},
+  {id:'switch-feet',kind:'stance',startMs:15000,endMs:16500,targetStance:'right_front'}
+], {theme:'winter'});
+// Each normal frame: real SDK/song clock, never performance.now or a local timer.
+renderer.renderGameplayFrame({...normalFrame,nowMs:actualSongTimeMs,
+  transitionLaneFrame:{origin:actualLaneOrigin,yawDegrees:actualLaneYawDegrees}});
+// Song unload / new song with no cues:
+renderer.setTransitionCueTimeline([]);
+```
+
+These are prepared authored windows, not an authoring decoder or a new trigger system. Assembly owns SDK mode, heading and target-stance dispatch at their true authored action times. The sign only illustrates the window. A stance begins opposite the target, follows V6's one-way cosine clock easing, and completes one swap, then holds; Flow, Boxing and arrows also play once then hold, not a wall-clock loop. Empty timelines, clear and scene park hide synchronously. Detach, destroy and graphics-context loss release texture/material/mesh resources. Absolute clock sampling naturally handles pause, seek and restart.
+
+The lane frame is presentation-world-relative under the renderer's existing world root. It must agree with the lane used for real notes; do not double-apply a rotation already on that root. Only the sign entity is transformed. No camera, world, head, score, gameplay or target geometry is changed.
+
+## Source token parity
+
+| Token/structure | Approved source | Renderer source result |
+|---|---|---|
+| Five labels | FLOW,BOXING,TURN LEFT,TURN RIGHT,SWITCH STANCE | Exact strings; no extra labels |
+| Aqua palette | #39dcff/#ff639c/#101c2c | Exact hex |
+| Winter palette | #dcefff/#e9ca86/#10243d | Exact hex |
+| New Year palette | #ffd972/#f79cc9/#251c39 | Exact hex |
+| Native artwork | saberPath,gloveSource,footPaths,arrowSource | Exact raw path strings and transforms; evenodd glove cutouts, separate foot heel |
+| Frame | circle72segments/hex6rotatedpi÷6/diamond4 | Same polygons, radii4.2/3.93/3.72/3.64, prism depths.65/.12/.04/.04, local offsets and front/side/back tints |
+| Frame rendering | native convex prisms behind sign plane | Four prisms merged into one vertex-coloured unlit mesh; original source geometry, not a flat replacement |
+| Content scale | Aqua1/Winter.86/NewYear.68 | Exact source values |
+| Flow | handx±.88,y-.86,scale.72,pivotY-2.1,open→swing→cross | Exact pose and native draw transforms |
+| Boxing | sourcecentre y.55+1.30jab,depth1.20jab,perspective4/(4+depth) | Exact translated upward/away pose, not fixed-centre scaling |
+| Boxing peaks | phases.12/.59,attack96ms,return480ms at2400 | Exact source poses/ordering and duration scaling |
+| Stance | front points up throughout; only rear anglesout | Exact source pose; target chooses direction |
+| Labels | white #ffffff,darkoutline#05080c,width.09,boldArial.66,maxwidth4.9 | Real strokeText then fillText; no painted box/border; same fit rule |
+| Timing defaults | Flow2400/Boxing2400/arrow600full/stance1000oneway | Exact source values; real caller song time only |
+| Texture |1024²RGBA,4MiB,no mipmaps | One reused native Canvas texture; linear clamp sampling |
+| World hierarchy | themed frame + native art + exact text | Same sign hierarchy under existing normal worldRoot; depth-tested, not headlocked |
+
+## Declared residual deltas and remaining evidence
+
+- The normal gameplay scene and real theme replace the prototype's standalone background/grid/camera. This is the approved structural-tier delta, not an art redesign.
+- The sign plane is at `min(-20.2, farthestSpawnOrCurrentNoteZ-4.2)` in current lane space. The component uses actual configured normal-spawn distance, sky-prelude travel and current target bounds. Size scales by `abs(z)/20.2` to retain angular readability. CentreY is4.25×scale so the4.2-radius frame bottom clears the real floor; this replaces the prototype centreY4.15 and avoids floor clipping. Placement follows the lane frame, not the athlete's head. Parent actual playfield/VR visibility remains required.
+- The frame prisms are one merged mesh rather than four separate WebGL prism draws. Their geometry and colour tints are retained. Icons/text remain on the foreground plane with transparency/depth test, so nearer notes can occlude them normally.
+- Arial may use the platform sans-serif fallback. Source font, weight, fit and outline are identical. Record actual rendered fallback in parent fidelity QA; structural length tolerance is±1px.
+- Source-pose `worldCenter` diagnostics remain in the immutable prototype coordinate frame for exact parity tests. The engine world transform belongs to the component root; do not treat prototype coordinates as measured engine world positions.
+- No actual screenshot/diff metric, browser rendering, Quest visibility, performance, installed build or end-to-end SDK dispatch verdict is supplied by this source lane. Parent owns five structural screenshot anchors, representative long labels in other themes, comparisons/metrics, true event dispatch, scoring continuity and real playback QA. The original six product rows are not satisfied by these source tests.
+
+## Focused checks
+
+`node scripts/validate-transition-cue-model.js` covers pure absolute-time lifecycle, target stance, defaults and1515exact approved pose comparisons. `node scripts/validate-transition-sign-source.js` covers native path/hex/label parity and production facade/component methods using recorded resource adapters. These are Node source regressions, not real GPU/browser acceptance. They read the approved sibling V6 mockup; set `TRANSITION_CUE_V6_REFERENCE` to its actual path in another checkout layout. Existing `npm run check:types`, `check:jsdoc`, `check:imports`, `check:components`, `check:console`, and `check:renderer` remain the normal relevant package checks. The package exports JS source and has no separate bundle/build script; assembly owns the real normal-scene build.

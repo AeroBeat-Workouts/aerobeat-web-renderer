@@ -129,7 +129,7 @@ try{
     return{hidden,hiddenAfterFrames,ended,flatWithoutFreshFrame,flat,flatAfter,flatBefore,stable,detached};
   });
   for(const key of ['hidden','hiddenAfterFrames','ended','flatWithoutFreshFrame'])assert.equal(lifecycle[key].visible,false,`${key}: hidden ghost must not revive`);
-  assert.equal(lifecycle.stable,true);assert.deepEqual(lifecycle.flat.presentationOffsetWorldUnits,{x:-3.3,y:-.3,z:-1.5});
+  assert.equal(lifecycle.stable,true);assert.deepEqual(lifecycle.flat.presentationOffsetWorldUnits,{x:-3.3,y:-.3,z:-4.5});
   assert.deepEqual(lifecycle.flatAfter,lifecycle.flatBefore,'fresh flat frame restores exact original flat transform');
   for(const key of ['actorCount','pooledActorCount','meshCount','materialCount','pooledPartCount','visiblePartCount'])assert.equal(lifecycle.detached[key],0,`detach clears ${key}`);
   assert.deepEqual(errors,[]);

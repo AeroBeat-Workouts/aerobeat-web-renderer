@@ -119,7 +119,7 @@ const actor=new GhostActor();
 const initialActor=actor.describe();
 const emptyGhost={visible:false,mode:null,actorCount:0,pooledActorCount:0,
   meshCount:0,materialCount:0,pooledPartCount:0,visiblePartCount:0,
-  presentationOffsetWorldUnits:{x:-3.3,y:-.3,z:-1.5},presentationScale:.6};
+  presentationOffsetWorldUnits:{x:-3.3,y:-.3,z:-4.5},presentationScale:.6};
 assert.deepEqual(initialActor,emptyGhost,"new actor exposes only bounded, empty diagnostics");
 assert.ok(Object.isFrozen(initialActor.presentationOffsetWorldUnits),"presentation offset diagnostics must be frozen");
 actor.setFrame(null,null,normalizeGhostFrame(frame("flow",0)));

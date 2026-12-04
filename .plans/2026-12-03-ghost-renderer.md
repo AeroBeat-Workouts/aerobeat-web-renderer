@@ -1,15 +1,15 @@
 # Approved A ghost renderer
 
-Status: parent supplied actual retained-PB XR clipping at full opacity. Real IWER before-edit counterfactual demonstrates the fixed flat offset clips XR; XR-only rootZ-4.5 brings full actor/equipment inside both eyes beside lane. Minimal actor-only selection implemented; unchanged flat/frame/lifecycle checks pass. Focused source-native IWER Flow/Boxing regression passes at actual-PB1440x1200, including exact flat-return clearing and full both-eye bounds; ready for additive commit and parent rebuild. See 2026-12-03-ghost-xr-framing.md. Consumed789 immutable; no push authorized. Bead: aerobeat-web-renderer-514.
+Status: actual retained-PB flat Boxing r3 exposed normal left-arm clipping omitted by the earlier narrow-wrist fixture. One common root(-3.3,-.3,-4.5) now fits flat and XR; redundant XR branch removed. Exact production-camera native before/after root comparison reproduces clipping atX-212px and fixes it toX81px. All56 normal flat pose cases, real both-eye IWER, frame/types/renderer and native lifecycle checks pass. Ready for additive clean commit and parent actual-consumer rebuild/repin. See 2026-12-03-ghost-flat-framing.md. Prior c5b81b3/789 immutable; no push. Bead: aerobeat-web-renderer-514.
 Owner: renderer Lead worker 5760798a-e7ce-4614-9d15-8acad3746955. Parent assembly Bead: aerobeat-web-assembly-7s3p.
 
 ## Current action
-Finish focused source-native IWER regression for the demonstrated XR clipping fix; commit additive clean HEAD without push or amend. Parent owns consumer rebuild/repin and actual retained-PB recapture. Canonical/shared source remains untouched.
+Commit the tested common-depth correction additively, without push/amend; hand off clean full SHA/tree for parent actual-consumer rebuild/repin and production-media/friends recapture. Canonical/shared source remains untouched.
 
 ## References and contract
 Parent: /home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.plans/2026-12-03-ghosts-runtime.md
 Approved design: /home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/design/ghosts/ghost-board.svg (a0994ad9, revision 2).
-Public facade method `setGhostFrame(frame|null)` stages without ticking. Frame: `{mode:'flow'|'boxing',head:{x,y,z,orientation?},equipmentPoses:[resolved wrist pair],opacity:0..1}`. Optional orientation is a normalized real XR quaternion; webcam omits it. Inputs are judge-world units. Revised candidate presentation is `(0.6*(judge.x-1.5)-3.3,0.6*judge.y-0.3,0.6*judge.z-1.5)`: shared judge conversion, then one renderer-owned companion scale and offset. Assembly does not pre-offset/pre-scale. Wrist quaternion/scale are final resolved root values beneath that presentation transform. Body below head is inferred cosmetic geometry only. No collision or scoring dependency.
+Public facade method `setGhostFrame(frame|null)` stages without ticking. Frame: `{mode:'flow'|'boxing',head:{x,y,z,orientation?},equipmentPoses:[resolved wrist pair],opacity:0..1}`. Optional orientation is a normalized real XR quaternion; webcam omits it. Inputs are judge-world units. Common flat/XR presentation is `(0.6*(judge.x-1.5)-3.3,0.6*judge.y-0.3,0.6*judge.z-4.5)`: shared judge conversion, then one renderer-owned companion scale and offset. Assembly does not pre-offset/pre-scale. Wrist quaternion/scale are final resolved root values beneath that presentation transform. Body below head is inferred cosmetic geometry only. No collision or scoring dependency.
 
 ## Tasks
 1. Inspect existing world/equipment/lifecycle contracts and claim lane — complete.

@@ -71,3 +71,13 @@ no install, dependency manifest/lock change or canonical mutation. All observed 
 checks resolved successfully. No browser/build/fleet or physical-device check was run;
 Root's ordinary affected-build integration remains Parent-owned. No source was published.
 Canonical renderer main remains clean at 445e1d18801c522f1ce1a6e6ffc12d54ec23d0ba.
+
+## Approved exact-package-list follow-up
+
+Owner: delegated coder6ce. Bead: aerobeat-web-renderer-qht, discovered from renderer-rmu and linked to Root58.3.
+
+On December 5 at 12:07 ET, Parent ran the existing package check through supported native approval. The actual assertion failed because its exact list omitted four already-approved Mixed files from base88: `docs/decisions/transition-signs-v6.md`, `src/transition-cue-model.js`, `src/transition-sign-art.js`, and `src/transition-sign-component.js`. The package contains94 files, not90. This is a stale test oracle, not a shipping defect or a build blocker.
+
+Parent approved adding only those four exact members and changing the expected count to94. No runtime, asset, API, package manifest, lock, hash, negative assertion or canonical head changes are allowed. The correction is local in this owned detached worktree, with this plan as its record. No source ref publication is authorized.
+
+The exact code delta is one four-member list addition and90→94. `node --check scripts/validate-pack-inventory.js` and `git diff --check` pass. All four paths were confirmed in the exact88 Git tree. Parent owns the existing `node scripts/validate-pack-inventory.js` execution in the admitted normal-cache context after this local leaf is handed off; it has not been rerun by this delegated agent. No baseline test rerun or installed acceptance is claimed. Root snapshots, modules and lock remain untouched while Parent owns normal installation.

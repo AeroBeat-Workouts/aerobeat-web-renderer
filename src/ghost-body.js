@@ -1,7 +1,7 @@
 // @ts-check
 // Pure geometry only: no engine, motion solver, textures, or runtime effect.
-const profileKeys=['headWidth','headHeight','chestWidth','waistWidth','hipWidth','armRadius','thighRadius','calfRadius','footWidth','footLength','kneeRadius','shoulderCapHeight','trapeziusRadius'];
-const profileMaximum={footWidth:1.6,footLength:1.6,kneeRadius:1.6};
+const profileKeys=['headWidth','headHeight','chestWidth','waistWidth','hipWidth','hipHeight','armRadius','thighRadius','calfRadius','footWidth','footLength','kneeRadius','shoulderCapHeight','trapeziusRadius'];
+const profileMaximum={hipHeight:1.6,footWidth:1.6,footLength:1.6,kneeRadius:1.6};
 /** Scalar anatomical multipliers, not reference pixels or a second motion solver.
  * @param {object} [profile] */
 export function normalizeGhostBodyProfile(profile={}) {
@@ -21,7 +21,9 @@ function createAnatomy(profile) {
   const volumes=[
     [0,2.95,0,.202*h.headWidth,.26*h.headHeight,.182,0,0],[0,2.64,0,.092,.17,.09,1,0],
     [0,2.19,0,.305*h.chestWidth,.29,.19,2,0],[0,1.92,0,.245*h.waistWidth,.30,.16,2,0],
-    [0,1.52,0,.30*h.hipWidth,.255,.19,3,0]
+    // Anchor the waist-facing top at1.775; add length only below that plane.
+    // Bone/bind scales stay fixed, so runtime skin cannot cancel this shape.
+    [0,1.52-.255*(h.hipHeight-1),0,.30*h.hipWidth,.255*h.hipHeight,.19,3,0]
   ];
   const armJoints=[];
   for(const sign of [-1,1]) {
@@ -78,7 +80,7 @@ function skin(p,volumes) {
   if(owner===0)allowed=[0,1];
   else if(owner===1)allowed=[0,1,2];
   else if(owner===2)allowed=p[1]>2.3?[1,2]:[1,2,3];
-  else if(owner===3)allowed=[2,3,p[0]<0?4:7];
+  else if(owner===3)allowed=[2,3]; // Pelvis stays on the torso/hip chain; thighs own their leg blend.
   else if(owner<10){const base=owner<7?4:7;allowed=owner===base?[3,base,base+1]:owner===base+1?[base,base+1,base+2]:[base+1,base+2];}
   else {const base=owner<13?10:13;allowed=owner===base?[base,base+1,...(p[1]>2.25?[2]:[])]:owner===base+1?[base,base+1,base+2]:[base+2];}
   const scores=new Array(16).fill(0);

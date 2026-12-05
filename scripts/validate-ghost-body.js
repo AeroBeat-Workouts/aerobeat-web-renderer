@@ -81,13 +81,19 @@ const regenerated=generateGhostBodySurface();for(const key of ['positions','norm
 // Bounded multipliers affect real 3D ellipsoids. Every accepted sample remains
 // closed/connected/genus-zero, under budget, semantically weighted and point-exact.
 const defaults=normalizeGhostBodyProfile();assert.ok(Object.isFrozen(defaults));
-assert.deepEqual(Object.values(defaults),new Array(13).fill(1));
+assert.deepEqual(Object.values(defaults),new Array(14).fill(1));
+assert.equal(defaults.hipHeight,1);
+for(const value of [.749,1.601,NaN,Infinity,'1'])assert.throws(()=>normalizeGhostBodyProfile({hipHeight:value}),/ghost_body_profile_invalid/);
+for(const value of [.75,1.6])assert.equal(normalizeGhostBodyProfile({hipHeight:value}).hipHeight,value);
 assert.equal(defaults.trapeziusRadius,1);
 for(const value of [.749,1.401,NaN,Infinity,'1'])assert.throws(()=>normalizeGhostBodyProfile({trapeziusRadius:value}),/ghost_body_profile_invalid/);
 for(const value of [.75,1.4])assert.equal(normalizeGhostBodyProfile({trapeziusRadius:value}).trapeziusRadius,value);
 for(const invalid of [null,[],1,{unknown:1},{armRadius:NaN},{armRadius:Infinity},{hipWidth:.749},{calfRadius:1.401},{footWidth:1.601},{footLength:1.601},{kneeRadius:1.601},{shoulderCapHeight:1.401},{headWidth:'1'},{get headHeight(){throw new Error('getter executed');}}])assert.throws(()=>normalizeGhostBodyProfile(invalid),/ghost_body_profile_invalid/);
-const profiles=[Object.fromEntries(Object.keys(defaults).map(k=>[k,.75])),Object.fromEntries(Object.keys(defaults).map(k=>[k,1.4])),...Object.keys(defaults).flatMap(k=>[.75,1.4].map(v=>({[k]:v})))];
-profiles.push(...['footWidth','footLength','kneeRadius'].map(k=>({[k]:1.6})),{...Object.fromEntries(Object.keys(defaults).map(k=>[k,1.4])),footWidth:1.6,footLength:1.6,kneeRadius:1.6});
+// Preserve all original32 generic profiles exactly: omitted hipHeight means1.
+const originalKeys=Object.keys(defaults).filter(k=>k!=='hipHeight');
+const originalProfiles=[Object.fromEntries(originalKeys.map(k=>[k,.75])),Object.fromEntries(originalKeys.map(k=>[k,1.4])),...originalKeys.flatMap(k=>[.75,1.4].map(v=>({[k]:v})))];
+originalProfiles.push(...['footWidth','footLength','kneeRadius'].map(k=>({[k]:1.6})),{...Object.fromEntries(originalKeys.map(k=>[k,1.4])),footWidth:1.6,footLength:1.6,kneeRadius:1.6});
+const profiles=[...originalProfiles,...[.75,1.4,1.6].map(hipHeight=>({hipHeight})),{...originalProfiles.at(-1),hipHeight:1.6}];
 // Embedded anatomy snapshots: no dependency on external assembly/evidence at test time.
 // COARSE012: runtime-candidate/design/ghosts/evidence/round4-calibration2-gpu-baseline-001/iteration-000/profile.json.
 // BEST49: round4-parent-gpu-fit-calibration2-001/history.json bestProfile, bestIteration48 (49th sample).
@@ -99,8 +105,12 @@ const fittedCases=fittedSnapshots.flatMap(snapshot=>[undefined,.75,1.4].map(radi
   name:`${snapshot.name}/trapeziusRadius=${radius??'default'}`,
   profile:radius===undefined?{...snapshot.anatomy}:{...snapshot.anatomy,trapeziusRadius:radius}
 })));
-const cases=[...profiles.map((profile,i)=>({name:`bounded-profile-${i}`,profile})),...fittedCases];
-const girdleMeasurements=[];
+// Independent18 crossed hip cases; never inherit the original girdle ROI gates.
+const hipFittedCases=fittedCases.flatMap(row=>[.75,1,1.6].map(hipHeight=>({name:`${row.name}/hipHeight=${hipHeight}`,profile:{...row.profile,hipHeight}})));
+assert.equal(originalProfiles.length+fittedCases.length,38);
+assert.equal(fittedCases.length,6);assert.equal(hipFittedCases.length,18);
+const cases=[...profiles.map((profile,i)=>({name:`bounded-profile-${i}`,profile})),...fittedCases,...hipFittedCases];
+const girdleMeasurements=[],hipMeasurements=[];
 let maxProfileTriangles=0;
 for(const {name,profile} of cases){
   let g;try{g=generateGhostBodySurface(profile);}catch(error){throw new Error(`${name}: surface generation failed`,{cause:error});}
@@ -113,9 +123,46 @@ for(const {name,profile} of cases){
     const owner=g.anatomy[i];near(g.weights.slice(i*4,i*4+4).reduce((a,b)=>a+b),1);
     for(let k=0;k<4;k++){const joint=g.joints[i*4+k],weight=g.weights[i*4+k];assert.ok(Number.isFinite(weight));if(owner>=3&&owner<=9&&joint>=10)assert.equal(weight,0);if((owner===12||owner===15)&&joint!==owner)assert.equal(weight,0);
       if(owner===2&&g.positions[i*3+1]>2.3&&joint!==1&&joint!==2)assert.equal(weight,0,`${name}: upper girdle has no hip/arm weights`);
+      if(owner===3&&joint!==2&&joint!==3)assert.equal(weight,0,`${name}: pelvis has no leg/arm tether weights`);
     }
   }
-  if(fittedCases.some(c=>c.name===name)){
+  if([...fittedCases,...hipFittedCases].some(c=>c.name===name)){
+    const hips=[],central=[];
+    for(let i=0;i<n;i++)if(g.anatomy[i]===3){
+      const rest=Array.from(g.positions.slice(i*3,i*3+3));hips.push(rest);
+      if(Math.abs(rest[0])<.09*g.profile.hipWidth)central.push({i,rest});
+    }
+    assert.ok(central.length>10,`${name}: actual central crotch surface populated`);
+    const bottom=Math.min(...central.map(p=>p.rest[1])),top=Math.max(...central.map(p=>p.rest[1]));
+    const width=Math.max(...hips.map(p=>p[0]))-Math.min(...hips.map(p=>p[0]));
+    const depth=Math.max(...central.map(p=>p.rest[2]))-Math.min(...central.map(p=>p.rest[2]));
+    assert.ok(depth>.25,`${name}: crotch retains genuine 3D depth`);
+    assert.ok(top>1.64&&top<1.81,`${name}: top-anchored upper hip remains coherent with waist`);
+    const posedBottoms=[];
+    // Observed actual042 calibration2 baseline: hip and torso skin matrices are
+    // identity plus Y .105 Flow / .13 Boxing. Also retain observed dffee17
+    // upper-chest capture: pelvis1.60/1.555 yields Y .14/.095 for hip+torso.
+    // Snapshot: round4-upper-chest-gpu-dffee17-001/iteration-000/profile.json.
+    // Evaluate actual weighted vertices, not only rest shape or part scales.
+    for(const [mode,translationY] of [['flow',.1050000414],['boxing',.1300001293],['dffee17-flow',.14],['dffee17-boxing',.095]]){
+      const posed=central.map(({i,rest})=>{
+        const out=[0,0,0];
+        for(let k=0;k<4;k++){
+          const slot=i*4+k,w=g.weights[slot],j=g.joints[slot];if(w===0)continue;
+          assert.ok(j===2||j===3,`${name}/${mode}: actual crotch has only torso/hip influence`);
+          for(let a=0;a<3;a++)out[a]+=w*(rest[a]+(a===1?translationY:0));
+        }
+        near(out[0],rest[0]);near(out[2],rest[2]);near(out[1],rest[1]+translationY);return out;
+      });
+      const posedBottom=Math.min(...posed.map(p=>p[1]));near(posedBottom,bottom+translationY);
+      posedBottoms.push({mode,bottom:posedBottom});
+    }
+    hipMeasurements.push({name,height:g.profile.hipHeight,bottom,top,width,depth,posedBottoms,bind:g.bindMatrices,inverse:g.inverseBindMatrices,armJoints:g.armJoints});
+    // Retain the original six focused girdle probes at their pinned hipHeight1;
+    // crossed height cases above exercise pelvis shape/topology/semantic weights.
+    // Marching-grid step can change with total triangle budget, so a tiny sampled
+    // upper-girdle bin is not an independent height acceptance criterion.
+    if(fittedCases.some(c=>c.name===name)){
     const sides=[];
     for(const sign of [-1,1]){
       // Real owner2 surface, not an ellipsoid/bone proxy or 2D silhouette score.
@@ -181,6 +228,7 @@ for(const {name,profile} of cases){
       observed.push({mode:palette.mode,vertices:selected.size,triangles,tops});
     }
     girdleMeasurements.push({name,sides,observed});
+    }
   }
   for(let b=0;b<16;b++)for(let c=0;c<4;c++)for(let r=0;r<4;r++){let v=0;for(let k=0;k<4;k++)v+=g.bindMatrices[b*16+k*4+r]*g.inverseBindMatrices[b*16+c*4+k];near(v,c===r?1:0);}
 }
@@ -191,6 +239,23 @@ for(const snapshot of fittedSnapshots){
   for(let side=0;side<2;side++){
     const depth=row=>row.sides[side].bins.reduce((sum,bin)=>sum+bin.depth,0);
     assert.ok(depth(high)>depth(low)*1.1,`${snapshot.name}/${side}: trapeziusRadius expands actual upper-girdle 3D depth`);
+  }
+}
+for(const base of fittedCases.filter(c=>c.profile.hipHeight===undefined)){
+  const neutral=hipMeasurements.find(row=>row.name===base.name);
+  const low=hipMeasurements.find(row=>row.name===`${base.name}/hipHeight=0.75`);
+  const high=hipMeasurements.find(row=>row.name===`${base.name}/hipHeight=1.6`);
+  assert.ok(neutral&&low&&high);
+  assert.ok(low.bottom>neutral.bottom+.08,`${base.name}: short hip raises actual central crotch`);
+  assert.ok(high.bottom<neutral.bottom-.20,`${base.name}: tall hip lowers actual central crotch`);
+  for(const row of [low,high]){
+    assert.ok(row.width<=neutral.width*1.08,`${row.name}: hipHeight does not widen pelvis`);
+    assert.ok(Math.abs(row.depth-neutral.depth)<.04,`${row.name}: hipHeight preserves depth`);
+    assert.ok(Math.abs(row.top-neutral.top)<.08,`${row.name}: upper hip stays anchored at waist`);
+    assert.deepEqual(row.bind,neutral.bind,`${row.name}: geometry-only height never changes bind`);
+    assert.deepEqual(row.inverse,neutral.inverse,`${row.name}: geometry-only height never changes inverse bind`);
+    assert.deepEqual(row.armJoints,neutral.armJoints,`${row.name}: calibrated arm geometry unchanged`);
+    row.posedBottoms.forEach((posed,i)=>near(posed.bottom-neutral.posedBottoms[i].bottom,row.bottom-neutral.bottom));
   }
 }
 const sizes={};
@@ -211,4 +276,4 @@ for(const style of ['shader','particles']){
   for(let i=0;i<16;i++)assert.deepEqual(doc.nodes[doc.skins[0].joints[i]].matrix,Array.from(s.bindMatrices.slice(i*16,i*16+16)));
 }
 assert.throws(()=>exportGhostBodyGlb('unknown'),/ghost_body_style_invalid/);
-console.log(JSON.stringify({result:'PASS',vertices:s.positions.length/3,triangles:s.indices.length/3,points:s.points.positions.length/3,profileCases:cases.length,fittedProfileCases:fittedCases.length,girdleMeasurements,maxProfileTriangles,bytes:sizes,checks:'finite unit normals, closed connected genus-zero surface, normalized skin, exact vertex samples with bit-identical position/normal/joints/weights, bind inverse, deterministic regeneration/export, GLB2 skin/accessors/one primitive'},null,2));
+console.log(JSON.stringify({result:'PASS',vertices:s.positions.length/3,triangles:s.indices.length/3,points:s.points.positions.length/3,profileCases:cases.length,originalProfileCases:originalProfiles.length+fittedCases.length,fittedProfileCases:fittedCases.length,hipFittedProfileCases:hipFittedCases.length,girdleMeasurements,hipMeasurements:hipMeasurements.map(({bind,inverse,armJoints,...row})=>row),maxProfileTriangles,bytes:sizes,checks:'finite unit normals, closed connected genus-zero surface, normalized skin, exact vertex samples with bit-identical position/normal/joints/weights, bind inverse, deterministic regeneration/export, GLB2 skin/accessors/one primitive'},null,2));

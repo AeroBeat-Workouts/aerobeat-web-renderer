@@ -45,16 +45,24 @@ export function solveGhostArm(shoulder, target, side, lengths = ghostArmLengths,
  * @param {number[]} ankleTarget Three finite world coordinates.
  * @param {'left'|'right'|-1|1} side Left/-1 or right/+1.
  * @param {{upper:number,lower:number}} lengths Fixed thigh/shin lengths.
+ * @param {number[]} [pole] Optional finite nonzero bend direction; omitted runtime pole is unchanged.
  * @returns {{knee:number[],ankle:number[]}}
  */
-export function solveGhostLeg(hip, ankleTarget, side, lengths = {upper:.64, lower:.72}) {
+export function solveGhostLeg(hip, ankleTarget, side, lengths = {upper:.64, lower:.72}, pole = undefined) {
   if (!isPoint(hip) || !isPoint(ankleTarget) ||
       !["left", "right", -1, 1].includes(side) ||
       !lengths || ![lengths.upper, lengths.lower].every(v => Number.isFinite(v) && v > 0)) {
     throw new TypeError("ghost_leg_invalid");
   }
   const sign = side === "left" || side === -1 ? -1 : 1;
-  const result = solveTwoBone(hip, ankleTarget, lengths, [sign * .55, -.1, -1]);
+  let bendPole = [sign * .55, -.1, -1];
+  if (pole !== undefined) {
+    if (!isPoint(pole)) throw new TypeError("ghost_leg_invalid");
+    const poleScale = Math.max(...pole.map(Math.abs));
+    if (poleScale === 0) throw new TypeError("ghost_leg_invalid");
+    bendPole = pole.map(value => value / poleScale);
+  }
+  const result = solveTwoBone(hip, ankleTarget, lengths, bendPole);
   if (!isPoint(result.elbow) || !isPoint(result.hand)) throw new TypeError("ghost_leg_invalid");
   return {knee:result.elbow, ankle:result.hand};
 }

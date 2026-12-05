@@ -97,6 +97,50 @@ test("unrepresentable segment arithmetic rejects rather than returning NaN", () 
   assert.throws(() => solveGhostLeg(hip, [0, 0, 0], -1,
     {upper:Number.MAX_VALUE, lower:Number.MAX_VALUE}), TypeError);
 });
+test("optional leg pole selects bend without moving reachable ankle or mutating inputs", () => {
+  const start=[0,1.3,0],target=[0,.1,0];
+  const calibrated=Object.freeze({upper:.64,lower:.72}),poles=[[0,0,-1],[0,0,1]];
+  const saved=structuredClone({start,target,calibrated,poles});
+  const results=poles.map(pole=>solveGhostLeg(start,target,"left",calibrated,pole));
+  for(const result of results){fixed(start,result,calibrated);near(distance(result.ankle,target),0);}
+  assert.ok(results[0].knee[2]<-.2&&results[1].knee[2]>.2,"opposite hints choose meaningful opposite knee bends");
+  assert.notDeepEqual(results[0].knee,solveGhostLeg(start,target,"left").knee);
+  assert.deepEqual({start,target,calibrated,poles},saved);
+});
+test("omitted leg pole is bit-exact to explicit historical direction across4000 solves", () => {
+  for(const side of /** @type {const} */ (["left","right",-1,1])){
+    const sign=side==="left"||side===-1?-1:1;
+    for(let i=0;i<1000;i++){
+      const target=[Math.sin(i)*3,Math.cos(i)*3,Math.sin(i*.3)*3];
+      assert.deepEqual(solveGhostLeg(hip,target,side),solveGhostLeg(hip,target,side,lengths,[sign*.55,-.1,-1]));
+    }
+  }
+  assert.deepEqual(solveGhostLeg(hip,[0,.1,0],"left",lengths,undefined),solveGhostLeg(hip,[0,.1,0],"left"));
+});
+test("optional leg poles normalize extreme finite magnitudes without overflow", () => {
+  const target=[.1,.1,.1];
+  for(const [pole,normalized] of [
+    [[Number.MAX_VALUE,Number.MAX_VALUE/2,-Number.MAX_VALUE/4],[1,.5,-.25]],
+    [[Number.MIN_VALUE,0,0],[1,0,0]],
+    [[0,0,-Number.MIN_VALUE],[0,0,-1]]
+  ]){
+    const saved=pole.slice(),result=solveGhostLeg(hip,target,"right",lengths,pole);
+    fixed(hip,result,lengths);near(distance(result.ankle,target),0);
+    assert.deepEqual(result,solveGhostLeg(hip,target,"right",lengths,normalized));assert.deepEqual(pole,saved);
+  }
+});
+test("explicit parallel leg poles retain finite perpendicular fallback and fixed lengths", () => {
+  for(const pole of [[0,1,0],[0,-1,0]]){
+    const saved=pole.slice(),target=[0,.1,0],result=solveGhostLeg(hip,target,-1,lengths,pole);
+    fixed(hip,result,lengths);near(distance(result.ankle,target),0);assert.deepEqual(pole,saved);
+    assert.ok(Math.hypot(result.knee[0],result.knee[2])>.2,"parallel hint still produces a real perpendicular bend");
+  }
+});
+test("malformed optional leg pole directions reject", () => {
+  for(const pole of [null,0,"pole",{},[],[0,0],[0,0,0],[0,-0,0],[0,0,0,1],[NaN,0,1],[0,Infinity,1],[0,-Infinity,1],[0,"1",0],new Array(3)]){
+    assert.throws(()=>solveGhostLeg(hip,[0,.1,0],"left",lengths,/** @type {any} */ (pole)),/ghost_leg_invalid/);
+  }
+});
 test("original four-argument arm numerical results remain bit-exact", () => {
   // Recorded before factoring the original arm solver: 2000 original results.
   const hash = createHash("sha256");

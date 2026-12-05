@@ -746,7 +746,7 @@ export class AeroPlayCanvasRenderer {
    * body centre to the hit plane along facing, finite >= 0) enables the VR track join onto the theme floor (setXrFloor).
    * @param {AeroXrRig} rig
    */
-  setXrRig(rig){const entity=this.xr?.rig;if(!entity)return;const p=rig?.position;if(!p||![p.x,p.y,p.z,rig.yawDegrees,rig.scale].every(Number.isFinite)||rig.scale<=0||(rig.hitPlaneDistanceM!==undefined&&(typeof rig.hitPlaneDistanceM!=="number"||!Number.isFinite(rig.hitPlaneDistanceM)||rig.hitPlaneDistanceM<0)))throw new TypeError("xr_rig_invalid");this.xrRigState=Object.freeze({position:Object.freeze({x:p.x,y:p.y,z:p.z}),yawDegrees:rig.yawDegrees,scale:rig.scale,...(rig.hitPlaneDistanceM===undefined?{}:{hitPlaneDistanceM:rig.hitPlaneDistanceM})});if(this.xr?.hosted){this.placeHostedWorld(rig);return;}entity.setLocalPosition(p.x,p.y,p.z);entity.setLocalEulerAngles(0,rig.yawDegrees,0);entity.setLocalScale(rig.scale,rig.scale,rig.scale);}
+  setXrRig(rig){const entity=this.xr?.rig;if(!entity)return;const p=rig?.position;if(!p||![p.x,p.y,p.z,rig.yawDegrees,rig.scale].every(Number.isFinite)||rig.scale<=0||(rig.hitPlaneDistanceM!==undefined&&(typeof rig.hitPlaneDistanceM!=="number"||!Number.isFinite(rig.hitPlaneDistanceM)||rig.hitPlaneDistanceM<0)))throw new TypeError("xr_rig_invalid");this.xrRigState=Object.freeze({position:Object.freeze({x:p.x,y:p.y,z:p.z}),yawDegrees:rig.yawDegrees,scale:rig.scale,...(rig.hitPlaneDistanceM===undefined?{}:{hitPlaneDistanceM:rig.hitPlaneDistanceM})});if(this.xr?.hosted){this.placeHostedWorld(rig);}else{entity.setLocalPosition(p.x,p.y,p.z);entity.setLocalEulerAngles(0,rig.yawDegrees,0);entity.setLocalScale(rig.scale,rig.scale,rig.scale);}this.syncXrHud();}
   /** Hosted: the world root (child of the host rig, metres) is the inverse of the standalone rig, so presentation space lands on the athlete the same way. @param {{position:{x:number,y:number,z:number},yawDegrees:number,scale:number}} rig */
   placeHostedWorld(rig){const root=this.worldRoot;if(!root||!this.hosted)return;const m=new pc.Mat4().setTRS(new pc.Vec3(rig.position.x,rig.position.y,rig.position.z),new pc.Quat().setFromEulerAngles(0,rig.yawDegrees,0),new pc.Vec3(rig.scale,rig.scale,rig.scale)).invert();root.setLocalPosition(m.getTranslation(new pc.Vec3()));root.setLocalEulerAngles(0,-rig.yawDegrees,0);root.setLocalScale(1/rig.scale,1/rig.scale,1/rig.scale);}
   /**
@@ -814,7 +814,8 @@ export class AeroPlayCanvasRenderer {
   applyHostedFlatPose(pose){const flat=this.hosted?.flat,camera=this.cameraEntity;if(!flat||!camera?.camera)return;const p=pose.position,r=pose.rotationEulerDegrees;camera.setLocalPosition((p.x-flat.anchor.x)*flat.scale,(p.y-flat.anchor.y)*flat.scale,(p.z-flat.anchor.z)*flat.scale);camera.setLocalEulerAngles(r.xPitch,r.yYaw,r.zRoll);camera.camera.fov=pose.projection.verticalFovDegrees;}
   /**
    * Show (or hide with null) a small in-world text panel for VR. It floats in the athlete's frame at
-   * rig-local (0, 1.9, -1.6) metres, ~1 m wide, faces +Z, unlit, alpha blended and depth-test off.
+   * the rig-metre pose (0, 1.9, -1.6), ~1 m wide, facing +Z before the shared gameplay lane transform.
+   * It follows authored lane turns, not the headset; unlit, alpha blended and depth-test off.
    * Drawn only while presenting; the texture is re-uploaded only when the text changes. Ending the
    * session clears it. "countdown" draws the first line very large.
    * @param {{lines:string[],emphasis?:"normal"|"countdown"}|null} hud
@@ -842,13 +843,17 @@ export class AeroPlayCanvasRenderer {
       const material=new pc.StandardMaterial();material.name="aero-xr-hud";material.useLighting=false;material.diffuse=new pc.Color(0,0,0);material.emissive=new pc.Color(1,1,1);material.emissiveMap=texture;material.opacityMap=texture;material.opacityMapChannel="a";material.blendType=pc.BLEND_NORMAL;material.depthTest=false;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.update();
       const camera=this.cameraEntity?.camera,layer=camera?.layers.includes(pc.LAYERID_UI)?pc.LAYERID_UI:pc.LAYERID_WORLD;
       const entity=new pc.Entity("aero-xr-hud",this.app);entity.addComponent("render",{type:"plane",material,layers:[layer],castShadows:false,receiveShadows:false});
-      // Plane lies in XZ (+Y normal); +90 deg about X turns it upright facing +Z with the canvas top up.
-      entity.setLocalPosition(0,1.9,-1.6);entity.setLocalEulerAngles(90,0,0);entity.setLocalScale(XR_HUD_WIDTH_METRES,1,XR_HUD_WIDTH_METRES*XR_HUD_CANVAS_HEIGHT/XR_HUD_CANVAS_WIDTH);
-      rig.addChild(entity);
+      this.gameplayRoot.addChild(entity);
       this.xrHud={entity,material,texture,canvas,drawnKey:""};
     }
-    if(this.xrHud.entity.parent!==rig)this.xrHud.entity.reparent(rig);
-    const hud=this.xrHud,key=`${request.emphasis}\n${request.lines.join("\n")}`;
+    const hud=this.xrHud,parent=this.gameplayRoot,key=`${request.emphasis}\n${request.lines.join("\n")}`;
+    if(hud.entity.parent!==parent)hud.entity.reparent(parent);
+    // Convert the unchanged metric panel into canonical lane coordinates before
+    // inheriting the lane's one authoritative pivot/yaw (hosted world scale included).
+    const pose=new pc.Mat4().mul2(new pc.Mat4().copy(this.worldRoot.getWorldTransform()).invert(),rig.getWorldTransform());
+    // Plane lies in XZ; +90deg X faces +Z with the canvas top up.
+    pose.mul(new pc.Mat4().setTRS(new pc.Vec3(0,1.9,-1.6),new pc.Quat().setFromEulerAngles(90,0,0),new pc.Vec3(XR_HUD_WIDTH_METRES,1,XR_HUD_WIDTH_METRES*XR_HUD_CANVAS_HEIGHT/XR_HUD_CANVAS_WIDTH)));
+    hud.entity.setLocalPosition(pose.getTranslation());hud.entity.setLocalRotation(new pc.Quat().setFromMat4(pose));hud.entity.setLocalScale(pose.getScale());
     if(hud.drawnKey!==key){const context=xrHudContext(hud.canvas);if(context){drawXrHudCanvas(context,request.lines,request.emphasis);const pixels=context.getImageData(0,0,XR_HUD_CANVAS_WIDTH,XR_HUD_CANVAS_HEIGHT).data;hud.texture.lock().set(pixels);hud.texture.unlock();}hud.drawnKey=key;}
     hud.entity.enabled=true;
   }

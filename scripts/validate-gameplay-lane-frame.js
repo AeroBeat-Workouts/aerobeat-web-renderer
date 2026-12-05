@@ -119,4 +119,61 @@ for(const hosted of [false,true]){
   }
   app.root.destroy();
 }
-console.log('PASS gameplay lane: real Entity/Mat4 pivot yaw, pooled note/track/equipment/cursor/aftermath/feedback ancestry, sign child transform, fixed world/camera/environment/rig, seek/reset, atomic invalid input. Source-only; no browser/GPU acceptance.');
+// Directional score regression: execute production HUD placement with native
+// Entity/Mat4 transforms. Only canvas/material/texture allocation is absent.
+for(const hosted of [false,true]){
+  const {renderer,app,world,rig,camera,environment,lane}=fixture(hosted);
+  // AppBase normally activates the root; this transform-only app has no device.
+  app.root._notifyHierarchyStateChanged(app.root,true);
+  camera.camera={}; // Projection fields only; no camera component/device in this fixture.
+  renderer.hosted=hosted?{rig,parked:false}:null;
+  renderer.xr={presenting:true,hosted,rig};
+  const entity=new pc.Entity('retained-hud',app);rig.addChild(entity);
+  let disposed=0;
+  renderer.xrHud={entity,canvas:{getContext:()=>null},material:{destroy(){disposed++;}},texture:{destroy(){}},drawnKey:'normal\nScore 0'};
+  const reference=new pc.Entity('original-metric-hud',app);rig.addChild(reference);
+  reference.setLocalPosition(0,1.9,-1.6);reference.setLocalEulerAngles(90,0,0);reference.setLocalScale(1,1,384/1024);
+  const calibration={position:{x:2.4,y:-.7,z:1.3},yawDegrees:23,scale:3.2};
+  renderer.setXrRig(calibration);renderer.setXrHud({lines:['Score 0']});
+  assert.equal(entity.parent,lane,'HUD shares the actual gameplay lane');
+  near(matrix(entity),matrix(reference),'identity preserves original metric pose, orientation and physical size');
+  const fixed=[world,rig,camera,environment],before=fixed.map(matrix),pivot={x:1.2,y:1.5,z:-.8};
+  const baseline=new pc.Mat4().copy(reference.getWorldTransform());
+  const canonical=new pc.Mat4().mul2(new pc.Mat4().copy(world.getWorldTransform()).invert(),baseline);
+  for(const yaw of [30,60,-30,-60,0]){
+    // No new setXrHud or text publication: unchanged Score 0 follows the lane.
+    renderer.applyGameplayLaneFrame({pivot,yawDegrees:yaw});
+    const turn=new pc.Mat4().setTranslate(pivot.x,pivot.y,pivot.z).mul(new pc.Mat4().setFromEulerAngles(0,yaw,0)).mul(new pc.Mat4().setTranslate(-pivot.x,-pivot.y,-pivot.z));
+    const expected=new pc.Mat4().mul2(world.getWorldTransform(),turn).mul(canonical);
+    near(matrix(entity),Array.from(expected.data),'HUD follows authoritative pivot/yaw exactly once');
+    assert.equal(renderer.xrHud.drawnKey,'normal\nScore 0','heading requires no canvas redraw');
+    fixed.forEach((node,i)=>near(matrix(node),before[i],`${node.name} unchanged by HUD heading`));
+  }
+  renderer.applyGameplayLaneFrame();near(matrix(entity),matrix(reference),'ordinary frame resets identity');
+  renderer.setXrRig({...calibration,scale:1.7,yawDegrees:-17});
+  near(matrix(entity),matrix(reference),'rig calibration change refreshes metric conversion without a text update');
+  for(const [text,emphasis] of [['Loading','normal'],['Calibrate','normal'],['3','countdown'],['Paused','normal'],['Completed','normal']]){
+    renderer.setXrHud({lines:[text],emphasis});assert.equal(entity.enabled,true);
+    near(matrix(entity),matrix(reference),'HUD states preserve identity placement');
+  }
+  renderer.setXrHud(null);assert.equal(entity.enabled,false);
+  renderer.xr.presenting=false;renderer.setXrHud({lines:['Score 0']});assert.equal(entity.enabled,false);
+  renderer.xr.presenting=true;renderer.syncXrHud();assert.equal(entity.enabled,true);
+  renderer.finishXrPresentation(renderer.xr);
+  assert.equal(renderer.xrHudRequest,null);
+  if(hosted){
+    assert.equal(entity.enabled,false);
+    assert.equal(renderer.xrHud.entity,entity,'hosted end retains the hidden quad');
+    const nextRig=new pc.Entity('next-host-rig',app);app.root.addChild(nextRig);nextRig.setLocalPosition(-4,1,2);nextRig.setLocalEulerAngles(0,42,0);
+    world.reparent(nextRig);reference.reparent(nextRig);
+    renderer.hosted.rig=nextRig;renderer.xr={presenting:true,hosted:true,rig:nextRig};
+    renderer.setXrRig(calibration);renderer.setXrHud({lines:['Score 0']});
+    assert.equal(renderer.xrHud.entity,entity,'next hosted run reuses the quad');
+    near(matrix(entity),matrix(reference),'reused HUD converts the replacement rig correctly');
+    renderer.destroyXrHud();
+  }else assert.equal(renderer.xrHud,null,'standalone end releases the quad');
+  assert.equal(disposed,1,'HUD material is released exactly once');
+  app.root.destroy();renderer.forgetHostedWorld();
+  assert.equal(renderer.xrHud,null);assert.equal(renderer.gameplayLaneRoot,null,'lost host context drops lane/HUD references');
+}
+console.log('PASS gameplay lane and directional HUD: native Entity/Mat4 pivot yaw, metric scale/pose, unchanged text, rig refresh, identity/reset, HUD states, hosted reuse and teardown. Source-only; no browser/GPU/fidelity acceptance.');

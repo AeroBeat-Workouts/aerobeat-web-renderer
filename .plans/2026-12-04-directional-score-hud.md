@@ -25,3 +25,13 @@ Read the existing XR/root placement and HUD/lane tests before choosing the small
 Design truth remains the approved V6 cue/HUD relation from assembly commit8a155b34addeed0f83d73dd136da327bb2fb1fff, with the unchanged same-world scene, exact source art/labels/colours and structural placement (native cue above HUD; prior approved gap6px). No new artwork, geometry, text, visible controls, theme or camera pose is authorized. Parent retains the actual screenshot/diff/metric/token-parity/residual artifact contract for any new fidelity verdict; source tests alone are not a fidelity pass. The existing published015 fidelity packet is not retagged as this candidate.
 
 The prior first-GPU timeout is deferred .16/P3 and must not generate new gates or retries here unless it actually recurs. Knees/physical C19, default activation, backend generation, public deployment and a fabricated twelve-heading route are out of scope.
+
+## Bounded source outcome — parent QA pending
+
+Coder started clean at checkpoint `f4ff2e15fb585cb99f0b830f57439ed516a8ee9f`; no Git writes. The HUD now shares `gameplayRoot`. Its original rig-metre pose is converted through the existing world/rig matrices before inheriting the lane transform. This preserves identity size/position in standalone and scaled hosted worlds. `setXrRig` refreshes that conversion when calibration changes; heading changes need no text publication or second heading authority.
+
+One focused regression extends the existing native Entity/Mat4 lane check: unchanged Score0 across ±30/±60 degrees, nonzero pivot and rig yaw/scale, identity/reset, calibration refresh, existing HUD states, hide/end, hosted quad reuse under another rig and teardown. The existing canvas-upload fixture only gains its parent-coordinate boundaries. README placement wording is updated. No artwork, camera/world/body/input, theme, clock, API or public-build changes.
+
+PASS: `validate-gameplay-lane-frame.js`, `validate-renderer-facade.js`, `validate-transition-sign-source.js`, and existing `check:types`, `check:jsdoc`, `check:imports`, `check:components`. Initial regression iterations exposed fixture-only omissions (inactive native root, missing camera projection fields, and an incorrect enabled-state expectation after entity destruction); those fixture expectations were corrected. Final checks pass without skips. No browser/build/hardware check was run or claimed.
+
+Next: parent review/commit and coherent build, then existing real directional captures at12/1/2/11/10 with direct HUD placement and unchanged cue/body/world checks. Source results are not visual fidelity or installed acceptance; retain the approved fidelity artifact contract above. No .14 rerun or new runner is needed.

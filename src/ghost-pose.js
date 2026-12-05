@@ -19,11 +19,13 @@ function isPoint(point) {
  * @param {number[]} shoulder Three finite world coordinates.
  * @param {number[]} target Three finite world coordinates.
  * @param {'left'|'right'|-1|1} side Left/-1 or right/+1.
+ * @param {{upper:number,lower:number}} lengths Fixed inferred segment lengths.
  * @returns {{elbow:number[],hand:number[]}}
  */
-export function solveGhostArm(shoulder, target, side) {
+export function solveGhostArm(shoulder, target, side, lengths = ghostArmLengths) {
   if (!isPoint(shoulder) || !isPoint(target) ||
-      !["left", "right", -1, 1].includes(side)) {
+      !["left", "right", -1, 1].includes(side) ||
+      ![lengths.upper,lengths.lower].every(v=>Number.isFinite(v)&&v>0)) {
     throw new TypeError("ghost_arm_invalid");
   }
   const sign = side === "left" || side === -1 ? -1 : 1;
@@ -39,9 +41,10 @@ export function solveGhostArm(shoulder, target, side) {
   }
   const norm = Math.hypot(...delta);
   const direction = norm > 0 ? delta.map(value => value / norm) : [0, -1, 0];
-  const { upper, lower } = ghostArmLengths;
-  const distance = Math.max(Math.abs(upper - lower) + epsilon,
-    Math.min(upper + lower - epsilon, scale * norm));
+  const { upper, lower } = lengths;
+  const margin = Math.min(epsilon, Math.min(upper,lower)*.01);
+  const distance = Math.max(Math.abs(upper - lower) + margin,
+    Math.min(upper + lower - margin, scale * norm));
   let pole = [sign, -.65, .35];
   let dot = pole.reduce((sum, value, i) => sum + value * direction[i], 0);
   let bend = pole.map((value, i) => value - dot * direction[i]);

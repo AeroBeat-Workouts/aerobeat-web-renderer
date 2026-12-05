@@ -4,7 +4,7 @@ import { solveGhostArm } from "./ghost-pose.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerobeat/web-contracts/equipment-pose-contracts";
 
-/** @typedef {Readonly<{mode:'flow'|'boxing',head:Readonly<{x:number,y:number,z:number,orientation?:Readonly<{x:number,y:number,z:number,w:number}>}>,equipmentPoses:ReadonlyArray<import('@aerobeat/web-contracts/equipment-pose-contracts').AeroResolvedEquipmentPose>,opacity:number}>} GhostFrame */
+/** @typedef {Readonly<{mode:'flow'|'boxing',head:Readonly<{x:number,y:number,z:number,orientation?:Readonly<{x:number,y:number,z:number,w:number}>}>,equipmentPoses:ReadonlyArray<import('@aerobeat/web-contracts/equipment-pose-contracts').AeroResolvedEquipmentPose>,opacity:number,rig?:Readonly<{eyeHeight:number,shoulderWidth:number,armLength:number}>,stance?:'orthodox'|'southpaw'}>} GhostFrame */
 // Presentation-only companion placement, independent of recording/calibration and all judge geometry.
 // Retain the reviewed placement; real-size flat/XR fit is checked by assembly.
 const presentationOffset=Object.freeze({x:-3.3,y:-.3,z:-4.5});
@@ -33,8 +33,10 @@ function exact(value,keys){return typeof value==="object"&&value!==null&&!Array.
 export function normalizeGhostFrame(value){
   if(value===null)return null;
   const frame=/** @type {GhostFrame} */(value);
-  if(!exact(frame,["mode","head","equipmentPoses","opacity"])||!["flow","boxing"].includes(frame.mode)||!(exact(frame.head,["x","y","z"])||(exact(frame.head,["x","y","z","orientation"])&&isNormalizedEquipmentQuaternion(frame.head.orientation)))||![frame.head.x,frame.head.y,frame.head.z,frame.opacity].every(v=>typeof v==="number"&&Number.isFinite(v))||frame.opacity<0||frame.opacity>1||!Array.isArray(frame.equipmentPoses)||frame.equipmentPoses.length!==2||!Array.from(frame.equipmentPoses).every(p=>isResolvedEquipmentPose(p)&&p.mode===frame.mode)||new Set(frame.equipmentPoses.map(p=>p.role)).size!==2)throw new TypeError("ghost_frame_invalid");
-  return Object.freeze({mode:frame.mode,head:Object.freeze({...frame.head,...(frame.head.orientation?{orientation:Object.freeze({...frame.head.orientation})}:{})}),opacity:frame.opacity,equipmentPoses:Object.freeze(frame.equipmentPoses.map(p=>Object.freeze({...p,anchor:Object.freeze({...p.anchor}),orientation:Object.freeze({...p.orientation}),configIdentity:Object.freeze({...p.configIdentity})})))});
+  const keys=["mode","head","equipmentPoses","opacity",...(Object.hasOwn(frame??{},"rig")?["rig"]:[]),...(Object.hasOwn(frame??{},"stance")?["stance"]:[])];
+  if((Object.hasOwn(frame??{},"rig")&&(!exact(frame.rig,["eyeHeight","shoulderWidth","armLength"])||!Object.values(frame.rig??{}).every(v=>typeof v==="number"&&Number.isFinite(v)&&v>0)))||(Object.hasOwn(frame??{},"stance")&&!["orthodox","southpaw"].includes(frame.stance??"")))throw new TypeError("ghost_frame_invalid");
+  if(!exact(frame,keys)||!["flow","boxing"].includes(frame.mode)||!(exact(frame.head,["x","y","z"])||(exact(frame.head,["x","y","z","orientation"])&&isNormalizedEquipmentQuaternion(frame.head.orientation)))||![frame.head.x,frame.head.y,frame.head.z,frame.opacity].every(v=>typeof v==="number"&&Number.isFinite(v))||frame.opacity<0||frame.opacity>1||!Array.isArray(frame.equipmentPoses)||frame.equipmentPoses.length!==2||!Array.from(frame.equipmentPoses).every(p=>isResolvedEquipmentPose(p)&&p.mode===frame.mode)||new Set(frame.equipmentPoses.map(p=>p.role)).size!==2)throw new TypeError("ghost_frame_invalid");
+  return Object.freeze({...(frame.rig?{rig:Object.freeze({...frame.rig})}:{}),...(frame.stance?{stance:frame.stance}:{}),mode:frame.mode,head:Object.freeze({...frame.head,...(frame.head.orientation?{orientation:Object.freeze({...frame.head.orientation})}:{})}),opacity:frame.opacity,equipmentPoses:Object.freeze(frame.equipmentPoses.map(p=>Object.freeze({...p,anchor:Object.freeze({...p.anchor}),orientation:Object.freeze({...p.orientation}),configIdentity:Object.freeze({...p.configIdentity})})))});
 }
 
 /** One render-only actor. All dimensions are presentation/judge WU, not metres.
@@ -81,24 +83,47 @@ export class GhostActor {
     if(frame.opacity===0){this.hide();return;}
     if(!this.root)this.create(app,worldRoot);
     const root=/** @type {pc.Entity} */(this.root),material=/** @type {pc.ShaderMaterial} */(this.material),h=judgeToPresentationPoint(frame.head),x=h.x,y=h.y,z=frame.head.z;
-    // ~3.43 WU neutral full height, unshrunk. Body/legs are cosmetic inference.
-    // Pelvis follows head translation but lags its displacement/tilt spatially, not in time.
-    const up=frame.head.orientation?new pc.Quat(frame.head.orientation.x,frame.head.orientation.y,frame.head.orientation.z,frame.head.orientation.w).transformVector(pc.Vec3.UP):pc.Vec3.UP;
-    const leanX=clampLean(x*.18+up.x*.18),leanZ=clampLean((z-.2)*.25+up.z*.18);
-    const chest=[x-leanX*.15,y-.44,z-leanZ*.15],waist=[x-leanX*.85,y-1.36,z-leanZ*.85];
-    this.pose(0,[x,y,z],[.42,.52,.38]);if(frame.head.orientation){const q=frame.head.orientation;this.parts[0].setLocalRotation(q.x,q.y,q.z,q.w);}
-    this.limb(1,[x,y-.24,z],chest,.18);
-    this.limb(2,waist,chest,.86);this.parts[2].setLocalScale(.86,Math.hypot(...chest.map((v,i)=>v-waist[i])),.42);
-    this.pose(3,[x-leanX,y-1.49,z-leanZ],[.74,.34,.44]);this.parts[3].setLocalEulerAngles(0,0,180);
+    // Defaults are legacy/inferred, never measured camera anatomy. Calibration
+    // scales the body, not the truthful controller anchors or equipment scale.
+    const rig=frame.rig??{eyeHeight:2.95,shoulderWidth:.78,armLength:1.13},s=rig.eyeHeight/2.95;
+    const headQ=frame.head.orientation?new pc.Quat(frame.head.orientation.x,frame.head.orientation.y,frame.head.orientation.z,frame.head.orientation.w):new pc.Quat();
+    const up=headQ.transformVector(pc.Vec3.UP),forward=headQ.transformVector(pc.Vec3.FORWARD);
+    const facing=Math.hypot(forward.x,forward.z)>1e-6?Math.atan2(-forward.x,-forward.z):0;
+    const boxing=frame.mode==="boxing",lead=frame.stance==="southpaw"?1:-1;
+    const yaw=facing+(boxing?lead*.22:0),c=Math.cos(yaw),sn=Math.sin(yaw);
+    const offset=(origin,dx,dy,dz)=>[origin[0]+c*dx+sn*dz,origin[1]+dy,origin[2]-sn*dx+c*dz];
+    const anchors=frame.equipmentPoses.map(p=>({...judgeToPresentationPoint(p.anchor),z:p.anchor.z}));
+    // Small spatial shoulder follow uses current hands, not wall-clock smoothing.
+    // It helps normal reach without chasing physically inconsistent controllers.
+    const followX=clampLean(((anchors[0].x/2+anchors[1].x/2)-x)/s)*s*.35;
+    const followZ=clampLean(((anchors[0].z/2+anchors[1].z/2)-z)/s)*s*.35;
+    const leanX=clampLean(x/s*.18+up.x*.18)*s,leanZ=clampLean((z-.2)/s*.25+up.z*.18)*s;
+    const chest=[x-leanX*.15+followX,y-.44*s,z-leanZ*.15+followZ];
+    const trunkDirection=new pc.Vec3(-leanX*.70-followX,-.92*s,-leanZ*.70-followZ).normalize().toArray();
+    const waist=chest.map((v,i)=>v+trunkDirection[i]*.92*s);
+    this.pose(0,[x,y,z],[.42*s,.52*s,.38*s]);this.parts[0].setLocalRotation(headQ);
+    this.limb(1,[x,y-.24*s,z],chest,.18*s);
+    this.limb(2,waist,chest,rig.shoulderWidth);this.parts[2].setLocalScale(rig.shoulderWidth/.78*.86,Math.hypot(...chest.map((v,i)=>v-waist[i])),.42*s);
+    this.parts[2].setLocalRotation(this.parts[2].getLocalRotation().clone().mul(new pc.Quat().setFromEulerAngles(0,yaw*180/Math.PI,0)));
+    const pelvis=[waist[0]-leanX*.15,waist[1]-.13*s,waist[2]-leanZ*.15];
+    this.pose(3,pelvis,[.74*s,.34*s,.44*s]);this.parts[3].setLocalEulerAngles(0,yaw*180/Math.PI,180);
+    const lengths={upper:rig.armLength*.58/1.13,lower:rig.armLength*.55/1.13};
     for(let side=0;side<2;side++){
-      const sign=side===0?-1:1,hip=[x-leanX+sign*.20,y-1.59,z-leanZ],knee=[x-leanX*.8+sign*.22,y-2.23,z-leanZ*.8-.06],ankle=[x-leanX*.65+sign*.24,y-2.95,z-leanZ*.65];
-      this.limb(4+side*3,hip,knee,.25);this.limb(5+side*3,knee,ankle,.19);this.pose(6+side*3,[ankle[0],ankle[1]-.12,ankle[2]-.10],[.25,.20,.46]);
+      const sign=side===0?-1:1,stagger=boxing?(sign===lead?-.22:.22)*s:0;
+      // Fixed thigh/shin lengths and a small forward knee bend. No tracked feet.
+      const hip=offset(pelvis,sign*.20*s,-.10*s,stagger*.35);
+      const bend=boxing?.18:.22,spread=boxing?.045:.10;
+      const knee=offset(hip,sign*spread*s,-Math.sqrt(.64**2-spread**2-bend**2)*s,-bend*s);
+      const ankle=offset(knee,sign*spread*s,-Math.sqrt(.72**2-spread**2-(bend+stagger/s*.65)**2)*s,(bend+stagger/s*.65)*s);
+      this.limb(4+side*3,hip,knee,.25*s);this.limb(5+side*3,knee,ankle,.19*s);this.pose(6+side*3,offset(ankle,0,-.12*s,-.10*s),[.25*s,.20*s,.46*s]);this.parts[6+side*3].setLocalEulerAngles(0,yaw*180/Math.PI,0);
       const p=frame.equipmentPoses.find(p=>p.role===(side===0?"left_wrist":"right_wrist"));if(!p)continue;
-      const anchor=judgeToPresentationPoint(p.anchor),shoulder=[chest[0]+sign*.39,y-.55,chest[2]];
-      // Retarget only this cosmetic hand/equipment when unreachable. Never change caller poses.
-      const {hand,elbow}=solveGhostArm(shoulder,[anchor.x,anchor.y,p.anchor.z],sign);
-      this.limb(10+side*3,shoulder,elbow,.18);this.limb(11+side*3,elbow,hand,.145);this.pose(12+side*3,hand,[.18,.22,.18]);
-      const wrist=this.wrists[side];wrist.setLocalPosition(hand[0],hand[1],hand[2]);wrist.setLocalScale(p.scale,p.scale,p.scale);wrist.setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
+      const anchor=judgeToPresentationPoint(p.anchor),shoulder=offset(chest,sign*rig.shoulderWidth/2,-.11*s,0);
+      // Only inferred arm joints clamp. Impossible source anatomy may leave a gap;
+      // never hide it by moving a controller or stretching a limb.
+      const target=[anchor.x,anchor.y,p.anchor.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
+      this.limb(10+side*3,shoulder,elbow,.18*s);this.limb(11+side*3,elbow,hand,.145*s);this.pose(12+side*3,target,[.18*s,.22*s,.18*s]);
+      this.parts[12+side*3].setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
+      const wrist=this.wrists[side];wrist.setLocalPosition(target[0],target[1],target[2]);wrist.setLocalScale(p.scale,p.scale,p.scale);wrist.setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
       const start=16+side*3,hilt=this.parts[start],blade=this.parts[start+1],glove=this.parts[start+2];hilt.enabled=true;blade.enabled=frame.mode==="flow";glove.enabled=frame.mode==="boxing";
       hilt.setLocalPosition(.09,0,0);hilt.setLocalScale(.06,.18,.06);hilt.setLocalEulerAngles(0,0,-90);blade.setLocalPosition(.465,0,0);blade.setLocalScale(.048,.57,.048);blade.setLocalEulerAngles(0,0,-90);
       if(frame.mode==="boxing"){hilt.setLocalPosition(0,0,.20);hilt.setLocalScale(.32,.16,.32);hilt.setLocalEulerAngles(90,0,0);}

@@ -1,7 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
 import * as pc from "playcanvas";
-import { ghostArmLengths, solveGhostArm } from "../src/ghost-pose.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import {
   createEquipmentConfigIdentity, createResolvedEquipmentPose,
@@ -78,6 +77,20 @@ mutable.equipmentPoses[0].orientation.w=0;mutable.equipmentPoses[0].configIdenti
 mutable.equipmentPoses.reverse();
 assert.deepEqual(snapshot,expected,"snapshot must never retain caller-owned mutable values");
 
+const legacyRig={eyeHeight:2.95,shoulderWidth:.78,armLength:1.13};
+const calibratedRigs=[legacyRig,{eyeHeight:3.4,shoulderWidth:1.02,armLength:1.45},
+  {eyeHeight:2.4,shoulderWidth:.62,armLength:.9}];
+for(const rig of calibratedRigs)for(const stance of ["orthodox","southpaw"]){
+  const input={...structuredClone(frame("boxing")),rig:{...rig},stance};
+  const result=normalizeGhostFrame(input);
+  assert.ok(result);assert.deepEqual(result.rig,rig);assert.equal(result.stance,stance);
+  assert.notEqual(result.rig,input.rig);assert.ok(Object.isFrozen(result.rig));
+  input.rig.eyeHeight=99;assert.deepEqual(result.rig,rig,"rig snapshot must not retain caller data");
+  validCases++;
+}
+for(const optional of [{rig:legacyRig},{stance:"orthodox"},{stance:"southpaw"}]){
+  const result=normalizeGhostFrame({...frame(),...optional});assert.ok(result);validCases++;
+}
 const base=frame();
 const bad=[];
 const invalid=(name,value)=>bad.push({name,value});
@@ -86,6 +99,15 @@ for(const key of ["mode","head","equipmentPoses","opacity"]){
   const value={...base};delete value[key];invalid(`missing ${key}`,value);
 }
 invalid("extra frame key",{...base,score:10});
+for(const stance of [undefined,null,"", "Orthodox","switch",0,{}])
+  invalid("invalid supplied stance",{...base,stance});
+for(const rig of [undefined,null,[],{}, {...legacyRig,extra:1}])
+  invalid("invalid rig shape",{...base,rig});
+for(const key of Object.keys(legacyRig)){
+  const missing={...legacyRig};delete missing[key];invalid(`missing rig ${key}`,{...base,rig:missing});
+  for(const value of [0,-1,NaN,Infinity,-Infinity,"1",null,undefined])
+    invalid(`invalid rig ${key}`,{...base,rig:{...legacyRig,[key]:value}});
+}
 for(const mode of [null,"boxing_lanes","FLOW",1])invalid("invalid mode",{...base,mode});
 for(const head of [null,[],{x:1,y:2},{...base.head,w:1}])invalid("invalid head shape",{...base,head});
 for(const orientation of [undefined,null,[],{},
@@ -138,45 +160,81 @@ const device=new pc.NullGraphicsDevice(canvas,{}),app=new pc.AppBase(canvas),opt
 options.graphicsDevice=device;options.componentSystems=[pc.RenderComponentSystem];app.init(options);
 const live=new GhostActor(),near=(a,b,message)=>assert.ok(Math.abs(a-b)<2e-6,`${message}: ${a} != ${b}`);
 const vectorNear=(a,b,message)=>a.forEach((v,i)=>near(v,b[i],message));
-const state=()=>live.parts.map(p=>({p:p.getLocalPosition().toArray(),q:p.getLocalRotation().toArray(),s:p.getLocalScale().toArray(),enabled:p.enabled}));
-let actorCases=0;
-for(const mode of ["flow","boxing"]){
-  for(const target of [{x:.9,y:1.5,z:.4},{x:99,y:-99,z:99},{x:1e200,y:-1e200,z:1e200}]){
-    for(const orientation of [equipmentEulerDegreesToQuaternion({x:25,y:70,z:-15}),undefined]){
-      const input=structuredClone(frame(mode));input.head={x:1.5,y:2.2,z:.2,...(orientation?{orientation}:{})};
-      input.equipmentPoses=input.equipmentPoses.map(p=>({...p,anchor:{...target}}));
-      const before=structuredClone(input);live.setFrame(app,app.root,normalizeGhostFrame(input));
-      assert.deepEqual(input,before,"cosmetic retarget never mutates supplied frame");
-      vectorNear(live.parts[0].getLocalRotation().toArray(),orientation?Object.values(orientation):[0,0,0,1],"exact optional head quaternion/reset");
-      for(let side=0;side<2;side++){
-        const wrist=live.wrists[side],p=input.equipmentPoses[side];
-        vectorNear(wrist.getLocalRotation().toArray(),Object.values(p.orientation),"exact wrist quaternion");
-        vectorNear(wrist.getLocalScale().toArray(),[p.scale,p.scale,p.scale],"exact resolved equipment scale");
-        near(live.parts[10+side*3].getLocalScale().y,ghostArmLengths.upper,"rendered fixed upper-arm length");
-        near(live.parts[11+side*3].getLocalScale().y,ghostArmLengths.lower,"rendered fixed forearm length");
-        const sign=side===0?-1:1,up=orientation?new pc.Quat(orientation.x,orientation.y,orientation.z,orientation.w).transformVector(pc.Vec3.UP):pc.Vec3.UP;
-        const shoulder=[sign*.39-up.x*.18*.15,2.2-.55,.2-up.z*.18*.15];
-        const projected=judgeToPresentationPoint(target),solved=solveGhostArm(shoulder,[projected.x,projected.y,target.z],sign);
-        vectorNear(wrist.getLocalPosition().toArray(),solved.hand,"rendered wrist follows cosmetic clamp");
-        vectorNear(live.parts[12+side*3].getLocalPosition().toArray(),solved.hand,"hand connected to equipment root");
-        // The actual cylinder endpoints meet shoulder/elbow/hand; orientation must not stretch them.
-        for(const [index,a,b] of [[10+side*3,shoulder,solved.elbow],[11+side*3,solved.elbow,solved.hand]]){
-          const part=live.parts[index],local=part.getLocalTransform();
-          vectorNear(local.transformPoint(new pc.Vec3(0,-.5,0)).toArray(),a,"cylinder start joint");
-          vectorNear(local.transformPoint(new pc.Vec3(0,.5,0)).toArray(),b,"cylinder end joint");
-        }
+const state=()=>[...live.parts,...live.wrists].map(p=>({p:p.getLocalPosition().toArray(),q:p.getLocalRotation().toArray(),s:p.getLocalScale().toArray(),enabled:p.enabled}));
+const endpoint=(part,end)=>part.getLocalTransform().transformPoint(new pc.Vec3(0,end*.5,0)).toArray();
+const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+const angularMismatch=(entity,q)=>{
+  const actual=entity.getLocalRotation().toArray(),expected=Object.values(q);
+  const dot=Math.abs(actual.reduce((sum,v,i)=>sum+v*expected[i],0));
+  return 2*Math.acos(Math.min(1,dot/(Math.hypot(...actual)*Math.hypot(...expected))));
+};
+let actorCases=0,maxEndpointError=0,maxWorldEndpointError=0,maxAngularMismatch=0;
+for(const mode of ["flow","boxing"])for(const rig of [undefined,...calibratedRigs]){
+  const dimensions=rig??legacyRig;
+  for(const unreachable of [false,true])for(const orientation of [equipmentEulerDegreesToQuaternion({x:25,y:70,z:-15}),undefined]){
+    const input=structuredClone(frame(mode));input.head={x:1.5,y:2.2,z:.2,...(orientation?{orientation}:{})};
+    if(rig)input.rig={...rig};
+    // Read actual inferred shoulder only to place a definitely reachable fixture;
+    // expected supplied endpoints/quaternions below never come from the solver.
+    live.setFrame(app,app.root,normalizeGhostFrame(input));
+    input.equipmentPoses=input.equipmentPoses.map((p,side)=>{
+      const shoulder=endpoint(live.parts[10+side*3],-1),sign=side===0?-1:1;
+      const target=unreachable?[sign*99,-99,99]:[shoulder[0]+sign*dimensions.armLength*.4,shoulder[1]-.2,shoulder[2]-.2];
+      return {...p,anchor:{x:target[0]+1.5,y:target[1],z:target[2]},
+        orientation:equipmentEulerDegreesToQuaternion(side===0?{x:70,y:-35,z:110}:{x:-45,y:85,z:-60})};
+    });
+    const before=structuredClone(input);live.setFrame(app,app.root,normalizeGhostFrame(input));
+    assert.deepEqual(input,before,"cosmetic inference never mutates supplied frame");
+    vectorNear(live.parts[0].getLocalRotation().toArray(),orientation?Object.values(orientation):[0,0,0,1],"exact optional head quaternion/reset");
+    for(let side=0;side<2;side++){
+      const wrist=live.wrists[side],p=input.equipmentPoses[side],hand=live.parts[12+side*3];
+      const projected=judgeToPresentationPoint(p.anchor),supplied=[projected.x,projected.y,p.anchor.z];
+      vectorNear(wrist.getLocalPosition().toArray(),supplied,"source → actual equipment position, reachable or unreachable");
+      vectorNear(hand.getLocalPosition().toArray(),supplied,"source → actual visible hand position, reachable or unreachable");
+      for(const entity of [wrist,hand]){
+        maxEndpointError=Math.max(maxEndpointError,distance(entity.getLocalPosition().toArray(),supplied));
+        maxAngularMismatch=Math.max(maxAngularMismatch,angularMismatch(entity,p.orientation));
       }
-      const paused=state();for(let i=0;i<25;i++)live.setFrame(app,app.root,normalizeGhostFrame(input));
-      assert.deepEqual(state(),paused,"pause idempotent without frame history");
-      live.setFrame(app,app.root,normalizeGhostFrame(frame(mode==="flow"?"boxing":"flow")));
-      live.setFrame(app,app.root,normalizeGhostFrame(input));assert.deepEqual(state(),paused,"seek/back returns exact pose");actorCases++;
+      near(angularMismatch(wrist,p.orientation),0,"source → equipment angular mismatch radians");
+      near(angularMismatch(hand,p.orientation),0,"source → visible hand angular mismatch radians");
+      vectorNear(wrist.getLocalScale().toArray(),[p.scale,p.scale,p.scale],"exact resolved equipment scale");
+      const upper=live.parts[10+side*3],lower=live.parts[11+side*3];
+      near(upper.getLocalScale().y,.58/1.13*dimensions.armLength,"calibrated fixed upper-arm length");
+      near(lower.getLocalScale().y,.55/1.13*dimensions.armLength,"calibrated fixed forearm length");
+      near(distance(endpoint(upper,-1),endpoint(upper,1)),.58/1.13*dimensions.armLength,"actual upper cylinder endpoint length");
+      near(distance(endpoint(lower,-1),endpoint(lower,1)),.55/1.13*dimensions.armLength,"actual lower cylinder endpoint length");
+      vectorNear(endpoint(upper,1),endpoint(lower,-1),"inferred arms share elbow");
+      if(!unreachable)vectorNear(endpoint(lower,1),supplied,"reachable inferred arm meets authoritative hand");
+      else assert.ok(distance(endpoint(lower,1),supplied)>1,"impossible pose may disconnect arm, never move supplied hand");
+      const offset=live.describe().presentationOffsetWorldUnits;
+      const expectedWorld=supplied.map((v,i)=>v+[offset.x,offset.y,offset.z][i]);
+      for(const entity of [wrist,hand]){
+        maxWorldEndpointError=Math.max(maxWorldEndpointError,distance(entity.getPosition().toArray(),expectedWorld));
+        entity.getPosition().toArray().forEach((v,i)=>
+          assert.ok(Math.abs(v-expectedWorld[i])<2e-5,"equipment/hand world projection applies offset exactly once (Float32 transform tolerance)"));
+      }
     }
+    const paused=state();for(let i=0;i<25;i++)live.setFrame(app,app.root,normalizeGhostFrame(input));
+    assert.deepEqual(state(),paused,"pause idempotent without frame history");
+    live.setFrame(app,app.root,normalizeGhostFrame(frame(mode==="flow"?"boxing":"flow")));
+    live.setFrame(app,app.root,normalizeGhostFrame(input));assert.deepEqual(state(),paused,"seek/back returns exact pose");actorCases++;
   }
 }
 const neutral=frame();neutral.head={x:1.5,y:2.2,z:.2};live.setFrame(app,app.root,normalizeGhostFrame(neutral));
-const bounds=live.parts.slice(0,10).map(p=>{p.getWorldTransform();return p.render.meshInstances[0].aabb;});
-const height=Math.max(...bounds.map(b=>b.center.y+b.halfExtents.y))-Math.min(...bounds.map(b=>b.center.y-b.halfExtents.y));
-near(height,3.43,"unshrunk human height");near(live.parts[2].getLocalScale().x,.86,"human shoulder width");
+const legacyState=state();
+live.setFrame(app,app.root,normalizeGhostFrame({...neutral,rig:{...legacyRig}}));
+assert.deepEqual(state(),legacyState,"absent rig exactly matches documented legacy dimensions");
+for(const rig of calibratedRigs){
+  live.setFrame(app,app.root,normalizeGhostFrame({...neutral,rig}));
+  near(distance(endpoint(live.parts[10],-1),endpoint(live.parts[13],-1)),rig.shoulderWidth,"calibrated shoulder joint width");
+  near(live.parts[0].getLocalScale().y,.52*rig.eyeHeight/legacyRig.eyeHeight,"eye-height-calibrated head size, no companion shrink");
+  near(live.parts[2].getLocalScale().y,.92*rig.eyeHeight/legacyRig.eyeHeight,"fixed calibrated trunk length");
+  for(let side=0;side<2;side++){
+    near(live.parts[4+side*3].getLocalScale().y,.64*rig.eyeHeight/legacyRig.eyeHeight,"eye-height-calibrated fixed thigh length");
+    near(live.parts[5+side*3].getLocalScale().y,.72*rig.eyeHeight/legacyRig.eyeHeight,"eye-height-calibrated fixed shin length");
+  }
+}
+live.setFrame(app,app.root,normalizeGhostFrame(neutral));
 const headVertices=[],trunkVertices=[];live.meshes[3].getPositions(headVertices);live.meshes[2].getPositions(trunkVertices);
 assert.ok(-headVertices[2*8*3+2]>headVertices[(2*8+4)*3+2]+.1,"head has a subtle local -Z nose rather than symmetric oval");
 assert.ok(Math.abs(headVertices[2*3])<Math.abs(headVertices[(2*8+2)*3]),"jaw narrows below cranium");
@@ -187,6 +245,42 @@ live.setFrame(app,app.root,normalizeGhostFrame(shifted));
 assert.ok(live.parts[2].getLocalPosition().x>torso.x+.6&&live.parts[3].getLocalPosition().x>hips.x+.5,"torso and hips follow moving head");
 assert.ok(live.parts[3].getLocalPosition().x<.8,"pelvis spatially lags head, producing lean rather than arm stretch");
 assert.ok(Math.abs(live.parts[2].getLocalRotation().z)>.01,"trunk leans as head shifts");
+// Inferred legs are not tracked feet: test the promised athletic base and
+// facing-relative handedness, not an alternate implementation of the rig.
+let stanceCases=0;
+for(const rig of calibratedRigs)for(const yaw of [0,65,-110]){
+  const orientation=equipmentEulerDegreesToQuaternion({x:0,y:yaw,z:0});
+  const inverse=new pc.Quat(orientation.x,orientation.y,orientation.z,orientation.w).invert();
+  // Body follow may shift the pelvis with unchanged head position. Compare
+  // mirrored leg shapes around the actual pelvis, in head-facing coordinates.
+  const local=(point)=>inverse.transformVector(new pc.Vec3(...point).sub(live.parts[3].getLocalPosition())).toArray();
+  const legs=()=>[0,1].map(side=>({
+    hip:local(endpoint(live.parts[4+side*3],-1)),
+    knee:local(endpoint(live.parts[4+side*3],1)),
+    ankle:local(endpoint(live.parts[5+side*3],1))
+  }));
+  const renderStance=(mode,stance)=>{
+    const input={...neutral,mode,rig,stance,head:{...neutral.head,orientation},
+      equipmentPoses:[pose(mode,"left_wrist"),pose(mode,"right_wrist")]};
+    live.setFrame(app,app.root,normalizeGhostFrame(input));return legs();
+  };
+  const flow=renderStance("flow","orthodox");
+  assert.ok(flow[1].ankle[0]-flow[0].ankle[0]>flow[1].hip[0]-flow[0].hip[0]+.1,
+    "Flow feet spread wider than hips in head-facing coordinates");
+  near(flow[0].ankle[2],flow[1].ankle[2],"Flow base is not a Boxing stagger");
+  for(const leg of flow){
+    const straight=distance(leg.hip,leg.ankle),bent=distance(leg.hip,leg.knee)+distance(leg.knee,leg.ankle);
+    assert.ok(bent-straight>.01,"Flow starts with visibly bent knees rather than straight standing legs");
+  }
+  const orthodox=renderStance("boxing","orthodox"),southpaw=renderStance("boxing","southpaw");
+  assert.ok(orthodox[0].ankle[2]<orthodox[1].ankle[2]-.1,"orthodox left foot leads toward local -Z");
+  assert.ok(southpaw[1].ankle[2]<southpaw[0].ankle[2]-.1,"southpaw right foot leads toward local -Z");
+  for(let side=0;side<2;side++){
+    near(orthodox[side].ankle[0],-southpaw[1-side].ankle[0],"Boxing stance mirrored lateral position");
+    near(orthodox[side].ankle[2],southpaw[1-side].ankle[2],"Boxing stance mirrored stagger");
+  }
+  stanceCases+=3;
+}
 const pooled=live.describe(),resources=[live.root,live.material,...live.meshes];
 assert.equal(pooled.meshCount,4);assert.equal(pooled.materialCount,1);assert.equal(pooled.pooledPartCount,22);assert.equal(pooled.visiblePartCount,20);assert.equal(pooled.presentationScale,1);
 assert.ok(live.parts.every(p=>p.render.meshInstances.every(mi=>mi.material===live.material&&!mi.castShadow&&!mi.receiveShadow)),"one material and no shadows");
@@ -195,7 +289,7 @@ live.setFrame(app,app.root,normalizeGhostFrame(neutral));assert.deepEqual([live.
 device.fire("devicelost");assert.deepEqual(live.describe(),emptyGhost,"device loss releases pool");
 live.setFrame(app,app.root,normalizeGhostFrame(neutral));app.fire("destroy");assert.deepEqual(live.describe(),emptyGhost,"host destroy releases pool");
 live.destroy();live.destroy();app.destroy();
-console.log(`Ghost production actor source checks passed: ${actorCases} pose/mode/orientation cases, dimensions, fixed rendered segment endpoints, pause/seek, pool and device/host teardown. Null device only; pixels not rendered.`);
+console.log(`Ghost production actor source checks passed: ${actorCases} pose/mode/rig/orientation cases with authoritative equipment/hand endpoints and near-zero angular mismatch; ${stanceCases} Flow/Boxing stance/rig/yaw cases; calibrated fixed limb lengths, pause/seek, pool and device/host teardown. Max local endpoint error ${maxEndpointError} WU; world endpoint error ${maxWorldEndpointError} WU; angular mismatch ${maxAngularMismatch} radians. Null device only; pixels not rendered.`);
 
 const renderer=createAeroPlayCanvasRenderer();
 const initialGhost=renderer.describe().ghost;

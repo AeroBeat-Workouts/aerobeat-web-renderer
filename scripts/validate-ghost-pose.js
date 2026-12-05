@@ -105,6 +105,19 @@ test("deterministic sweep preserves both lengths", () => {
     checkPose([.2, 1.5, -.1], [Math.sin(i) * 2, Math.cos(i * .7) * 2, Math.sin(i * .3)], i % 2 ? "left" : "right");
   }
 });
+test("calibrated lengths preserve reach without stretch", () => {
+  for (const factor of [.4, 1, 2.7]) {
+    const lengths={upper:.58*factor,lower:.55*factor};
+    for (const target of [[.3*factor,-.6*factor,.2*factor],[99,0,0],[0,0,0]]) {
+      const result=solveGhostArm([0,0,0],target,"left",lengths);
+      near(length([0,0,0],result.elbow),lengths.upper);
+      near(length(result.elbow,result.hand),lengths.lower);
+      assert.deepEqual(solveGhostArm([0,0,0],target,"left",lengths),result);
+    }
+  }
+  for (const lengths of [{upper:0,lower:1},{upper:1,lower:-1},{upper:NaN,lower:1},{upper:1,lower:Infinity}])
+    assert.throws(()=>solveGhostArm([0,0,0],[0,0,0],"left",lengths),/ghost_arm_invalid/);
+});
 test("malformed inputs reject", () => {
   for (const point of [[], [0, 0], [0, 0, NaN], [0, Infinity, 0], [0, 0, 0, 0], [0, "0", 0]]) {
     assert.throws(() => solveGhostArm(point, [0, 0, 0], "left"), /ghost_arm_invalid/);

@@ -40,6 +40,7 @@ export class GhostActor {
     this.visible=false;
     /** @type {'shader'|'particles'} */ this.style="shader";
     /** @type {GhostBodyRender|null} */ this.body=null;
+    this.effectTimeMs=0;
     /** @type {(()=>void)|null} */ this.offDeviceLost=null;
   }
   /** @param {pc.AppBase} app @param {pc.Entity} worldRoot */
@@ -55,7 +56,7 @@ export class GhostActor {
     // Same verified pose nodes, now bones only. No old visible mannequin in parallel.
     const names=["head","neck","torso","hips","left-thigh","left-shin","left-foot","right-thigh","right-shin","right-foot","left-upper-arm","left-forearm","left-hand","right-upper-arm","right-forearm","right-hand"];
     for(const name of names){const bone=new pc.Entity(`ghost-${name}`,app);root.addChild(bone);this.parts.push(bone);}
-    this.body=new GhostBodyRender(device,root,app);this.body.setStyle(this.style);
+    this.body=new GhostBodyRender(device,root,app);this.body.setStyle(this.style);this.body.setEffectTime(this.effectTimeMs);
     for(const role of ["left","right"]){const wrist=new pc.Entity(`ghost-${role}-equipment`,app);root.addChild(wrist);this.wrists.push(wrist);part(`ghost-${role}-hilt`,wrist,cylinder);part(`ghost-${role}-blade`,wrist,cylinder);part(`ghost-${role}-glove`,wrist,sphere);}
     // Thin held equipment needs a readable cyan core at assembly's 0.65 opacity cap.
     // Tools share one material/program; the skinned body has its own program.
@@ -124,6 +125,11 @@ export class GhostActor {
   }
   /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'} style */
   setStyle(style){if(!["shader","particles"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}
+  /** Concrete posed body handles for private studio framing, not diagnostic serialization. */
+  get bodyEntity(){return this.body?.entity??null;}
+  get bodyInstance(){return this.body?.instance??null;}
+  /** Absolute original song time; pause/seek is deterministic, no effect timer. @param {number} songMs */
+  setEffectTime(songMs){if(typeof songMs!=="number"||!Number.isFinite(songMs))throw new TypeError("ghost_effect_time_invalid");this.effectTimeMs=songMs;this.body?.setEffectTime(songMs);}
   hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;}
   describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&this.style==="shader"?ghostBodySurface.indices.length/3:0,bodyPointCount:this.body&&this.style==="particles"?ghostBodySurface.points.positions.length/3:0,bodyVertexCount:this.body?(this.style==="shader"?ghostBodySurface.positions.length/3:ghostBodySurface.points.positions.length/3):0,bodyBoneCount:this.body?16:0,bodyTextureCount:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
   destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.body?.destroy();this.body=null;this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];}

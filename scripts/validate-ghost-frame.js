@@ -8,6 +8,7 @@ import {
 } from "@aerobeat/web-contracts/equipment-pose-contracts";
 import { createAeroPlayCanvasRenderer } from "../src/index.js";
 import { GhostActor, normalizeGhostFrame } from "../src/ghost-actor.js";
+import { ghostBodySurface } from "../src/ghost-body.js";
 
 // Source-only contract/lifecycle checks. Native rendering and visual fidelity
 // are exercised by the owning renderer/assembly browser integration, not here.
@@ -142,6 +143,9 @@ for(const {name,value} of bad)assert.throws(()=>normalizeGhostFrame(value),TypeE
 
 const actor=new GhostActor();
 const initialActor=actor.describe();
+assert.equal(actor.bodyEntity,null);assert.equal(actor.bodyInstance,null);
+actor.setEffectTime(3000);assert.equal(actor.bodyInstance,null,"clock staging never allocates a body");
+assert.throws(()=>actor.setEffectTime(NaN),TypeError);assert.equal(actor.effectTimeMs,3000);
 const emptyGhost={visible:false,mode:null,actorCount:0,pooledActorCount:0,
   meshCount:0,materialCount:0,pooledPartCount:0,visiblePartCount:0,
   style:'shader',bodyDrawCalls:0,bodyTriangleCount:0,bodyPointCount:0,bodyVertexCount:0,bodyBoneCount:0,bodyTextureCount:0,
@@ -170,6 +174,17 @@ const angularMismatch=(entity,q)=>{
   return 2*Math.acos(Math.min(1,dot/(Math.hypot(...actual)*Math.hypot(...expected))));
 };
 let actorCases=0,maxEndpointError=0,maxWorldEndpointError=0,maxAngularMismatch=0;
+const assertPosedBodyBounds=()=>{
+  assert.equal(live.bodyEntity,live.body.entity);assert.equal(live.bodyInstance,live.body.instance);
+  const {positions,joints,weights}=ghostBodySurface,palette=live.body.palette,bounds=live.bodyInstance.aabb,min=bounds.getMin(),max=bounds.getMax(),world=live.bodyEntity.getWorldTransform();
+  const matrices=Array.from({length:16},(_,i)=>new pc.Mat4().set(Array.from(palette.slice(i*16,i*16+16))));
+  for(let i=0;i<positions.length/3;i++){
+    const v=new pc.Vec3(positions[i*3],positions[i*3+1],positions[i*3+2]),point=new pc.Vec3();
+    for(let k=0;k<4;k++)point.add(matrices[joints[i*4+k]].transformPoint(v).mulScalar(weights[i*4+k]));
+    world.transformPoint(point,point);
+    for(const axis of ['x','y','z'])assert.ok(point[axis]>=min[axis]-1e-5&&point[axis]<=max[axis]+1e-5,"posed world bound contains every actual skinned mesh/point vertex");
+  }
+};
 for(const mode of ["flow","boxing"])for(const rig of [undefined,...calibratedRigs]){
   const dimensions=rig??legacyRig;
   for(const unreachable of [false,true])for(const orientation of [equipmentEulerDegreesToQuaternion({x:25,y:70,z:-15}),undefined]){
@@ -218,8 +233,11 @@ for(const mode of ["flow","boxing"])for(const rig of [undefined,...calibratedRig
           assert.ok(Math.abs(v-expectedWorld[i])<2e-5,"equipment/hand world projection applies offset exactly once (Float32 transform tolerance)"));
       }
     }
+    assertPosedBodyBounds();
+    const boundsRevision=live.body.boundsRevision;
     const paused=state(),pausedSkin=Array.from(live.body.palette);for(let i=0;i<25;i++)live.setFrame(app,app.root,normalizeGhostFrame(input));
     assert.deepEqual(Array.from(live.body.palette),pausedSkin,"same verified pose pauses the shared GPU skin exactly");
+    assert.equal(live.body.boundsRevision,boundsRevision,"paused skin reuses its accurate bounds without re-skinning on CPU");
     assert.ok(pausedSkin.every(Number.isFinite),"all calibrated tracked-pose GPU bone matrices finite");
     assert.equal(live.body.material.getParameter('uOpacity').data,input.opacity,"body honors supplied opacity");
     assert.deepEqual(state(),paused,"pause idempotent without frame history");
@@ -296,20 +314,33 @@ assert.equal(live.describe().bodyDrawCalls,1);assert.equal(live.describe().bodyT
 const sourceState=state(),palette=Array.from(live.body.palette),body=live.body;
 assert.throws(()=>live.setStyle('not-a-style'),TypeError);
 for(let i=0;i<50;i++)live.setStyle(i%2?'shader':'particles');
-live.setStyle('particles');assert.equal(live.body,body);assert.deepEqual(state(),sourceState,"style never changes pose/stance/tool matrices");assert.deepEqual(Array.from(live.body.palette),palette,"style uses exactly the same skin matrices");
+live.setStyle('particles');assertPosedBodyBounds();
+const frozenBounds=live.body.boundsRevision;
+for(const ms of [64000,64100,64000]){live.setEffectTime(ms);assert.equal(live.body.material.getParameter('uEffectTime').data,ms/1000);assert.equal(live.body.boundsRevision,frozenBounds,"shimmer never moves dots or changes pose bounds");}
+for(let i=0;i<25;i++)live.setEffectTime(64000);
+assert.equal(live.body.material.getParameter('uEffectTime').data,64,"paused absolute clock remains exact");
+assert.deepEqual(Array.from(live.body.palette),palette,"effect time never invents bone/point motion");
+assert.equal(live.body,body);assert.deepEqual(state(),sourceState,"style never changes pose/stance/tool matrices");assert.deepEqual(Array.from(live.body.palette),palette,"style uses exactly the same skin matrices");
 assert.equal(live.describe().bodyTriangleCount,0);assert.ok(live.describe().bodyPointCount>=2000);assert.equal(live.body.instance.mesh,live.body.meshes[1]);
 live.setStyle('shader');assert.equal(live.body.instance.mesh,live.body.meshes[0]);
 assert.ok(palette.every(Number.isFinite),"GPU palette finite");
+const rootPosition=live.root.getLocalPosition().clone(),oldBoundsCenter=live.bodyInstance.aabb.center.clone();
+live.root.setLocalPosition(rootPosition.x+2,rootPosition.y,rootPosition.z);
+near(live.bodyInstance.aabb.center.x,oldBoundsCenter.x+2,"world bound follows parent/root translation without stale skin cache");
+assertPosedBodyBounds();live.root.setLocalPosition(rootPosition);
 
 live.hide();live.hide();assert.equal(live.describe().pooledActorCount,1);assert.equal(live.describe().visible,false);
 live.setFrame(app,app.root,normalizeGhostFrame(neutral));assert.deepEqual([live.root,live.material,...live.meshes],resources,"reuse same pool");
-device.fire("devicelost");assert.deepEqual(live.describe(),emptyGhost,"device loss releases pool");
+device.fire("devicelost");assert.deepEqual(live.describe(),emptyGhost,"device loss releases pool");assert.equal(live.bodyEntity,null);assert.equal(live.bodyInstance,null);
 live.setFrame(app,app.root,normalizeGhostFrame(neutral));app.fire("destroy");assert.deepEqual(live.describe(),emptyGhost,"host destroy releases pool");
 live.destroy();live.destroy();app.destroy();
 console.log(`Ghost production actor source checks passed: ${actorCases} pose/mode/rig/orientation cases with authoritative equipment/hand endpoints and near-zero angular mismatch; ${stanceCases} Flow/Boxing stance/rig/yaw cases; calibrated fixed limb lengths, pause/seek, pool and device/host teardown. Max local endpoint error ${maxEndpointError} WU; world endpoint error ${maxWorldEndpointError} WU; angular mismatch ${maxAngularMismatch} radians. Null device only; pixels not rendered.`);
 
 const renderer=createAeroPlayCanvasRenderer();
 const initialGhost=renderer.describe().ghost;
+renderer.renderGameplayFrame({presentation:'flow',nowMs:1234,targets:[]});assert.equal(renderer.ghostActor.effectTimeMs,1234,"existing gameplay clock drives private effects without a timer");
+renderer.renderGameplayFrame({presentation:'flow',nowMs:1234,targets:[]});assert.equal(renderer.ghostActor.effectTimeMs,1234,"same gameplay clock freezes effects");
+renderer.renderGameplayFrame({presentation:'flow',nowMs:500,targets:[]});assert.equal(renderer.ghostActor.effectTimeMs,500,"backward seek uses original clock exactly");
 assert.ok(initialGhost,"facade must publish bounded ghost diagnostics");
 assert.deepEqual(initialGhost,emptyGhost,"detached facade starts with zero actors, meshes, materials and parts");
 const assertDetached=(message)=>{

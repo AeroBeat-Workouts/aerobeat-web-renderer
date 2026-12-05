@@ -12,6 +12,8 @@ attribute vec4 aWeights;
 uniform mat4 matrix_model;
 uniform mat4 matrix_viewProjection;
 uniform mat4 uBones[16];
+uniform float uEffectTime;
+varying float vShimmer;
 varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec3 vRest;
@@ -23,13 +25,16 @@ void main(void){
   vec3 n=cross(m[1],m[2])*aNormal.x+cross(m[2],m[0])*aNormal.y+cross(m[0],m[1])*aNormal.z;
   vNormal=dot(n,n)>1e-12?normalize(n):vec3(0.0,1.0,0.0);vWorld=p.xyz;vRest=aPosition;
   gl_Position=matrix_viewProjection*p;
-  gl_PointSize=clamp(18.0/max(.5,gl_Position.w),1.6,4.5);
+  // Quiet spatial light flow, not pose jitter. Absolute song time freezes on pause.
+  vShimmer=sin(aPosition.y*7.0+aPosition.x*4.0-uEffectTime*2.2);
+  gl_PointSize=clamp(21.0/max(.5,gl_Position.w),1.9,4.75)*(1.0+.035*vShimmer);
 }`;
 const fragmentGLSL=`
 precision highp float;
 uniform float uOpacity;
 uniform float uParticles;
 uniform vec3 view_position;
+varying float vShimmer;
 varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec3 vRest;
@@ -43,7 +48,8 @@ void main(void){
   float side=abs(abs(vRest.x)-(.23+.06*sin(vRest.y*3.0)));
   float seams=(1.0-smoothstep(.009,.024,min(chest,side)))*step(1.42,vRest.y)*step(vRest.y,2.48);
   vec3 base=vec3(.028,.095,.115),cyan=vec3(.20,.94,1.0);
-  vec3 color=mix(base,cyan,clamp(.18+rim*.82+seams*.65+uParticles*.35,0.0,1.0));
+  vec3 color=mix(base,cyan,clamp(.18+rim*.82+seams*.65+uParticles*.50,0.0,1.0));
+  color*=1.0+uParticles*.06*vShimmer;
   gl_FragColor=vec4(color,uOpacity*coverage);
 }`;
 
@@ -55,6 +61,7 @@ export class GhostBodyRender {
     this.palette=new Float32Array(16*16);
     this.inverseBind=Array.from({length:16},(_,i)=>new pc.Mat4().set(Array.from(ghostBodySurface.inverseBindMatrices.subarray(i*16,i*16+16))));
     this.scratch=new pc.Mat4();
+    this.localBounds=new pc.BoundingBox();this.boundsValid=false;this.boundsRevision=0;
     this.meshes=[ghostBodySurface,ghostBodySurface.points].map((surface,index)=>{
       const mesh=new pc.Mesh(device);mesh.setPositions(surface.positions);mesh.setNormals(surface.normals);
       mesh.setVertexStream(pc.SEMANTIC_ATTR0,surface.joints,4,surface.joints.length/4,pc.TYPE_UINT8);
@@ -64,19 +71,41 @@ export class GhostBodyRender {
     });
     this.material=new pc.ShaderMaterial({uniqueName:"aerobeat-ghost-contour-v1",attributes:{aPosition:pc.SEMANTIC_POSITION,aNormal:pc.SEMANTIC_NORMAL,aJoints:pc.SEMANTIC_ATTR0,aWeights:pc.SEMANTIC_ATTR1},vertexGLSL,fragmentGLSL});
     this.material.blendType=pc.BLEND_NORMAL;this.material.depthWrite=false;this.material.depthTest=true;this.material.cull=pc.CULLFACE_NONE;
-    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);
+    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.setEffectTime(0);
     this.instance=new pc.MeshInstance(this.meshes[0],this.material);
-    // Skinning happens in the custom shader, so automatic static-mesh bounds are
-    // inappropriate for live tracked poses. One body is always considered by culling.
-    this.instance.cull=false;this.instance.castShadow=false;this.instance.receiveShadow=false;
+    // Custom local bounds below mirror the GPU skin, not the static bind mesh.
+    this.instance.cull=true;this.instance.castShadow=false;this.instance.receiveShadow=false;
     this.entity=new pc.Entity("GhostContourBody",app);this.entity.addComponent("render",{meshInstances:[this.instance],castShadows:false,receiveShadows:false});root.addChild(this.entity);
   }
   /** @param {'shader'|'particles'} style */
   setStyle(style){this.style=style;this.instance.mesh=this.meshes[style==="shader"?0:1];this.material.setParameter("uParticles",style==="particles"?1:0);}
+  /** Absolute caller-owned song clock only. @param {number} songMs */
+  setEffectTime(songMs){this.material.setParameter("uEffectTime",songMs/1000);}
   /** @param {pc.Entity[]} parts @param {number} opacity */
   update(parts,opacity){
-    for(let i=0;i<16;i++){this.scratch.mul2(parts[i].getLocalTransform(),this.inverseBind[i]);this.palette.set(this.scratch.data,i*16);}
+    let changed=!this.boundsValid;
+    for(let i=0;i<16;i++){
+      this.scratch.mul2(parts[i].getLocalTransform(),this.inverseBind[i]);
+      for(let j=0;j<16;j++){const v=this.scratch.data[j],index=i*16+j;if(this.palette[index]!==v)changed=true;this.palette[index]=v;}
+    }
+    if(changed)this.updateBounds();
     this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",opacity);
+  }
+  // CPU bounds only, never another pose solver or position upload. Vertices use
+  // exactly the same palette/weights as GPU triangles and point samples. Cached
+  // during paused/unchanged poses; world transform is applied by MeshInstance.
+  updateBounds(){
+    const {positions:p,joints:j,weights:w}=ghostBodySurface,m=this.palette;
+    let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    for(let i=0;i<p.length/3;i++){
+      const x=p[i*3],y=p[i*3+1],z=p[i*3+2];let px=0,py=0,pz=0;
+      for(let k=0;k<4;k++){const n=i*4+k,b=j[n]*16,a=w[n];px+=a*(m[b]*x+m[b+4]*y+m[b+8]*z+m[b+12]);py+=a*(m[b+1]*x+m[b+5]*y+m[b+9]*z+m[b+13]);pz+=a*(m[b+2]*x+m[b+6]*y+m[b+10]*z+m[b+14]);}
+      minX=Math.min(minX,px);minY=Math.min(minY,py);minZ=Math.min(minZ,pz);maxX=Math.max(maxX,px);maxY=Math.max(maxY,py);maxZ=Math.max(maxZ,pz);
+    }
+    this.localBounds.center.set((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);
+    // Small conservative padding includes the soft dot footprint for framing.
+    this.localBounds.halfExtents.set((maxX-minX)/2+.04,(maxY-minY)/2+.04,(maxZ-minZ)/2+.04);
+    this.instance.setCustomAabb(this.localBounds);this.boundsValid=true;this.boundsRevision++;
   }
   destroy(){this.entity.destroy();for(const mesh of this.meshes)mesh.destroy();this.material.destroy();}
 }

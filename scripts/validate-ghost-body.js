@@ -81,9 +81,10 @@ const regenerated=generateGhostBodySurface();for(const key of ['positions','norm
 // Bounded multipliers affect real 3D ellipsoids. Every accepted sample remains
 // closed/connected/genus-zero, under budget, semantically weighted and point-exact.
 const defaults=normalizeGhostBodyProfile();assert.ok(Object.isFrozen(defaults));
-assert.deepEqual(Object.values(defaults),new Array(8).fill(1));
-for(const invalid of [null,[],1,{unknown:1},{armRadius:NaN},{armRadius:Infinity},{hipWidth:.749},{calfRadius:1.401},{headWidth:'1'},{get headHeight(){throw new Error('getter executed');}}])assert.throws(()=>normalizeGhostBodyProfile(invalid),/ghost_body_profile_invalid/);
+assert.deepEqual(Object.values(defaults),new Array(12).fill(1));
+for(const invalid of [null,[],1,{unknown:1},{armRadius:NaN},{armRadius:Infinity},{hipWidth:.749},{calfRadius:1.401},{footWidth:1.601},{footLength:1.601},{kneeRadius:1.601},{shoulderCapHeight:1.401},{headWidth:'1'},{get headHeight(){throw new Error('getter executed');}}])assert.throws(()=>normalizeGhostBodyProfile(invalid),/ghost_body_profile_invalid/);
 const profiles=[Object.fromEntries(Object.keys(defaults).map(k=>[k,.75])),Object.fromEntries(Object.keys(defaults).map(k=>[k,1.4])),...Object.keys(defaults).flatMap(k=>[.75,1.4].map(v=>({[k]:v})))];
+profiles.push(...['footWidth','footLength','kneeRadius'].map(k=>({[k]:1.6})),{...Object.fromEntries(Object.keys(defaults).map(k=>[k,1.4])),footWidth:1.6,footLength:1.6,kneeRadius:1.6});
 let maxProfileTriangles=0;
 for(const profile of profiles){
   const g=generateGhostBodySurface(profile),n=g.positions.length/3,parent=Array.from({length:n},(_,i)=>i),edges=new Map(),root=i=>parent[i]===i?i:(parent[i]=root(parent[i]));

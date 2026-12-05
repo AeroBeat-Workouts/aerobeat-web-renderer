@@ -1,13 +1,14 @@
 // @ts-check
 // Pure geometry only: no engine, motion solver, textures, or runtime effect.
-const profileKeys=['headWidth','headHeight','chestWidth','waistWidth','hipWidth','armRadius','thighRadius','calfRadius'];
+const profileKeys=['headWidth','headHeight','chestWidth','waistWidth','hipWidth','armRadius','thighRadius','calfRadius','footWidth','footLength','kneeRadius','shoulderCapHeight'];
+const profileMaximum={footWidth:1.6,footLength:1.6,kneeRadius:1.6};
 /** Scalar anatomical multipliers, not reference pixels or a second motion solver.
  * @param {object} [profile] */
 export function normalizeGhostBodyProfile(profile={}) {
   if(!profile||typeof profile!=='object'||Array.isArray(profile)||![Object.prototype,null].includes(Object.getPrototypeOf(profile)))throw new TypeError('ghost_body_profile_invalid');
   const out=Object.fromEntries(profileKeys.map(key=>[key,1]));
   for(const key of Reflect.ownKeys(profile))if(typeof key!=='string'||!profileKeys.includes(key))throw new TypeError('ghost_body_profile_invalid');
-  for(const key of profileKeys){const d=Object.getOwnPropertyDescriptor(profile,key),value=d?.value??1;if(d&&(!Object.hasOwn(d,'value')||typeof d.value!=='number'||!Number.isFinite(d.value)||d.value<.75||d.value>1.4))throw new TypeError('ghost_body_profile_invalid');out[key]=value;}
+  for(const key of profileKeys){const d=Object.getOwnPropertyDescriptor(profile,key),value=d?.value??1;if(d&&(!Object.hasOwn(d,'value')||typeof d.value!=='number'||!Number.isFinite(d.value)||d.value<.75||d.value>(profileMaximum[key]??1.4)))throw new TypeError('ghost_body_profile_invalid');out[key]=value;}
   return Object.freeze(out);
 }
 // Bind records: center XYZ, positive scale XYZ, Z rotation in radians. Segment
@@ -24,13 +25,13 @@ function createAnatomy(profile) {
   ];
   const armJoints=[];
   for(const sign of [-1,1]) {
-    const leg=sign<0?4:7,x=sign*(.20+.10*(h.thighRadius-1));
+    const leg=sign<0?4:7,x=sign*(.20+.10*(h.thighRadius-1)+.12*Math.max(0,h.footWidth-1)+.11*Math.max(0,h.kneeRadius-1));
     parts[leg]=[x,1.04,0,.25*h.thighRadius,.64,.25*h.thighRadius,Math.PI];
     parts[leg+1]=[x,.36,0,.19*h.calfRadius,.72,.19*h.calfRadius,Math.PI];
     parts[leg+2]=[x,-.12,-.1,.25,.2,.46,0];
     volumes.push([x,1.08,0,.139*h.thighRadius,.36,.145*h.thighRadius,leg,0],
-      [x,.72,-.012,.103,.12,.11,leg,0],[x,.40,.012,.107*h.calfRadius,.31,.115*h.calfRadius,leg+1,0],
-      [x,.08,0,.075,.15,.08,leg+1,0],[x,-.12,-.10,.118,.095,.225,leg+2,0]);
+      [x,.72,-.012,.103*h.kneeRadius,.12,.11*h.kneeRadius,leg,0],[x,.40,.012,.107*h.calfRadius,.31,.115*h.calfRadius,leg+1,0],
+      [x,.08,0,.075,.15,.08,leg+1,0],[x,-.12,-.10,.118*h.footWidth,.095,.225*h.footLength,leg+2,0]);
     const arm=sign<0?10:13,shoulder=[sign*.335*h.chestWidth,2.4,0],elbow=[sign*(.335*h.chestWidth+.265),1.92,0],hand=[sign*(.335*h.chestWidth+.385),1.39,0];
     armJoints.push({shoulder,elbow,hand});
     /** @type {Array<[number,number[],number[],number]>} */
@@ -41,7 +42,7 @@ function createAnatomy(profile) {
       volumes.push([...center,radius*h.armRadius,length*.60,radius*1.08*h.armRadius,bone,angle]);
     }
     parts[arm+2]=[...hand,.18*h.armRadius,.22,.18*h.armRadius,parts[arm+1][6]];
-    volumes.push([shoulder[0]-sign*.025*h.chestWidth,2.345,0,.13*h.armRadius,.17,.137*h.armRadius,arm,0],
+    volumes.push([shoulder[0]-sign*.025*h.chestWidth,2.345,0,.13*h.armRadius,.17*h.shoulderCapHeight,.137*h.armRadius,arm,0],
       [...elbow,.09*h.armRadius,.115,.095*h.armRadius,arm,parts[arm][6]],
       [...hand,.078*h.armRadius,.13,.085*h.armRadius,arm+2,parts[arm+1][6]]);
   }

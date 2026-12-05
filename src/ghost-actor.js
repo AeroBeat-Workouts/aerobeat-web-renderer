@@ -13,6 +13,17 @@ import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerob
 const presentationOffset=Object.freeze({x:-3.3,y:-.3,z:-4.5});
 const presentationScale=1;
 
+/** Coherent cosmetic leg frames: preserve centers/scales/endpoints and the foot pose.
+ * Use after posing all three parts; also used by the private matched-pose fixture.
+ * @param {pc.Entity} thigh @param {pc.Entity} shin @param {pc.Entity} foot */
+export function alignGhostLegFrames(thigh,shin,foot){
+  const upper=thigh.getLocalRotation().transformVector(pc.Vec3.UP),lower=shin.getLocalRotation().transformVector(pc.Vec3.UP);
+  const footRotation=foot.getLocalRotation().clone(),down=footRotation.transformVector(pc.Vec3.DOWN);
+  const lowerRotation=new pc.Quat().setFromDirections(down,lower).mul(footRotation).mul(new pc.Quat(0,0,1,0));
+  shin.setLocalRotation(lowerRotation);
+  thigh.setLocalRotation(new pc.Quat().setFromDirections(lower,upper).mul(lowerRotation));
+}
+
 const clampLean=(v)=>Math.max(-.22,Math.min(.22,v));
 /** @param {unknown} value @param {string[]} keys */
 function exact(value,keys){return typeof value==="object"&&value!==null&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));}
@@ -138,6 +149,7 @@ export class GhostActor {
       const solved=solveGhostLeg(localHip,ankleTarget,sign,{upper:.64*s,lower:.72*s});
       const hip=offset(pelvis,...localHip),knee=offset(pelvis,...solved.knee),ankle=offset(pelvis,...solved.ankle);
       this.limb(4+side*3,hip,knee,.25*s*profile.thighRadius);this.limb(5+side*3,knee,ankle,.19*s*profile.calfRadius);this.pose(6+side*3,offset(ankle,0,-.12*s,-.10*s),[.25*s,.20*s,.46*s]);this.parts[6+side*3].setLocalEulerAngles(0,yaw*180/Math.PI,0);
+      alignGhostLegFrames(this.parts[4+side*3],this.parts[5+side*3],this.parts[6+side*3]);
       const p=frame.equipmentPoses.find(p=>p.role===(side===0?"left_wrist":"right_wrist"));if(!p)continue;
       const anchor=judgeToPresentationPoint(p.anchor),shoulder=offset(chest,sign*rig.shoulderWidth/2,-.11*s,0);
       // Only inferred arm joints clamp. Impossible source anatomy may leave a gap;

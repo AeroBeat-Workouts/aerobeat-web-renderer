@@ -2,7 +2,7 @@
 // Actual production actor and skin palette on NullGraphicsDevice: NOT GPU pixels.
 import assert from "node:assert/strict";
 import * as pc from "playcanvas";
-import { GhostActor, normalizeGhostFrame } from "../src/ghost-actor.js";
+import { GhostActor, normalizeGhostFrame, alignGhostLegFrames } from "../src/ghost-actor.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import { createEquipmentConfigIdentity, createResolvedEquipmentPose,
   equipmentEulerDegreesToQuaternion, saberCapsuleGeometry, gloveObbGeometry
@@ -288,5 +288,108 @@ try {
     assert.ok(actor.parts[1].getLocalRotation().transformVector(pc.Vec3.UP).y > 0, "neck +Y must still point upward during actual delayed body motion");
     authoritative(actor,crouch);
   });
+  test("foot profile grows actual deformed foot width/length without changing foot TRS", actor => {
+    const input=frame(); stage(actor,input);
+    const span=()=>{
+      assert.ok(actor.body);
+      const surface=actor.surface, matrices=Array.from({length:16},(_,j)=>
+        new pc.Mat4().set(Array.from(actor.body.palette.slice(j*16,j*16+16))));
+      const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity]; let count=0;
+      for(let i=0;i<surface.anatomy.length;i++) {
+        if(surface.anatomy[i]!==6) continue;
+        const rest=new pc.Vec3(...surface.positions.slice(i*3,i*3+3)),posed=new pc.Vec3();
+        for(let k=0;k<4;k++) { const n=i*4+k; posed.add(matrices[surface.joints[n]].transformPoint(rest).mulScalar(surface.weights[n])); }
+        posed.toArray().forEach((v,k)=>{min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);}); count++;
+      }
+      assert.ok(count>10,"measure actual foot-owned surface vertices, not bone/rest extents");
+      return max.map((v,k)=>v-min[k]);
+    };
+    const transforms=[6,9].map(i=>({position:actor.parts[i].getLocalPosition().toArray(),rotation:actor.parts[i].getLocalRotation().toArray(),scale:actor.parts[i].getLocalScale().toArray()}));
+    const before=span(), s=input.rig.eyeHeight/2.95;
+    for(const i of [6,9]) vectorNear(actor.parts[i].getLocalScale().toArray(),[.25*s,.2*s,.46*s],"original fixed foot part scale");
+    actor.setBodyProfile({footWidth:1.5,footLength:1.5});
+    const after=span();
+    assert.ok(after[0]>=before[0]*1.2,`deformed foot X width grows >=20%: ${before[0]} -> ${after[0]}`);
+    assert.ok(after[2]>=before[2]*1.2,`deformed foot Z length grows >=20%: ${before[2]} -> ${after[2]}`);
+    for(const [side,i] of [6,9].entries()) {
+      vectorNear(actor.parts[i].getLocalPosition().toArray(),transforms[side].position,"geometry-only foot knobs preserve position");
+      vectorNear(actor.parts[i].getLocalRotation().toArray(),transforms[side].rotation,"geometry-only foot knobs preserve rotation");
+      vectorNear(actor.parts[i].getLocalScale().toArray(),transforms[side].scale,"geometry-only foot knobs preserve scale");
+      vectorNear(actor.parts[i].getLocalScale().toArray(),[.25*s,.2*s,.46*s],"profile must not enlarge foot TRS to cancel bind multiplier");
+    }
+    authoritative(actor,input);
+  });
+  // Numeric poses from round4-parent-gpu-fit-003/iteration-000 profile.json and
+  // runtime-candidate/src/review/ghosts-fit-fixtures.js. Embedded, not an assembly dependency.
+  for (const mode of /** @type {const} */ (["flow", "boxing"])) {
+    test(`${mode}: observed coarse knee pose retains half-weight skin volume without frame twist`, actor => {
+      const input = frame(mode); actor.setBodyProfile({thighRadius:1.36,calfRadius:1.36}); stage(actor,input);
+      assert.ok(actor.body);
+      // Smallest singular value of an actual weighted palette's linear block.
+      const smallest = matrix => {
+        let a = Array.from({length:3}, (_,i) => Array.from({length:3}, (_,j) =>
+          [0,1,2].reduce((sum,k) => sum + matrix[k+i*4]*matrix[k+j*4],0)));
+        for (let n=0;n<32;n++) {
+          const [p,q] = [[0,1],[0,2],[1,2]].sort((u,v) => Math.abs(a[v[0]][v[1]])-Math.abs(a[u[0]][u[1]]))[0];
+          if (Math.abs(a[p][q]) < 1e-14) break;
+          const angle=.5*Math.atan2(2*a[p][q],a[q][q]-a[p][p]), c=Math.cos(angle), s=Math.sin(angle);
+          const rotation=Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>Number(i===j)));
+          rotation[p][p]=rotation[q][q]=c; rotation[p][q]=s; rotation[q][p]=-s;
+          a=Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>
+            [0,1,2].reduce((sum,k)=>sum+[0,1,2].reduce((v,l)=>v+rotation[k][i]*a[k][l]*rotation[l][j],0),0)));
+        }
+        return Math.sqrt(Math.max(0,Math.min(a[0][0],a[1][1],a[2][2])));
+      };
+      for (const side of [0,1]) {
+        const sign=side ? 1 : -1, index=4+side*3, pelvisY=mode==="flow" ? 1.565 : 1.59;
+        const hip=[sign*.20,pelvisY-.10,0], kneeZ=mode==="flow" ? .16 : .08;
+        const knee=[sign*.585,hip[1]-Math.sqrt(.64**2-.385**2-kneeZ**2),kneeZ];
+        const ankleX=sign*(mode==="flow" ? .57 : .70);
+        const ankle=[ankleX,knee[1]-Math.sqrt(.72**2-(ankleX-knee[0])**2-kneeZ**2),0];
+        actor.limb(index,hip,knee,.25*1.36); actor.limb(index+1,knee,ankle,.19*1.36);
+        actor.pose(index+2,[ankle[0]+sign*.07,ankle[1]-.14,-.10],[.25,.2,.46]);
+        const thigh=actor.parts[index], shin=actor.parts[index+1], foot=actor.parts[index+2];
+        foot.setLocalEulerAngles(0,-sign*1.05*180/Math.PI,0);
+        const unchanged=[thigh,shin,foot].map(part=>({position:part.getLocalPosition().toArray(),scale:part.getLocalScale().toArray(),ends:[endpoint(part,-1),endpoint(part,1)]}));
+        const footRotation=foot.getLocalRotation().toArray();
+        const thighY=thigh.getLocalRotation().transformVector(pc.Vec3.UP), shinY=shin.getLocalRotation().transformVector(pc.Vec3.UP);
+        const bend=Math.acos(Math.max(-1,Math.min(1,thighY.dot(shinY)))), lowerBound=Math.cos(bend/2);
+        actor.body.update(actor.parts,1);
+        const oldPalette=palette(actor), oldHalf=oldPalette.slice(index*16,index*16+16).map((v,k)=>(v+oldPalette[(index+1)*16+k])/2);
+        assert.ok(smallest(oldHalf)<lowerBound-.1,"observed independently rotated fixture reproduces excess twist/collapse");
+        alignGhostLegFrames(thigh,shin,foot); actor.body.update(actor.parts,1);
+        for (const [i,part] of [thigh,shin,foot].entries()) {
+          vectorNear(part.getLocalPosition().toArray(),unchanged[i].position,"alignment preserves center");
+          vectorNear(part.getLocalScale().toArray(),unchanged[i].scale,"alignment preserves scale");
+          if (i<2) for (const end of [-1,1]) vectorNear(endpoint(part,end),unchanged[i].ends[(end+1)/2],"alignment preserves limb endpoint");
+        }
+        vectorNear(foot.getLocalRotation().toArray(),footRotation,"foot rotation stays authoritative");
+        authoritative(actor,input);
+        const matrices=[index,index+1].map(j=>new pc.Mat4().set(Array.from(actor.body.palette.slice(j*16,j*16+16))));
+        const linear=matrices.map(m=>Array.from(m.data));
+        const relative=Math.acos(Math.max(-1,Math.min(1,([0,1,2].reduce((sum,r)=>sum+[0,1,2].reduce((v,c)=>v+linear[0][r+c*4]*linear[1][r+c*4],0),0)-1)/2)));
+        near(relative,bend,"relative frame rotation equals physical bend",2e-5);
+        assert.ok(smallest(linear[0].map((v,k)=>(v+linear[1][k])/2))>=lowerBound-2e-5,"actual half palette retains physical-bend volume");
+        const bind=new pc.Mat4().set(Array.from(actor.surface.bindMatrices.slice(index*16,index*16+16)));
+        const joint=bind.transformPoint(new pc.Vec3(0,.5,0));
+        vectorNear(matrices[0].transformPoint(joint).toArray(),matrices[1].transformPoint(joint).toArray(),"bind knee maps to same posed joint");
+        let selected=0;
+        for (let i=0;i<actor.surface.anatomy.length;i++) {
+          const rest=new pc.Vec3(...actor.surface.positions.slice(i*3,i*3+3));
+          if (actor.surface.anatomy[i]!==index || Math.abs(rest.y-.72)>.09 || Math.hypot(rest.x-joint.x,rest.z-joint.z)<.03) continue;
+          const weights=[0,0]; let foreign=0;
+          for (let k=0;k<4;k++) { const n=i*4+k,j=actor.surface.joints[n],w=actor.surface.weights[n]; if (j===index) weights[0]+=w; else if(j===index+1) weights[1]+=w; else foreign+=w; }
+          if (weights.some(w=>w<.45 || w>.55) || foreign>1e-7) continue;
+          const blended=linear[0].map((v,k)=>weights[0]*v+weights[1]*linear[1][k]);
+          assert.ok(smallest(blended)>=lowerBound-2e-5,"actual near-half-weight vertex has no extra collapse");
+          const posed=new pc.Vec3(), center=new pc.Vec3();
+          for (let k=0;k<4;k++) { const n=i*4+k,j=actor.surface.joints[n],w=actor.surface.weights[n]; const m=new pc.Mat4().set(Array.from(actor.body.palette.slice(j*16,j*16+16))); posed.add(m.transformPoint(rest).mulScalar(w)); center.add(m.transformPoint(joint).mulScalar(w)); }
+          assert.ok(posed.distance(center)>=rest.distance(joint)*(lowerBound-2e-5),"actual deformed knee vertex retains physical radial displacement");
+          selected++;
+        }
+        assert.ok(selected>0,"select actual knee-owned half-weight vertices, never a fixed vertex index");
+      }
+    });
+  }
   console.log(`PASS: ${cases} production ghost-follow NullGraphicsDevice tests. Actual transforms/skin palette only; no GPU pixels, floor tracking or installed acceptance.`);
 } finally { app.destroy(); }

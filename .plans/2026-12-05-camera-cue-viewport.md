@@ -1,8 +1,16 @@
 # Keep the approved transition cue visible in webcam Play
 
-Status: in progress; bounded original webcam Mixed correction. Parent Task Lead71, assembly task aerobeat-web-assembly-vzbl.18. Owning Bead aerobeat-web-renderer-1nb. Existing review ref review/mixed-engine-cues, no public/foreign Integration edits. Maximum goal rounds: Maximum safe integer (parent goal).
+Status: complete for bounded1nb functional-local cue fit; original .18 and broader acceptance remain parent-owned. Parent Task Lead71, assembly task aerobeat-web-assembly-vzbl.18. Owning Bead aerobeat-web-renderer-1nb. Existing review ref review/mixed-engine-cues, no public/foreign Integration edits. Maximum goal rounds: Maximum safe integer (parent goal).
 
-## Current decision and next check
+## Completion: functional-local fit only
+
+Parent actual QA passes bounded1nb on tested product renderer `29dc9f5d92d78257a852490ddca1c786203d324b` (tree4244be8), assembly07e42721/SDKe0 with other dependencies frozen. Normal1380/private28 checks passed. Case20261205T070426Z-3362367 under `/home/derrick/.dsh/projects/aerobeat/.mixed-independent-authored-review-71/spark-selections-71/` contains eight `native/result.json` captures with signBounds: all eight native GPU cue windows fit1280×720. Derived minimum edge clearance is59.167549px (Flow); Boxing margins are124.881840/125.721579px. Parent viewed `native/01-boxing-playing-gpu.png` and `native/02-flow-playing-gpu.png`: complete crown, rim and labels fit above the floor. The source floor clearance remains0.04×distanceScale>0; XR size/height remain exact.
+
+This case also recorded6322 natural frames and a genuine fresh Flow score0→100 (164.9ms evidence age,1.534064s after pixel cut), without fabricated frames, camera/body movement, clock or score. The whole .18 case later failed a separate restart report sampling race (`frozen` versus already-observed `measured`); parent owns that consumer-only correction/final run. It does not invalidate these eight cue-fit captures or authorize renderer changes.
+
+Close only1nb under its worker actor. This is functional-local fit, not golden, fidelity, physical or installed acceptance; no original-scope promotion. This completion commit changes only this plan. Its documentation HEAD is separate from tested product29dc9f5; preserve runtime product29 exactly, with no repin/rebuild or further renderer/V6 verification. Parent continues .18 independently.
+
+## Decision history (superseded pending wording retained below)
 
 Residual QA on renderer76944ed: first BOXING fits; FLOW before Boxing→Flow still clips at top−5.98046px in parent run20261205T063849Z-3353606. Parent inspected the actual native PNG: the crown crosses the edge. Lowering only the centre to3.75 would violate whole-frame floor clearance; reject that tradeoff.
 

@@ -27,7 +27,7 @@ void main(void){
   gl_Position=matrix_viewProjection*p;
   // Quiet spatial light flow, not pose jitter. Absolute song time freezes on pause.
   vShimmer=sin(aPosition.y*7.0+aPosition.x*4.0-uEffectTime*2.2);
-  gl_PointSize=clamp(21.0/max(.5,gl_Position.w),1.9,4.75)*(1.0+.035*vShimmer);
+  gl_PointSize=clamp(28.0/max(.5,gl_Position.w),2.5,5.25)*(1.0+.035*vShimmer);
 }`;
 const fragmentGLSL=`
 precision highp float;
@@ -40,7 +40,6 @@ varying vec3 vWorld;
 varying vec3 vRest;
 void main(void){
   float coverage=1.0;
-  if(uParticles>.5){float r=length(gl_PointCoord-vec2(.5));if(r>.5)discard;coverage=1.0-smoothstep(.30,.50,r);}
   vec3 n=normalize(vNormal),v=normalize(view_position-vWorld);
   float rim=pow(1.0-abs(dot(n,v)),2.4);
   // Sparse contour seams echo B's cyan suit lines without textures or time.
@@ -49,8 +48,15 @@ void main(void){
   float seams=(1.0-smoothstep(.009,.024,min(chest,side)))*step(1.42,vRest.y)*step(vRest.y,2.48);
   vec3 base=vec3(.028,.095,.115),cyan=vec3(.20,.94,1.0);
   vec3 color=mix(base,cyan,clamp(.18+rim*.82+seams*.65+uParticles*.50,0.0,1.0));
+  if(uParticles>.5){
+    float r=length(gl_PointCoord-vec2(.5));if(r>.5)discard;
+    coverage=1.0-smoothstep(.35,.50,r);
+    // Bright center plus a dark cyan edge survives the actual bright-water world.
+    // This is one textureless point, not another pass or an offset particle layer.
+    color=mix(vec3(.015,.16,.21),vec3(.78,.98,1.0),1.0-smoothstep(.25,.40,r));
+  }
   color*=1.0+uParticles*.06*vShimmer;
-  gl_FragColor=vec4(color,uOpacity*coverage);
+  gl_FragColor=vec4(color,min(1.0,uOpacity*(1.0+.25*uParticles))*coverage);
 }`;
 
 /** One pooled body mesh instance; switching styles never draws both bodies. */

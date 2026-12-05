@@ -54,16 +54,41 @@ try{
  const root={enabled:false,setLocalPosition(...p){this.position=p;},setLocalEulerAngles(...a){this.euler=a;},setLocalScale(...s){this.scale=s;},destroy(){calls.push(['destroy-root']);}};
  const component=Object.assign(Object.create(TransitionSignComponent.prototype),{root,context:ctx,canvas:{},texture:{setSource(){calls.push(['upload']);},destroy(){calls.push(['destroy-texture']);}},material:{destroy(){calls.push(['destroy-material']);}},frameMaterial:{destroy(){calls.push(['destroy-frame-material']);}},mesh:{destroy(){calls.push(['destroy-mesh']);}},theme:'aqua',drawnKey:'',disposed:false});
  const prepared=createTransitionCueTimeline(timeline);
- component.update(prepared,999,-56);assert.equal(root.enabled,false);
- component.update(prepared,1288,-56);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
+ component.update(prepared,999,-56,false);assert.equal(root.enabled,false);
+ component.update(prepared,1288,-56,false);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
  const distanceScale=60.2/20.2;
- assert.deepEqual(root.position,[0,10*distanceScale,-60.2],'cue anchor raised above native LIVE score HUD; depth/X unchanged');
+ assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'flat cue retains the floor-safe anchor; depth/X unchanged');
+ component.update(prepared,1288,-56,true);
+ assert.deepEqual(root.position,[0,10*distanceScale,-60.2],'actual XR retains native LIVE score HUD clearance');
  assert.deepEqual(root.scale,[distanceScale,distanceScale,distanceScale],'original distance-proportional angular size retained');
  assert.deepEqual(root.euler,[0,0,0],'no cue/camera/head/world rotation');
- component.update(prepared,1288,-56);assert.equal(calls.filter(([key])=>key==='upload').length,1,'paused clock reuses uploaded ink');
- component.update(prepared,1000,-56);assert.equal(root.euler[1],0,'only the shared native gameplay lane parent rotates');assert.equal(root.position[0],0);assert.equal(component.active.phase,0,'seek/restart recomputes from true clock');
+ component.update(prepared,1288,-56,false);assert.equal(calls.filter(([key])=>key==='upload').length,1,'paused clock reuses uploaded ink');
+ component.update(prepared,1000,-56,false);assert.equal(root.euler[1],0,'only the shared native gameplay lane parent rotates');assert.equal(root.position[0],0);assert.equal(component.active.phase,0,'seek/restart recomputes from true clock');
  assert.ok(calls.some(([key,text])=>key==='strokeText'&&text==='BOXING'));assert.ok(calls.some(([key,text])=>key==='fillText'&&text==='BOXING'));assert.ok(!calls.some(([key])=>key==='fillRect'||key==='strokeRect'),'no label backing or border');
- component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
+ component.update(prepared,4000,-56,false);assert.equal(root.enabled,false);assert.equal(component.active,null);
+ // Run the real facade seam into the same production update, not a copied selector.
+ const facade=createAeroPlayCanvasRenderer();facade.setTransitionCueTimeline(timeline);
+ facade.app={};facade.transitionSign=component;
+ const model={objects:[{targetId:'far-note',kind:'icon',position:{z:-100},scale:{z:2}}]};
+ const farScale=105.2/20.2;
+ for(const [label,hosted,xr,height] of [
+  ['flat',null,null,4.25],
+  ['pending private XR',null,{presenting:false},4.25],
+  ['private XR',null,{presenting:true},10],
+  ['hosted flat',{parked:false},null,4.25],
+  ['hosted XR',{parked:false},{presenting:true,hosted:true},10],
+  ['ended hosted XR',{parked:false},{presenting:false,hosted:true},4.25],
+  ['return to flat',null,null,4.25]
+ ]){
+  facade.hosted=hosted;facade.xr=xr;
+  facade.syncTransitionSign({nowMs:1288},model);
+  assert.deepEqual(root.position,[0,height*farScale,-105.2],`${label}: actual renderer state alone selects anchor`);
+  assert.deepEqual(root.scale,[farScale,farScale,farScale],`${label}: distance scale unchanged`);
+  assert.deepEqual(root.euler,[0,0,0],`${label}: no rotation`);
+  assert.equal(component.active.phase,.12,`${label}: song-clock sample unchanged`);
+ }
+ assert.equal(calls.filter(([key])=>key==='upload').length,3,'context-only changes reuse the current ink');
+ facade.transitionSign=null;facade.app=null;facade.hosted=null;facade.xr=null;facade.destroy();
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
 }finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;}
-console.log('PASS final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');
+console.log('PASS final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update flat4.25/XR10 anchors through actual facade state (private/hosted/pending/ended), unchanged scale/time/ink; absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');

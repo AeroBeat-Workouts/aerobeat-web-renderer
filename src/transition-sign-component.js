@@ -31,14 +31,14 @@ export class TransitionSignComponent{
   this.frame=new pc.Entity('aero-transition-sign-frame',app);this.root.addChild(this.frame);
   /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
- /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ */
- update(timeline,nowMs,farthestNoteZ){
+ /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ @param {boolean} xrPresenting */
+ update(timeline,nowMs,farthestNoteZ,xrPresenting){
   if(this.disposed)return;const sample=sampleTransitionCue(timeline,nowMs);this.active=sample;if(!sample){this.hide();return;}
   if(!Number.isFinite(farthestNoteZ))throw new TypeError('Transition spawn depth invalid');
   // V6's plane -20.2 is the minimum. Real spawn may be farther away. Move the
   // entire sign behind it and scale its proportions, without following the head.
-  // Raise only the world cue anchor above the unchanged native LIVE score HUD.
- const z=Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(z)/20.2,localY=10*scale;
+  // Only actual XR needs the raised anchor above the native LIVE score HUD.
+ const z=Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(z)/20.2,localY=(xrPresenting?10:4.25)*scale;
   this.root.setLocalPosition(0,localY,z);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}
   const key=`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;

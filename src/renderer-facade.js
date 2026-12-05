@@ -365,7 +365,7 @@ export class AeroPlayCanvasRenderer {
     const config=this.testPresentationConfig,spawnDistance=config.normalSpawnDistanceWorldUnits+(config.skyMode==='prelude'?config.skyPreludeDurationMs*this.tuning.worldUnitsPerMs:0);
     let farthestZ=-spawnDistance;
     for(const object of model.objects)if(object.targetId&&['icon','obstacle'].includes(object.kind))farthestZ=Math.min(farthestZ,object.position.z-Math.abs(object.scale.z)/2);
-    this.transitionSign.update(this.transitionCueTimeline,frame.nowMs,farthestZ);
+    this.transitionSign.update(this.transitionCueTimeline,frame.nowMs,farthestZ,Boolean(this.xr?.presenting));
   }
   renderGameplayFrame(frame){return this.renderGameplayScene(frame,null,null,null);}
   renderGameplayFrameWithCursors(frame,cursors,options){return this.renderGameplayScene(frame,cursors,options,null);}

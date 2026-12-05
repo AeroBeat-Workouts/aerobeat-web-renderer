@@ -26,6 +26,21 @@ The separate camera seek/resume countdown stall was observed once but the next u
 
 The existing approved Aqua V6 artwork and durations remain binding: existing docs/decisions/transition-signs-v6.md and parent approved8a155b34 mockup. This is a correction to fit that same cue in its already-supported flat view, not a redesign. Preserve source asset/token parity. Parent supplies actual native fit captures and explicit residuals; do not relabel these as accepted production goldens. Existing approved VR placement is unchanged.
 
+## Focused diagnosis (worker session175dff82)
+
+- Exact observed failure: parent native BOXING/FLOW circles clip at the top of1280×720 camera Play. Expected: the same approved cue fits flat Play while XR keeps HUD clearance.
+- Execution path: normal renderGameplayScene → syncTransitionSign → TransitionSignComponent.update → root local position. The facade already owns `xr.presenting`; standalone XR sets it after session start and hosted XR sets it in startHostedXrPresentation.
+- Root cause: update uses10×distance scale unconditionally, carrying the XR HUD clearance into flat rendering. Earlier4.25 placement was raised globally for XR HUD overlap, not a flat viewport failure. Camera/art changes are unsupported alternatives; neither is needed to split this fixed anchor.
+- Verification/fix: forward Boolean(xr?.presenting) internally; assert flat4.25 and XR10 in the existing recorded production-method validator, including hosted flat, pending XR, standalone XR, hosted XR and return-to-flat states. Keep depth/scale/time/art exact. Native fit remains parent pending; source math cannot prove actual containment.
+- Minimal reproduction: play an authored BOXING/FLOW cue in the parent's frozen raw-camera1280×720 build. No new local browser/hardware/build is authorized for this worker.
+- Debugging record: Problem=flat cue clipping; symptom=top circle/icon cut off; cause=global XR-height anchor; evidence=parent captures and component line41/facade state; failed approach=global4.25→10 for XR HUD; action=context-only anchor split; test=existing sign/lane/model validators; remaining uncertainty=parent rebuilt native fit and scoring gap.
+
 ## Resume
 
-Next: checkpoint/claim, then one focused coder correction. Parent owns the actual private build and camera result, including the existing negative scoring observation. Do not edit frozen build roots or birthday39/ONE49.
+Source correction ready for parent review on detached HEADa6ad5df; no worker commit/push or branch switch. Bead1nb remains in_progress under session-175dff82-1cbf-4fdd-86c1-e30e6d51dc0b pending parent actual camera result. Tasks1–3 are complete source-only; tasks4–5 belong to parent integration/QA/commit, not this worker.
+
+Changed: component internal boolean and fixed4.25/10 anchor, facade forwarding existing actual XR state, focused validator coverage, README and decision note. No art/assets/dependencies/SDK/camera/world/scene or durations changed. No observed source blocker or new placement/detection complexity; no unrelated cleanup is needed.
+
+Checks passed (exit0): `node scripts/validate-transition-sign-source.js` (exact native artwork/palette/labels and3792 vertex tint roundtrips; flat/pending/private/hosted/ended XR anchor routing); `node scripts/validate-transition-cue-model.js` (1515 exact V6 pose comparisons plus custom Boxing duration); `node scripts/validate-gameplay-lane-frame.js` (native Entity/Mat4 lane/HUD transforms); `npm run check:types`, `check:jsdoc`, `check:imports`, `check:components`, `check:console`; `git diff --check`. Existing sibling .mixed-direction-plan V6 reference resolved without an environment override. No browser/GPU/build/hardware/fidelity/installed acceptance run or claimed.
+
+Next executable step: parent reviews/integrates this uncommitted diff, pins the corrected renderer, builds the private assembly with13 other pins frozen and runs its existing raw-camera Mixed check for full circles/labels in all native windows. Parent owns actual camera containment and the separate existing no-score observation. Do not close1nb until that result; do not edit frozen roots, birthday39/ONE49, or original .18 status.

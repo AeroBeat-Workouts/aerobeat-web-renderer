@@ -1,6 +1,6 @@
 # Keep the approved transition cue visible in webcam Play
 
-Status: in progress; bounded original webcam Mixed correction. Parent Task Lead71, assembly task aerobeat-web-assembly-vzbl.18. Existing branch review/transition-engine, no public/foreign Integration edits. Maximum goal rounds: Maximum safe integer (parent goal).
+Status: in progress; bounded original webcam Mixed correction. Parent Task Lead71, assembly task aerobeat-web-assembly-vzbl.18. Owning Bead aerobeat-web-renderer-1nb. Existing review ref review/mixed-engine-cues, no public/foreign Integration edits. Maximum goal rounds: Maximum safe integer (parent goal).
 
 ## Current decision and next check
 
@@ -10,7 +10,7 @@ Correct the observed flat-camera clipping, then let the parent rebuild the affec
 
 Actual frozen assembly999/SDKe0/renderer88 case20261205T053301Z-3308291 produced two genuine playing GPU images, `native/01-boxing-playing-gpu.png` and `native/02-flow-playing-gpu.png`, under the parent .mixed-independent-authored-review-71/spark-selections-71 lane. Both large cue circles cross the top of the1280x720 viewport; part of the BOXING icon is missing. This is not a golden pass.
 
-transition-sign-component.js41 puts every cue at world `localY=10*scale`. That XR-oriented clearance is also applied to the normal48-degree flat camera. The sign therefore lies too high for that view. Native renderer-facade.js368 already owns actual XR presentation state and calls this component. Use that existing distinction to choose one fixed flat-world anchor that fits the reviewed48-degree pose and existing bounded nose parallax, keeping XR at10. Do not move the camera, follow the head, clamp every frame in screen space, add a placement framework or alter the approved art.
+transition-sign-component.js41 puts every cue at world `localY=10*scale`. That XR-oriented clearance is also applied to the normal48-degree flat camera. The sign therefore lies too high for that view. Native renderer-facade.js368 already owns actual XR presentation state and calls this component. Use that existing distinction to restore the previous floor-safe4.25×scale anchor for flat view, keeping XR at10×scale. The prior4.25 source was raised globally only to clear the XR-native score HUD (existing transition-signs-v6 decision, line47). Flat camera does not use that XR HUD. Verify actual camera containment rather than assuming the projection. Do not move the camera, follow the head, clamp every frame in screen space, add a placement framework or alter the approved art.
 
 The separate camera seek/resume countdown stall was observed once but the next unchanged product run passed all eight windows, natural playback and lifecycle. It is not this renderer task. The45s raw observer still had no qualifying score hit; this recording is not guaranteed to hit the Hard chart. Preserve that honest failure/gap. Renderer cannot change scoring, tracking or time.
 

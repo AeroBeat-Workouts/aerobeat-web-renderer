@@ -1,6 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import * as pc from "playcanvas";
+// Use the pinned engine's actual hardware-slot map, not semantic string uniqueness.
+import { semanticToLocation } from "../node_modules/playcanvas/build/playcanvas/src/platform/graphics/constants.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import {
   createEquipmentConfigIdentity, createResolvedEquipmentPose,
@@ -312,6 +314,14 @@ assert.ok(live.parts.slice(16).every(p=>p.render.meshInstances.every(mi=>mi.mate
 assert.equal(live.body.entity.render.meshInstances.length,1,"one shared body mesh instance");
 assert.equal(live.describe().bodyDrawCalls,1);assert.equal(live.describe().bodyTextureCount,0);assert.ok(live.describe().bodyTriangleCount<6000);
 const sourceState=state(),palette=Array.from(live.body.palette),body=live.body;
+const attributes=body.material.shaderDesc.attributes,slots=Object.values(attributes).map(semantic=>semanticToLocation[semantic]);
+assert.deepEqual(slots,[0,1,8,9],"actual body shader attributes use disjoint hardware locations");
+assert.equal(new Set(slots).size,slots.length,"custom skin attributes must never alias position/normal");
+for(const mesh of body.meshes){
+  const semantics=mesh.vertexBuffer.format.elements.map(element=>element.name);
+  assert.deepEqual(new Set(semantics),new Set(Object.values(attributes)),"both body streams match shader mappings");
+  assert.equal(new Set(semantics.map(semantic=>semanticToLocation[semantic])).size,semantics.length,"both body vertex formats have unique hardware locations");
+}
 assert.throws(()=>live.setStyle('not-a-style'),TypeError);
 for(let i=0;i<50;i++)live.setStyle(i%2?'shader':'particles');
 live.setStyle('particles');assertPosedBodyBounds();

@@ -64,12 +64,12 @@ export class GhostBodyRender {
     this.localBounds=new pc.BoundingBox();this.boundsValid=false;this.boundsRevision=0;
     this.meshes=[ghostBodySurface,ghostBodySurface.points].map((surface,index)=>{
       const mesh=new pc.Mesh(device);mesh.setPositions(surface.positions);mesh.setNormals(surface.normals);
-      mesh.setVertexStream(pc.SEMANTIC_ATTR0,surface.joints,4,surface.joints.length/4,pc.TYPE_UINT8);
-      mesh.setVertexStream(pc.SEMANTIC_ATTR1,surface.weights,4);
+      mesh.setVertexStream(pc.SEMANTIC_ATTR8,surface.joints,4,surface.joints.length/4,pc.TYPE_UINT8);
+      mesh.setVertexStream(pc.SEMANTIC_ATTR9,surface.weights,4);
       if(index===0)mesh.setIndices(ghostBodySurface.indices);
       mesh.update(index===0?pc.PRIMITIVE_TRIANGLES:pc.PRIMITIVE_POINTS);return mesh;
     });
-    this.material=new pc.ShaderMaterial({uniqueName:"aerobeat-ghost-contour-v1",attributes:{aPosition:pc.SEMANTIC_POSITION,aNormal:pc.SEMANTIC_NORMAL,aJoints:pc.SEMANTIC_ATTR0,aWeights:pc.SEMANTIC_ATTR1},vertexGLSL,fragmentGLSL});
+    this.material=new pc.ShaderMaterial({uniqueName:"aerobeat-ghost-contour-v1",attributes:{aPosition:pc.SEMANTIC_POSITION,aNormal:pc.SEMANTIC_NORMAL,aJoints:pc.SEMANTIC_ATTR8,aWeights:pc.SEMANTIC_ATTR9},vertexGLSL,fragmentGLSL});
     this.material.blendType=pc.BLEND_NORMAL;this.material.depthWrite=false;this.material.depthTest=true;this.material.cull=pc.CULLFACE_NONE;
     this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.setEffectTime(0);
     this.instance=new pc.MeshInstance(this.meshes[0],this.material);

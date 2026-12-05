@@ -189,10 +189,13 @@ for(const mode of ["flow","boxing"])for(const rig of [undefined,...calibratedRig
     for(let side=0;side<2;side++){
       const wrist=live.wrists[side],p=input.equipmentPoses[side],hand=live.parts[12+side*3];
       const projected=judgeToPresentationPoint(p.anchor),supplied=[projected.x,projected.y,p.anchor.z];
+      const q=p.orientation,gripOffset=mode==="flow"?new pc.Quat(q.x,q.y,q.z,q.w).transformVector(new pc.Vec3(.09*p.scale,0,0)).toArray():[0,0,0];
+      const expectedHand=supplied.map((v,i)=>v+gripOffset[i]);
       vectorNear(wrist.getLocalPosition().toArray(),supplied,"source → actual equipment position, reachable or unreachable");
-      vectorNear(hand.getLocalPosition().toArray(),supplied,"source → actual visible hand position, reachable or unreachable");
-      for(const entity of [wrist,hand]){
-        maxEndpointError=Math.max(maxEndpointError,distance(entity.getLocalPosition().toArray(),supplied));
+      vectorNear(hand.getLocalPosition().toArray(),expectedHand,"visible hand follows canonical hilt center, not the Flow tool root");
+      if(mode==="flow")vectorNear(live.parts[16+side*3].getPosition().toArray(),hand.getPosition().toArray(),"actual hilt mesh center meets hand");
+      for(const [entity,expectedPoint] of [[wrist,supplied],[hand,expectedHand]]){
+        maxEndpointError=Math.max(maxEndpointError,distance(entity.getLocalPosition().toArray(),expectedPoint));
         maxAngularMismatch=Math.max(maxAngularMismatch,angularMismatch(entity,p.orientation));
       }
       near(angularMismatch(wrist,p.orientation),0,"source → equipment angular mismatch radians");
@@ -204,11 +207,11 @@ for(const mode of ["flow","boxing"])for(const rig of [undefined,...calibratedRig
       near(distance(endpoint(upper,-1),endpoint(upper,1)),.58/1.13*dimensions.armLength,"actual upper cylinder endpoint length");
       near(distance(endpoint(lower,-1),endpoint(lower,1)),.55/1.13*dimensions.armLength,"actual lower cylinder endpoint length");
       vectorNear(endpoint(upper,1),endpoint(lower,-1),"inferred arms share elbow");
-      if(!unreachable)vectorNear(endpoint(lower,1),supplied,"reachable inferred arm meets authoritative hand");
-      else assert.ok(distance(endpoint(lower,1),supplied)>1,"impossible pose may disconnect arm, never move supplied hand");
+      if(!unreachable)vectorNear(endpoint(lower,1),expectedHand,"reachable inferred arm meets canonical grip hand");
+      else assert.ok(distance(endpoint(lower,1),expectedHand)>1,"impossible pose may disconnect arm, never move supplied tool");
       const offset=live.describe().presentationOffsetWorldUnits;
-      const expectedWorld=supplied.map((v,i)=>v+[offset.x,offset.y,offset.z][i]);
-      for(const entity of [wrist,hand]){
+      for(const [entity,expectedPoint] of [[wrist,supplied],[hand,expectedHand]]){
+        const expectedWorld=expectedPoint.map((v,i)=>v+[offset.x,offset.y,offset.z][i]);
         maxWorldEndpointError=Math.max(maxWorldEndpointError,distance(entity.getPosition().toArray(),expectedWorld));
         entity.getPosition().toArray().forEach((v,i)=>
           assert.ok(Math.abs(v-expectedWorld[i])<2e-5,"equipment/hand world projection applies offset exactly once (Float32 transform tolerance)"));

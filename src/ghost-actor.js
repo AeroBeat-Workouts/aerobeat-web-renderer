@@ -120,10 +120,13 @@ export class GhostActor {
       const anchor=judgeToPresentationPoint(p.anchor),shoulder=offset(chest,sign*rig.shoulderWidth/2,-.11*s,0);
       // Only inferred arm joints clamp. Impossible source anatomy may leave a gap;
       // never hide it by moving a controller or stretching a limb.
-      const target=[anchor.x,anchor.y,p.anchor.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
+      // Canonical Flow hilt occupies local +X 0..0.18. Its center is
+      // the grip, not the supplied tool root (XR deliberately offsets that root).
+      const gripOffset=frame.mode==="flow"?new pc.Quat(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w).transformVector(new pc.Vec3(.09*p.scale,0,0)):pc.Vec3.ZERO;
+      const target=[anchor.x+gripOffset.x,anchor.y+gripOffset.y,p.anchor.z+gripOffset.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
       this.limb(10+side*3,shoulder,elbow,.18*s);this.limb(11+side*3,elbow,hand,.145*s);this.pose(12+side*3,target,[.18*s,.22*s,.18*s]);
       this.parts[12+side*3].setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
-      const wrist=this.wrists[side];wrist.setLocalPosition(target[0],target[1],target[2]);wrist.setLocalScale(p.scale,p.scale,p.scale);wrist.setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
+      const wrist=this.wrists[side];wrist.setLocalPosition(anchor.x,anchor.y,p.anchor.z);wrist.setLocalScale(p.scale,p.scale,p.scale);wrist.setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
       const start=16+side*3,hilt=this.parts[start],blade=this.parts[start+1],glove=this.parts[start+2];hilt.enabled=true;blade.enabled=frame.mode==="flow";glove.enabled=frame.mode==="boxing";
       hilt.setLocalPosition(.09,0,0);hilt.setLocalScale(.06,.18,.06);hilt.setLocalEulerAngles(0,0,-90);blade.setLocalPosition(.465,0,0);blade.setLocalScale(.048,.57,.048);blade.setLocalEulerAngles(0,0,-90);
       if(frame.mode==="boxing"){hilt.setLocalPosition(0,0,.20);hilt.setLocalScale(.32,.16,.32);hilt.setLocalEulerAngles(90,0,0);}

@@ -1,6 +1,6 @@
 // @ts-check
 // Pure geometry only: no engine, motion solver, textures, or runtime effect.
-const profileKeys=['headWidth','headHeight','chestWidth','waistWidth','hipWidth','armRadius','thighRadius','calfRadius','footWidth','footLength','kneeRadius','shoulderCapHeight'];
+const profileKeys=['headWidth','headHeight','chestWidth','waistWidth','hipWidth','armRadius','thighRadius','calfRadius','footWidth','footLength','kneeRadius','shoulderCapHeight','trapeziusRadius'];
 const profileMaximum={footWidth:1.6,footLength:1.6,kneeRadius:1.6};
 /** Scalar anatomical multipliers, not reference pixels or a second motion solver.
  * @param {object} [profile] */
@@ -25,6 +25,11 @@ function createAnatomy(profile) {
   ];
   const armJoints=[];
   for(const sign of [-1,1]) {
+    // Small sloping shoulder girdle, not separate muscle anatomy. Both ends
+    // overlap the existing neck/chest/cap; it belongs to the torso chain only.
+    const medial=[sign*.065*h.chestWidth,2.59,0],lateral=[sign*.31*h.chestWidth,2.36,0];
+    const dx=lateral[0]-medial[0],dy=lateral[1]-medial[1];
+    volumes.push([...(medial.map((v,i)=>(v+lateral[i])/2)),.10*h.trapeziusRadius,Math.hypot(dx,dy)*.62,.125*h.trapeziusRadius,2,Math.atan2(-dx,dy)]);
     const leg=sign<0?4:7,x=sign*(.20+.10*(h.thighRadius-1)+.12*Math.max(0,h.footWidth-1)+.11*Math.max(0,h.kneeRadius-1));
     parts[leg]=[x,1.04,0,.25*h.thighRadius,.64,.25*h.thighRadius,Math.PI];
     parts[leg+1]=[x,.36,0,.19*h.calfRadius,.72,.19*h.calfRadius,Math.PI];
@@ -72,7 +77,7 @@ function skin(p,volumes) {
   let allowed;
   if(owner===0)allowed=[0,1];
   else if(owner===1)allowed=[0,1,2];
-  else if(owner===2)allowed=[1,2,3];
+  else if(owner===2)allowed=p[1]>2.3?[1,2]:[1,2,3];
   else if(owner===3)allowed=[2,3,p[0]<0?4:7];
   else if(owner<10){const base=owner<7?4:7;allowed=owner===base?[3,base,base+1]:owner===base+1?[base,base+1,base+2]:[base+1,base+2];}
   else {const base=owner<13?10:13;allowed=owner===base?[base,base+1,...(p[1]>2.25?[2]:[])]:owner===base+1?[base,base+1,base+2]:[base+2];}

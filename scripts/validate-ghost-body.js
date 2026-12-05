@@ -81,22 +81,117 @@ const regenerated=generateGhostBodySurface();for(const key of ['positions','norm
 // Bounded multipliers affect real 3D ellipsoids. Every accepted sample remains
 // closed/connected/genus-zero, under budget, semantically weighted and point-exact.
 const defaults=normalizeGhostBodyProfile();assert.ok(Object.isFrozen(defaults));
-assert.deepEqual(Object.values(defaults),new Array(12).fill(1));
+assert.deepEqual(Object.values(defaults),new Array(13).fill(1));
+assert.equal(defaults.trapeziusRadius,1);
+for(const value of [.749,1.401,NaN,Infinity,'1'])assert.throws(()=>normalizeGhostBodyProfile({trapeziusRadius:value}),/ghost_body_profile_invalid/);
+for(const value of [.75,1.4])assert.equal(normalizeGhostBodyProfile({trapeziusRadius:value}).trapeziusRadius,value);
 for(const invalid of [null,[],1,{unknown:1},{armRadius:NaN},{armRadius:Infinity},{hipWidth:.749},{calfRadius:1.401},{footWidth:1.601},{footLength:1.601},{kneeRadius:1.601},{shoulderCapHeight:1.401},{headWidth:'1'},{get headHeight(){throw new Error('getter executed');}}])assert.throws(()=>normalizeGhostBodyProfile(invalid),/ghost_body_profile_invalid/);
 const profiles=[Object.fromEntries(Object.keys(defaults).map(k=>[k,.75])),Object.fromEntries(Object.keys(defaults).map(k=>[k,1.4])),...Object.keys(defaults).flatMap(k=>[.75,1.4].map(v=>({[k]:v})))];
 profiles.push(...['footWidth','footLength','kneeRadius'].map(k=>({[k]:1.6})),{...Object.fromEntries(Object.keys(defaults).map(k=>[k,1.4])),footWidth:1.6,footLength:1.6,kneeRadius:1.6});
+// Embedded anatomy snapshots: no dependency on external assembly/evidence at test time.
+// COARSE012: runtime-candidate/design/ghosts/evidence/round4-calibration2-gpu-baseline-001/iteration-000/profile.json.
+// BEST49: round4-parent-gpu-fit-calibration2-001/history.json bestProfile, bestIteration48 (49th sample).
+const fittedSnapshots=[
+  {name:'COARSE012',anatomy:{headWidth:1,headHeight:1.06,chestWidth:1.18,waistWidth:1.12,hipWidth:1.18,armRadius:1.3,thighRadius:1.36,calfRadius:1.36,footWidth:1,footLength:1,kneeRadius:1.08,shoulderCapHeight:1}},
+  {name:'BEST49',anatomy:{headWidth:1.06,headHeight:1.06,chestWidth:1.24,waistWidth:1.1800000000000002,hipWidth:1.24,armRadius:1.36,thighRadius:1.4,calfRadius:1.4,footWidth:1.06,footLength:.94,kneeRadius:1.08,shoulderCapHeight:1.06}}
+];
+const fittedCases=fittedSnapshots.flatMap(snapshot=>[undefined,.75,1.4].map(radius=>({
+  name:`${snapshot.name}/trapeziusRadius=${radius??'default'}`,
+  profile:radius===undefined?{...snapshot.anatomy}:{...snapshot.anatomy,trapeziusRadius:radius}
+})));
+const cases=[...profiles.map((profile,i)=>({name:`bounded-profile-${i}`,profile})),...fittedCases];
+const girdleMeasurements=[];
 let maxProfileTriangles=0;
-for(const profile of profiles){
-  const g=generateGhostBodySurface(profile),n=g.positions.length/3,parent=Array.from({length:n},(_,i)=>i),edges=new Map(),root=i=>parent[i]===i?i:(parent[i]=root(parent[i]));
+for(const {name,profile} of cases){
+  let g;try{g=generateGhostBodySurface(profile);}catch(error){throw new Error(`${name}: surface generation failed`,{cause:error});}
+  const n=g.positions.length/3,parent=Array.from({length:n},(_,i)=>i),edges=new Map(),root=i=>parent[i]===i?i:(parent[i]=root(parent[i]));
   maxProfileTriangles=Math.max(maxProfileTriangles,g.indices.length/3);assert.ok(g.indices.length/3<6000);assert.ok(Object.isFrozen(g.profile));
   for(let t=0;t<g.indices.length;t+=3)for(let k=0;k<3;k++){const a=g.indices[t+k],b=g.indices[t+(k+1)%3],key=a<b?`${a}:${b}`:`${b}:${a}`;edges.set(key,(edges.get(key)??0)+1);parent[root(a)]=root(b);}
   assert.equal(new Set(parent.map((_,i)=>root(i))).size,1);assert.equal(n-edges.size+g.indices.length/3,2);for(const v of edges.values())assert.equal(v,2);
   for(const key of ['positions','normals','joints','weights'])assert.deepEqual(g.points[key],g[key]);
   for(let i=0;i<n;i++){
     const owner=g.anatomy[i];near(g.weights.slice(i*4,i*4+4).reduce((a,b)=>a+b),1);
-    for(let k=0;k<4;k++){const joint=g.joints[i*4+k],weight=g.weights[i*4+k];assert.ok(Number.isFinite(weight));if(owner>=3&&owner<=9&&joint>=10)assert.equal(weight,0);if((owner===12||owner===15)&&joint!==owner)assert.equal(weight,0);}
+    for(let k=0;k<4;k++){const joint=g.joints[i*4+k],weight=g.weights[i*4+k];assert.ok(Number.isFinite(weight));if(owner>=3&&owner<=9&&joint>=10)assert.equal(weight,0);if((owner===12||owner===15)&&joint!==owner)assert.equal(weight,0);
+      if(owner===2&&g.positions[i*3+1]>2.3&&joint!==1&&joint!==2)assert.equal(weight,0,`${name}: upper girdle has no hip/arm weights`);
+    }
+  }
+  if(fittedCases.some(c=>c.name===name)){
+    const sides=[];
+    for(const sign of [-1,1]){
+      // Real owner2 surface, not an ellipsoid/bone proxy or 2D silhouette score.
+      // The old torso ellipsoid tops out at y2.48; these bins require new filled
+      // medial/lateral upper-girdle surface and a neck-to-shoulder downward slope.
+      const bins=[[.12,.20],[.20,.26]].map(([lo,hi])=>{
+        const points=[];
+        for(let i=0;i<n;i++){
+          const x=sign*g.positions[i*3]/g.profile.chestWidth,y=g.positions[i*3+1];
+          if(g.anatomy[i]===2&&x>=lo&&x<=hi&&y>2.3&&y<2.75)points.push(Array.from(g.positions.slice(i*3,i*3+3)));
+        }
+        assert.ok(points.length>=3,`${name}/${sign}: actual upper-girdle vertices in ${lo}..${hi}`);
+        return {vertices:points.length,top:Math.max(...points.map(p=>p[1])),depth:Math.max(...points.map(p=>p[2]))-Math.min(...points.map(p=>p[2]))};
+      });
+      assert.ok(bins[0].top>2.54,`${name}/${sign}: filled medial girdle above old torso cut`);
+      assert.ok(bins[1].top>2.485,`${name}/${sign}: filled lateral girdle above old torso cut (coarse sampled surface)`);
+      assert.ok(bins[0].top-bins[1].top>.015,`${name}/${sign}: actual neck-to-shoulder top slopes downward`);
+      assert.ok(bins.every(b=>b.depth>.06),`${name}/${sign}: bridge has real 3D depth`);
+      sides.push({sign,bins});
+    }
+    // Observed actual042 calibration2-baseline uploaded palettes, embedded here.
+    // These are skin matrices (already include inverse bind), not logical bones.
+    const observedPalettes=[
+      {mode:'flow',torsoY:.1050000414,neckScaleY:1.199999928,neckY:-.4919998646},
+      {mode:'boxing',torsoY:.1300001293,neckScaleY:1.700000048,neckY:-1.747000098}
+    ];
+    const observed=[];
+    for(const palette of observedPalettes){
+      const selected=new Map();
+      for(let i=0;i<n;i++){
+        const rest=Array.from(g.positions.slice(i*3,i*3+3)),x=Math.abs(rest[0])/g.profile.chestWidth;
+        if(g.anatomy[i]!==2||x<.12||x>.26||rest[1]<2.48||rest[1]>2.75)continue;
+        const posed=[0,0,0];
+        for(let k=0;k<4;k++){
+          const joint=g.joints[i*4+k],weight=g.weights[i*4+k];if(weight===0)continue;
+          assert.ok(joint===1||joint===2,`${name}: observed palette girdle uses only neck/torso`);
+          const transformed=joint===1?[rest[0],palette.neckScaleY*rest[1]+palette.neckY,rest[2]]:[rest[0],rest[1]+palette.torsoY,rest[2]];
+          for(let axis=0;axis<3;axis++)posed[axis]+=weight*transformed[axis];
+        }
+        assert.ok(posed.every(Number.isFinite));
+        near(posed[0],rest[0]);near(posed[2],rest[2]);
+        assert.ok(posed[1]>rest[1]-.012,`${name}/${palette.mode}: high girdle does not fall into torso`);
+        selected.set(i,{rest,posed});
+      }
+      const tops=[];
+      for(const sign of [-1,1]){
+        const points=[...selected.values()].filter(p=>sign*p.rest[0]>0);
+        assert.ok(points.length>=3,`${name}/${palette.mode}: bilateral actual high girdle remains populated`);
+        const span=(key,axis)=>Math.max(...points.map(p=>p[key][axis]))-Math.min(...points.map(p=>p[key][axis]));
+        assert.ok(span('posed',0)>.045*g.profile.chestWidth,`${name}/${palette.mode}: broad high girdle stays filled`);
+        near(span('posed',0),span('rest',0));near(span('posed',2),span('rest',2));
+        const top=Math.max(...points.map(p=>p.posed[1]));
+        assert.ok(top>2.59,`${name}/${palette.mode}: actual deformed crest stays high`);tops.push(top);
+      }
+      let triangles=0;
+      for(let t=0;t<g.indices.length;t+=3){
+        const points=Array.from(g.indices.slice(t,t+3),i=>selected.get(i));if(points.some(p=>!p))continue;
+        const before=cross(sub(points[1].rest,points[0].rest),sub(points[2].rest,points[0].rest));
+        const after=cross(sub(points[1].posed,points[0].posed),sub(points[2].posed,points[0].posed));
+        assert.ok(before.reduce((sum,v,i)=>sum+v*after[i],0)>0,`${name}/${palette.mode}: actual high-girdle triangle does not flip`);triangles++;
+      }
+      assert.ok(triangles>=2,`${name}/${palette.mode}: inspect actual indexed girdle triangles`);
+      observed.push({mode:palette.mode,vertices:selected.size,triangles,tops});
+    }
+    girdleMeasurements.push({name,sides,observed});
   }
   for(let b=0;b<16;b++)for(let c=0;c<4;c++)for(let r=0;r<4;r++){let v=0;for(let k=0;k<4;k++)v+=g.bindMatrices[b*16+k*4+r]*g.inverseBindMatrices[b*16+c*4+k];near(v,c===r?1:0);}
+}
+for(const snapshot of fittedSnapshots){
+  const low=girdleMeasurements.find(row=>row.name===`${snapshot.name}/trapeziusRadius=0.75`);
+  const high=girdleMeasurements.find(row=>row.name===`${snapshot.name}/trapeziusRadius=1.4`);
+  assert.ok(low&&high);
+  for(let side=0;side<2;side++){
+    const depth=row=>row.sides[side].bins.reduce((sum,bin)=>sum+bin.depth,0);
+    assert.ok(depth(high)>depth(low)*1.1,`${snapshot.name}/${side}: trapeziusRadius expands actual upper-girdle 3D depth`);
+  }
 }
 const sizes={};
 for(const style of ['shader','particles']){
@@ -116,4 +211,4 @@ for(const style of ['shader','particles']){
   for(let i=0;i<16;i++)assert.deepEqual(doc.nodes[doc.skins[0].joints[i]].matrix,Array.from(s.bindMatrices.slice(i*16,i*16+16)));
 }
 assert.throws(()=>exportGhostBodyGlb('unknown'),/ghost_body_style_invalid/);
-console.log(JSON.stringify({result:'PASS',vertices:s.positions.length/3,triangles:s.indices.length/3,points:s.points.positions.length/3,profileCases:profiles.length,maxProfileTriangles,bytes:sizes,checks:'finite unit normals, closed connected genus-zero surface, normalized skin, exact vertex samples with bit-identical position/normal/joints/weights, bind inverse, deterministic regeneration/export, GLB2 skin/accessors/one primitive'},null,2));
+console.log(JSON.stringify({result:'PASS',vertices:s.positions.length/3,triangles:s.indices.length/3,points:s.points.positions.length/3,profileCases:cases.length,fittedProfileCases:fittedCases.length,girdleMeasurements,maxProfileTriangles,bytes:sizes,checks:'finite unit normals, closed connected genus-zero surface, normalized skin, exact vertex samples with bit-identical position/normal/joints/weights, bind inverse, deterministic regeneration/export, GLB2 skin/accessors/one primitive'},null,2));

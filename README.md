@@ -142,6 +142,10 @@ While XR presents (standalone or hosted) with a floor and a rig hit-plane distan
 
 Implementation decisions live under `docs/decisions/`; product documentation belongs in `aerobeat-web-docs` after integration is accepted.
 
+## Ghost round4 anatomy correction
+
+Skin weights are restricted to anatomical chains, not the globally nearest four volumes. Hip/leg vertices have no arm influence; hand-owned vertices use their authoritative hand bone. Shader and particles retain the exact same skinned surface, zero texture maps and one body submission per view. `scripts/validate-ghost-skin.js` evaluates actual production palette/buffers under isolated arm motion and bind/rest controls; this is source-only deformation proof, not rendered acceptance. The earlier normalized-weight and logical-hand tests did not catch cross-anatomy weights. Diagnosis and remaining actual render/pose/follow checks are recorded in `docs/decisions/2026-12-04-ghost-round4-skin-diagnosis.md`. Corrected GPU pixels, matched-concept silhouettes and natural follow-through remain separate parent-owned checks.
+
 ## License
 
 The code is [MIT](LICENSE), Copyright (c) 2026 Gambit Games LLC.

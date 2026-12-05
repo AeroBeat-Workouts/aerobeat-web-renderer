@@ -46,10 +46,23 @@ function normal(p) {
   const l=Math.hypot(...n);return n.map(x=>x/l);
 }
 function skin(p) {
+  // Establish anatomical ownership BEFORE blending. Hanging hands/forearms can
+  // be spatially close to hips/thighs: global nearest-four weights cross-skinned
+  // those regions by up to 51%. Proximity is only valid WITHIN an anatomical chain.
+  let owner=0,nearest=Infinity;
+  for(const v of volumes){const d=distance(p,v);if(d<nearest){nearest=d;owner=v[6];}}
+  let allowed;
+  if(owner===0)allowed=[0,1];
+  else if(owner===1)allowed=[0,1,2];
+  else if(owner===2)allowed=[1,2,3];
+  else if(owner===3)allowed=[2,3,p[0]<0?4:7];
+  else if(owner<10){const base=owner<7?4:7;allowed=owner===base?[3,base,base+1]:owner===base+1?[base,base+1,base+2]:[base+1,base+2];}
+  else {const base=owner<13?10:13;allowed=owner===base?[base,base+1,...(p[1]>2.25?[2]:[])]:owner===base+1?[base,base+1,base+2]:[base+2];}
   const scores=new Array(16).fill(0);
-  for(const v of volumes){const d=Math.max(0,distance(p,v));scores[v[6]]=Math.max(scores[v[6]],Math.exp(-d*d/.0072));}
-  const top=scores.map((w,j)=>({w,j})).sort((a,b)=>b.w-a.w||a.j-b.j).slice(0,4),sum=top.reduce((s,v)=>s+v.w,0);
-  return {joints:top.map(v=>v.j),weights:top.map(v=>v.w/sum)};
+  for(const v of volumes)if(allowed.includes(v[6])){const d=Math.max(0,distance(p,v));scores[v[6]]=Math.max(scores[v[6]],Math.exp(-d*d/.0072));}
+  const top=allowed.map(j=>({w:scores[j],j})).sort((a,b)=>b.w-a.w||a.j-b.j).slice(0,4),sum=top.reduce((s,v)=>s+v.w,0);
+  while(top.length<4)top.push({w:0,j:owner});
+  return {owner,joints:top.map(v=>v.j),weights:top.map(v=>v.w/sum)};
 }
 function matrices() {
   const bind=new Float32Array(256),inverse=new Float32Array(256);
@@ -81,8 +94,8 @@ export function generateGhostBodySurface() {
       for(let i=1;i<poly.length-1;i++){const tri=[poly[0],poly[i],poly[i+1]],face=cross(sub(vertices[tri[1]],vertices[tri[0]]),sub(vertices[tri[2]],vertices[tri[0]]));if(dot(face,direction)<0)tri.reverse();indices.push(...tri);}
     }
   }
-  const joints=[],weights=[];for(const p of vertices){const s=skin(p);joints.push(...s.joints);weights.push(...s.weights);}
-  const surface={positions:new Float32Array(vertices.flat()),normals:new Float32Array(normals.flat()),indices:new Uint16Array(indices),joints:new Uint8Array(joints),weights:new Float32Array(weights),...matrices()};
+  const joints=[],weights=[],anatomy=[];for(const p of vertices){const s=skin(p);joints.push(...s.joints);weights.push(...s.weights);anatomy.push(s.owner);}
+  const surface={positions:new Float32Array(vertices.flat()),normals:new Float32Array(normals.flat()),indices:new Uint16Array(indices),joints:new Uint8Array(joints),weights:new Float32Array(weights),anatomy:new Uint8Array(anatomy),...matrices()};
   return {...surface,points:samplePoints(surface)};
 }
 // Deterministically sample every existing surface vertex in generation order (2,688).

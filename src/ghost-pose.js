@@ -20,16 +20,22 @@ function isPoint(point) {
  * @param {number[]} target Three finite world coordinates.
  * @param {'left'|'right'|-1|1} side Left/-1 or right/+1.
  * @param {{upper:number,lower:number}} lengths Fixed inferred segment lengths.
+ * @param {number[]} [pole] Optional finite nonzero bend direction, not a joint position.
+ * Omission preserves the original runtime pole and operation order exactly.
  * @returns {{elbow:number[],hand:number[]}}
  */
-export function solveGhostArm(shoulder, target, side, lengths = ghostArmLengths) {
+export function solveGhostArm(shoulder, target, side, lengths = ghostArmLengths, pole = undefined) {
   if (!isPoint(shoulder) || !isPoint(target) ||
       !["left", "right", -1, 1].includes(side) ||
       ![lengths.upper,lengths.lower].every(v=>Number.isFinite(v)&&v>0)) {
     throw new TypeError("ghost_arm_invalid");
   }
   const sign = side === "left" || side === -1 ? -1 : 1;
-  return solveTwoBone(shoulder, target, lengths, [sign, -.65, .35]);
+  if (pole === undefined) return solveTwoBone(shoulder, target, lengths, [sign, -.65, .35]);
+  if (!isPoint(pole)) throw new TypeError("ghost_arm_invalid");
+  const poleScale = Math.max(...pole.map(Math.abs));
+  if (poleScale === 0) throw new TypeError("ghost_arm_invalid");
+  return solveTwoBone(shoulder, target, lengths, pole.map(value => value / poleScale));
 }
 
 /**

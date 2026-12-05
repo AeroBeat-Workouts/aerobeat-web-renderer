@@ -68,6 +68,17 @@ Related files/components: ghost-body.js, ghost-body-render.js, ghost-actor.js, g
 Remaining uncertainty: Corrected GPU pixels, actual dynamic intersections, concept IoU, natural follow-through and Quest review remain unproven.
 ```
 
+## Actual GPU follow-up: profile topology and neck cancellation
+
+On December5 at00:08ET the parent supplied the actual Flow and Boxing GPU masks from the immutable59e137d build. Both images and result.json were read. They show a long hip-to-right-arm triangle tether and a needle-like neck. The JSON explicitly labels this a production-GPU boundary capture, not silhouette acceptance. The semantic-weight pass therefore did not establish the required silhouette correction.
+
+Two further concrete failures are established before their correction:
+
+1. Profiled rendering: GhostBodyRender accepts a generated surface but uploaded ghostBodySurface.indices instead of that surface's indices. For chestWidth1.06, the default has15,252indices while the provided profile has15,480 and different topology. Vertex/skin stream equality alone missed wrong triangle connectivity. Fix the upload and assert actual GPU index-buffer/primitive counts and all packed streams match the provided CPU surface, including no arm/lower-body bridge in those ACTUAL uploaded triangles.
+2. Neck basis: the actual parent fixture (`src/review/ghosts-fit-fixtures.js:17`) and production actor both construct the neck from head underside DOWN to chest, but its canonical bind local+Y points UP. The stored59e neck palette is diag(-1,-1.2,1),Ytranslation5.772. Actual old vertex2402 has neck weight.500398517 and torso weight.497788817: the opposing Xaxes reduce its lateral scale to-.000797051 (99.92%collapse). Keeping position/scale and changing ONLY neck orientation upright preserves its original X instead. This explains needle pinching without guessing or moving any raw pose. Reverse ONLY the inferred neck endpoints, keep the neck bound from chest to the head underside, and bound vertical body lag so a quick crouch cannot invert that segment again. Parent must make the same endpoint correction in its owned fixture; this renderer lane does not edit assembly.
+
+The separated6b42e bind already removes the old near-contact arm/hip surface bridge; the59e images predate that geometry change. The corrected profile index path and upright neck still require a new actual GPU capture. No actual silhouette/IoU pass is inferred from these source corrections.
+
 ## Implemented correction and source verification
 
 The first semantic-weight baseline was committed/pushed as59e137d before secondary-motion work. It retained the original5,372triangle geometry while proving zero arm-only deformation on1,416 lower-body vertices.

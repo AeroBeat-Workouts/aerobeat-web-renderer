@@ -77,7 +77,7 @@ export class GhostBodyRender {
       const mesh=new pc.Mesh(device);mesh.setPositions(surface.positions);mesh.setNormals(surface.normals);
       mesh.setVertexStream(pc.SEMANTIC_ATTR8,surface.joints,4,surface.joints.length/4,pc.TYPE_UINT8);
       mesh.setVertexStream(pc.SEMANTIC_ATTR9,surface.weights,4);
-      if(index===0)mesh.setIndices(ghostBodySurface.indices);
+      if(index===0)mesh.setIndices(this.surface.indices);
       mesh.update(index===0?pc.PRIMITIVE_TRIANGLES:pc.PRIMITIVE_POINTS);return mesh;
     });
     this.material=new pc.ShaderMaterial({uniqueName:"aerobeat-ghost-contour-v1",attributes:{aPosition:pc.SEMANTIC_POSITION,aNormal:pc.SEMANTIC_NORMAL,aJoints:pc.SEMANTIC_ATTR8,aWeights:pc.SEMANTIC_ATTR9},vertexGLSL,fragmentGLSL});

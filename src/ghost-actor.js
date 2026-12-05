@@ -113,12 +113,16 @@ export class GhostActor {
     const followed=this.conceptPose?target:(this.bodyFollow?.position??target);
     const [followX,followZ,leanX,leanZ]=followed.slice(3,7),yaw=followed[7],c=Math.cos(yaw),sn=Math.sin(yaw);
     const offset=(origin,...delta)=>{const [dx,dy,dz]=delta;return [origin[0]+c*dx+sn*dz,origin[1]+dy,origin[2]-sn*dx+c*dz];};
-    const bodyHead=[x,y,z].map((v,i)=>v+Math.max(-.22*s,Math.min(.22*s,followed[i]-v)));
+    // Keep the inferred chest below the authoritative head underside even during
+    // a fast crouch; an inverted neck would cancel adjacent LBS axes into a needle.
+    const verticalLag=Math.min(.22,Math.max(.02,.44-.24*profile.headHeight-.03))*s;
+    const bodyHead=[x,y,z].map((v,i)=>{const limit=i===1?verticalLag:.22*s;return v+Math.max(-limit,Math.min(limit,followed[i]-v));});
     const chest=[bodyHead[0]-leanX*.15+followX,bodyHead[1]-.44*s,bodyHead[2]-leanZ*.15+followZ];
     const trunkDirection=new pc.Vec3(-leanX*.70-followX,-.92*s,-leanZ*.70-followZ).normalize().toArray();
     const waist=chest.map((v,i)=>v+trunkDirection[i]*.92*s);
     this.pose(0,[x,y,z],[.42*s*profile.headWidth,.52*s*profile.headHeight,.38*s]);this.parts[0].setLocalRotation(headQ);
-    this.limb(1,[x,y-.24*s,z],chest,.18*s);
+    const headBase=[x-up.x*.24*s*profile.headHeight,y-up.y*.24*s*profile.headHeight,z-up.z*.24*s*profile.headHeight];
+    this.limb(1,chest,headBase,.18*s);
     this.limb(2,waist,chest,rig.shoulderWidth);this.parts[2].setLocalScale(rig.shoulderWidth/.78*.86*profile.chestWidth,Math.hypot(...chest.map((v,i)=>v-waist[i])),.42*s);
     this.parts[2].setLocalRotation(this.parts[2].getLocalRotation().clone().mul(new pc.Quat().setFromEulerAngles(0,yaw*180/Math.PI,0)));
     const pelvis=[waist[0]-leanX*.15,waist[1]-(.13+this.poseOptions.pelvisDrop)*s,waist[2]-leanZ*.15];

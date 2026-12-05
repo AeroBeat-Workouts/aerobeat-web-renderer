@@ -235,5 +235,58 @@ try {
       assert.deepEqual({positions,joints,weights}, streams[i], "mask roundtrip never rewrites uploaded vertex streams");
     });
   });
+  for (const mode of /** @type {const} */ (["flow", "boxing"])) {
+    test(`${mode}: profiled GPU indices and packed streams match the selected CPU surface`, actor => {
+      stage(actor, frame(mode)); actor.setEffectTime(1000);
+      const defaultIndices = Array.from(actor.surface.indices);
+      actor.setBodyProfile({chestWidth:1.06});
+      assert.notDeepEqual(Array.from(actor.surface.indices), defaultIndices, "regression fixture must change topology");
+      assert.ok(actor.body);
+      const uploadedIndices = []; actor.body.meshes[0].getIndices(uploadedIndices);
+      assert.deepEqual(uploadedIndices, Array.from(actor.surface.indices), "GPU must upload the provided profile indices, never default topology");
+      assert.equal(actor.body.meshes[0].primitive[0].count, actor.surface.indices.length);
+      const vertexCount = actor.surface.positions.length / 3;
+      for (const index of uploadedIndices) assert.ok(index >= 0 && index < vertexCount);
+      for (const mesh of actor.body.meshes) {
+        const positions = [], normals = [], joints = [], weights = [];
+        mesh.getPositions(positions); mesh.getNormals(normals);
+        mesh.getVertexStream(pc.SEMANTIC_ATTR8, joints); mesh.getVertexStream(pc.SEMANTIC_ATTR9, weights);
+        for (const [key, actual] of Object.entries({positions,normals,joints,weights})) assert.deepEqual(actual, Array.from(actor.surface[key]), `profile CPU/GPU ${key}`);
+      }
+      for (let t = 0; t < uploadedIndices.length; t += 3) {
+        const owners = uploadedIndices.slice(t,t+3).map(i => actor.surface.anatomy[i]);
+        assert.ok(!(owners.some(o => o >= 10) && owners.some(o => o >= 3 && o <= 9)), "actual GPU triangle must not bridge arm to hip/leg");
+      }
+      actor.setStyle("particles"); actor.setSolidMask(true);
+      assert.equal(actor.body.instance.mesh, actor.body.meshes[0]);
+      const maskIndices = []; actor.body.instance.mesh.getIndices(maskIndices);
+      assert.deepEqual(maskIndices, uploadedIndices, "solid mask retains exact profile-specific topology");
+      authoritative(actor, frame(mode));
+    });
+  }
+  test("neutral neck skin retains its bind width and never reverses during crouch lag", actor => {
+    const input = frame(); input.head.orientation = {x:0,y:0,z:0,w:1};
+    input.equipmentPoses = input.equipmentPoses.map(p => createResolvedEquipmentPose({...p,anchor:{...p.anchor,z:.2}}));
+    stage(actor,input); actor.setEffectTime(1000);
+    const surface = actor.surface;
+    let selected = 0, maxRestError = 0;
+    for (let i = 0; i < surface.anatomy.length; i++) {
+      if (surface.anatomy[i] !== 1) continue;
+      const rest = new pc.Vec3(...surface.positions.slice(i*3,i*3+3)), posed = new pc.Vec3();
+      for (let k = 0; k < 4; k++) {
+        const n = i*4+k, joint = surface.joints[n];
+        const matrix = new pc.Mat4().set(Array.from(actor.body.palette.slice(joint*16,joint*16+16)));
+        posed.add(matrix.transformPoint(rest).mulScalar(surface.weights[n]));
+      }
+      const expected = new pc.Vec3(rest.x,rest.y,rest.z+input.head.z);
+      maxRestError = Math.max(maxRestError,posed.distance(expected)); selected++;
+    }
+    assert.ok(selected > 10);
+    assert.ok(maxRestError < 2e-6, `actual neutral neck vertices must retain canonical width/rest shape, error=${maxRestError}`);
+    const crouch = structuredClone(input); crouch.head.y -= .35;
+    stage(actor,crouch); actor.setEffectTime(1016);
+    assert.ok(actor.parts[1].getLocalRotation().transformVector(pc.Vec3.UP).y > 0, "neck +Y must still point upward during actual delayed body motion");
+    authoritative(actor,crouch);
+  });
   console.log(`PASS: ${cases} production ghost-follow NullGraphicsDevice tests. Actual transforms/skin palette only; no GPU pixels, floor tracking or installed acceptance.`);
 } finally { app.destroy(); }

@@ -9,6 +9,7 @@ export const gameplayAssetRawTree="e01a56f3b1f1dd53444a8cbcb1b7fa7f21f45faf";
 export const gameplayAssetInventorySha256="77e90badd35b8e21460045f05ab669d624bd6249b1b248609f32778b48660123";
 export const gameplayAssetProofSha256="0bbf78d723babd15150b8dfbf544f5b289673bdf98f9ddc738c46fa682d1ebdb";
 
+/** @type {Array<[string,string,string,number,string,string?]>} */
 const definitions=[
   ["any-note/outlined-circle-v1","any-note","outlined-circle-v1",142020,"eb1368f09fe3034b9690e18f17e066ea4af7d20522f7c3ee009888c01f5235a6"],
   ["athlete-marker/sphere-v1","athlete-marker","sphere-v1",90520,"f376934f218a25c11f2f31928c67684611aaf9c73aa1724548682ae280b5cbcc"],
@@ -20,13 +21,17 @@ const definitions=[
   ["knee-pad/segmented-lightwrap-v1","knee-pad","segmented-lightwrap-v1",113352,"2dc4a861acb672d177654123bcb06a9b7155ac5a9cedc4fe860fa24e644a1326"],
   ["knee-target/hover-shell-strike-v1","knee-target","hover-shell-strike-v1",75152,"ab9237a84cb01a4965a0aa7b929c4300652548b043655ec2998b9772e0c6fbb6"],
   ["track/blue-glass-v1","track","blue-glass-v1",2652,"93e8dc45f7f6be58aa90ddc7a2def16b54b830ad6882b881fe72dc558f42dfba"],
-  ["wall/red-glass-v1","wall","red-glass-v1",2316,"6a336116709c2f3c1d92453fe1b3a2821e03d31128dae72d0fc700627fa94cd7"]
+  ["wall/red-glass-v1","wall","red-glass-v1",2316,"6a336116709c2f3c1d92453fe1b3a2821e03d31128dae72d0fc700627fa94cd7"],
+  // Approved source dcad70e416c9e443221971c0fd7bb043ff272272; separate from immutable 0.0.13.
+  ["knee-strike/grabber-v1","knee-grabber","grabber-v1",444468,"2e659e1dcbb7098bdd9ab64ac8c78ab23fcc9b090206a296293df61a8886b072","assets/knee-strike/dcad70e4/grabber.glb"],
+  ["knee-strike/target-v1","knee-endpoint","target-v1",174444,"64f7b7e069b590a6b472e409e8ad41371ff335d4039f18b55131e009b392efcd","assets/knee-strike/dcad70e4/target.glb"],
+  ["knee-strike/trail-v1","knee-trail","trail-v1",25740,"5649696805a7a86e35f4ebaeea6a8787961aab237c7239022556ba1a00cd2fa8","assets/knee-strike/dcad70e4/trail.glb"]
 ];
 
-export const gameplayAssets=Object.freeze(definitions.map(([id,role,variant,bytes,sha256])=>Object.freeze({
+export const gameplayAssets=Object.freeze(definitions.map(([id,role,variant,bytes,sha256,packagePath])=>Object.freeze({
   id,role,variant,bytes,sha256,
-  path:`${id}.glb`,
-  manifestPath:`manifests/${id}.v1.json`
+  path:packagePath?packagePath.split("/").at(-1):`${id}.glb`,
+  ...(packagePath?{packagePath}:{manifestPath:`manifests/${id}.v1.json`})
 })));
 
 export const gameplayAssetIds=Object.freeze(gameplayAssets.map(({id})=>id));
@@ -47,6 +52,9 @@ const cueMaterialRoles=new Map([
   // so the unlit in-engine material still reads as a shaded glove.
   ["boxing-glove/boxing-glove-v1",new Map([["mat/glove_body","glove_body_tint"]])],
   ["knee-pad/segmented-lightwrap-v1",new Map([["mat/glove_match_tint","knee_pad_tint"]])],
+  ["knee-strike/grabber-v1",new Map([["mat/left/note_fill","note_fill"],["mat/right/note_fill","note_fill"]])],
+  ["knee-strike/target-v1",new Map([["mat/left/note_fill","note_fill"],["mat/right/note_fill","note_fill"]])],
+  ["knee-strike/trail-v1",new Map([["mat/left/note_fill","note_fill"],["mat/right/note_fill","note_fill"]])],
   // m5ix.22: the glass takes the active theme's playfield colour; the cyan lane edges stay authored (structure).
   ["track/blue-glass-v1",new Map([["mat/blue_glass","track_glass"],["mat/cyan_edge","track_edge"]])]
 ]);
@@ -66,7 +74,7 @@ export function gameplayAssetMaterialRole(assetId,materialName){return cueMateri
 export function resolveGameplayAssetUrl(id,baseUrl=import.meta.url){
   const asset=byId.get(id);
   if(!asset)throw new TypeError(`Unknown gameplay asset identity: ${String(id)}`);
-  return new URL(`../assets/gameplay/${gameplayAssetReleaseVersion}/${asset.path}`,baseUrl).href;
+  return new URL(`../${"packagePath" in asset?asset.packagePath:`assets/gameplay/${gameplayAssetReleaseVersion}/${asset.path}`}`,baseUrl).href;
 }
 
 export function gameplayAssetForRole(role){

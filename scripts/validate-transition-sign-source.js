@@ -56,8 +56,10 @@ try{
  const prepared=createTransitionCueTimeline(timeline);
  component.update(prepared,999,-56,false);assert.equal(root.enabled,false);
  component.update(prepared,1288,-56,false);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
- const distanceScale=60.2/20.2;
- assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'flat cue retains the floor-safe anchor; depth/X unchanged');
+ const distanceScale=60.2/20.2,flatScale=distanceScale*.8;
+ assert.deepEqual(root.position,[0,4.25*flatScale,-60.2],'flat cue shrinks about the floor-safe anchor; depth/X unchanged');
+ assert.deepEqual(root.scale,[flatScale,flatScale,flatScale],'flat drawing has exactly 0.8 of the distance scale');
+ assert.ok(root.position[1]-4.2*root.scale[1]>0,'entire flat rim remains above zero and the lane floor');
  component.update(prepared,1288,-56,true);
  assert.deepEqual(root.position,[0,10*distanceScale,-60.2],'actual XR retains native LIVE score HUD clearance');
  assert.deepEqual(root.scale,[distanceScale,distanceScale,distanceScale],'original distance-proportional angular size retained');
@@ -71,19 +73,21 @@ try{
  facade.app={};facade.transitionSign=component;
  const model={objects:[{targetId:'far-note',kind:'icon',position:{z:-100},scale:{z:2}}]};
  const farScale=105.2/20.2;
- for(const [label,hosted,xr,height] of [
-  ['flat',null,null,4.25],
-  ['pending private XR',null,{presenting:false},4.25],
-  ['private XR',null,{presenting:true},10],
-  ['hosted flat',{parked:false},null,4.25],
-  ['hosted XR',{parked:false},{presenting:true,hosted:true},10],
-  ['ended hosted XR',{parked:false},{presenting:false,hosted:true},4.25],
-  ['return to flat',null,null,4.25]
+ for(const [label,hosted,xr,height,size] of [
+  ['flat',null,null,4.25,.8],
+  ['pending private XR',null,{presenting:false},4.25,.8],
+  ['private XR',null,{presenting:true},10,1],
+  ['hosted flat',{parked:false},null,4.25,.8],
+  ['hosted XR',{parked:false},{presenting:true,hosted:true},10,1],
+  ['ended hosted XR',{parked:false},{presenting:false,hosted:true},4.25,.8],
+  ['return to flat',null,null,4.25,.8]
  ]){
   facade.hosted=hosted;facade.xr=xr;
   facade.syncTransitionSign({nowMs:1288},model);
-  assert.deepEqual(root.position,[0,height*farScale,-105.2],`${label}: actual renderer state alone selects anchor`);
-  assert.deepEqual(root.scale,[farScale,farScale,farScale],`${label}: distance scale unchanged`);
+  const effectiveScale=farScale*size;
+  assert.deepEqual(root.position,[0,height*effectiveScale,-105.2],`${label}: actual renderer state alone selects anchor`);
+  assert.deepEqual(root.scale,[effectiveScale,effectiveScale,effectiveScale],`${label}: exact flat0.8 or unchanged XR1 distance scale`);
+  assert.ok(root.position[1]-4.2*root.scale[1]>0,`${label}: whole native rim clears zero and the lane floor`);
   assert.deepEqual(root.euler,[0,0,0],`${label}: no rotation`);
   assert.equal(component.active.phase,.12,`${label}: song-clock sample unchanged`);
  }
@@ -91,4 +95,4 @@ try{
  facade.transitionSign=null;facade.app=null;facade.hosted=null;facade.xr=null;facade.destroy();
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
 }finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;}
-console.log('PASS final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update flat4.25/XR10 anchors through actual facade state (private/hosted/pending/ended), unchanged scale/time/ink; absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');
+console.log('PASS final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update flat0.8 size/4.25 effective-scale anchor/positive floor clearance and exact XR1 size/10 anchor through actual facade state (private/hosted/pending/ended), unchanged depth/time/ink; absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');

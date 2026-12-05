@@ -144,6 +144,7 @@ const actor=new GhostActor();
 const initialActor=actor.describe();
 const emptyGhost={visible:false,mode:null,actorCount:0,pooledActorCount:0,
   meshCount:0,materialCount:0,pooledPartCount:0,visiblePartCount:0,
+  style:'shader',bodyDrawCalls:0,bodyTriangleCount:0,bodyPointCount:0,bodyVertexCount:0,bodyBoneCount:0,bodyTextureCount:0,
   presentationOffsetWorldUnits:{x:-3.3,y:-.3,z:-4.5},presentationScale:1};
 assert.deepEqual(initialActor,emptyGhost,"new actor exposes only bounded, empty diagnostics");
 assert.ok(Object.isFrozen(initialActor.presentationOffsetWorldUnits),"presentation offset diagnostics must be frozen");
@@ -217,7 +218,10 @@ for(const mode of ["flow","boxing"])for(const rig of [undefined,...calibratedRig
           assert.ok(Math.abs(v-expectedWorld[i])<2e-5,"equipment/hand world projection applies offset exactly once (Float32 transform tolerance)"));
       }
     }
-    const paused=state();for(let i=0;i<25;i++)live.setFrame(app,app.root,normalizeGhostFrame(input));
+    const paused=state(),pausedSkin=Array.from(live.body.palette);for(let i=0;i<25;i++)live.setFrame(app,app.root,normalizeGhostFrame(input));
+    assert.deepEqual(Array.from(live.body.palette),pausedSkin,"same verified pose pauses the shared GPU skin exactly");
+    assert.ok(pausedSkin.every(Number.isFinite),"all calibrated tracked-pose GPU bone matrices finite");
+    assert.equal(live.body.material.getParameter('uOpacity').data,input.opacity,"body honors supplied opacity");
     assert.deepEqual(state(),paused,"pause idempotent without frame history");
     live.setFrame(app,app.root,normalizeGhostFrame(frame(mode==="flow"?"boxing":"flow")));
     live.setFrame(app,app.root,normalizeGhostFrame(input));assert.deepEqual(state(),paused,"seek/back returns exact pose");actorCases++;
@@ -238,10 +242,9 @@ for(const rig of calibratedRigs){
   }
 }
 live.setFrame(app,app.root,normalizeGhostFrame(neutral));
-const headVertices=[],trunkVertices=[];live.meshes[3].getPositions(headVertices);live.meshes[2].getPositions(trunkVertices);
-assert.ok(-headVertices[2*8*3+2]>headVertices[(2*8+4)*3+2]+.1,"head has a subtle local -Z nose rather than symmetric oval");
-assert.ok(Math.abs(headVertices[2*3])<Math.abs(headVertices[(2*8+2)*3]),"jaw narrows below cranium");
-assert.ok(Math.abs(trunkVertices[2*3])<Math.abs(trunkVertices[(2*8+2)*3]),"connected trunk tapers from shoulders to waist");
+const sharedVertices=[];live.body.meshes[0].getPositions(sharedVertices);
+assert.ok(sharedVertices.length>6000&&sharedVertices.every(Number.isFinite),"shared smooth human body replaces separate primitive head/trunk meshes");
+assert.ok(live.body.palette.every(Number.isFinite),"verified pose yields finite GPU skin transforms");
 const torso=live.parts[2].getLocalPosition().clone(),hips=live.parts[3].getLocalPosition().clone();
 const shifted=structuredClone(neutral);shifted.head.x+=.8;shifted.head.z+=.6;
 live.setFrame(app,app.root,normalizeGhostFrame(shifted));
@@ -285,8 +288,19 @@ for(const rig of calibratedRigs)for(const yaw of [0,65,-110]){
   stanceCases+=3;
 }
 const pooled=live.describe(),resources=[live.root,live.material,...live.meshes];
-assert.equal(pooled.meshCount,4);assert.equal(pooled.materialCount,1);assert.equal(pooled.pooledPartCount,22);assert.equal(pooled.visiblePartCount,20);assert.equal(pooled.presentationScale,1);
-assert.ok(live.parts.every(p=>p.render.meshInstances.every(mi=>mi.material===live.material&&!mi.castShadow&&!mi.receiveShadow)),"one material and no shadows");
+assert.equal(pooled.meshCount,4);assert.equal(pooled.materialCount,2);assert.equal(pooled.pooledPartCount,22);assert.equal(pooled.visiblePartCount,5);assert.equal(pooled.presentationScale,1);
+assert.ok(live.parts.slice(0,16).every(p=>!p.render),"verified rig nodes are transform-only, with no old mannequin");
+assert.ok(live.parts.slice(16).every(p=>p.render.meshInstances.every(mi=>mi.material===live.material&&!mi.castShadow&&!mi.receiveShadow)),"held tools retain shared material and no shadows");
+assert.equal(live.body.entity.render.meshInstances.length,1,"one shared body mesh instance");
+assert.equal(live.describe().bodyDrawCalls,1);assert.equal(live.describe().bodyTextureCount,0);assert.ok(live.describe().bodyTriangleCount<6000);
+const sourceState=state(),palette=Array.from(live.body.palette),body=live.body;
+assert.throws(()=>live.setStyle('not-a-style'),TypeError);
+for(let i=0;i<50;i++)live.setStyle(i%2?'shader':'particles');
+live.setStyle('particles');assert.equal(live.body,body);assert.deepEqual(state(),sourceState,"style never changes pose/stance/tool matrices");assert.deepEqual(Array.from(live.body.palette),palette,"style uses exactly the same skin matrices");
+assert.equal(live.describe().bodyTriangleCount,0);assert.ok(live.describe().bodyPointCount>=2000);assert.equal(live.body.instance.mesh,live.body.meshes[1]);
+live.setStyle('shader');assert.equal(live.body.instance.mesh,live.body.meshes[0]);
+assert.ok(palette.every(Number.isFinite),"GPU palette finite");
+
 live.hide();live.hide();assert.equal(live.describe().pooledActorCount,1);assert.equal(live.describe().visible,false);
 live.setFrame(app,app.root,normalizeGhostFrame(neutral));assert.deepEqual([live.root,live.material,...live.meshes],resources,"reuse same pool");
 device.fire("devicelost");assert.deepEqual(live.describe(),emptyGhost,"device loss releases pool");

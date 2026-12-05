@@ -1,6 +1,8 @@
 // @ts-check
 import * as pc from "playcanvas";
 import { solveGhostArm } from "./ghost-pose.js";
+import { GhostBodyRender } from "./ghost-body-render.js";
+import { ghostBodySurface } from "./ghost-body.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerobeat/web-contracts/equipment-pose-contracts";
 
@@ -10,22 +12,6 @@ import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerob
 const presentationOffset=Object.freeze({x:-3.3,y:-.3,z:-4.5});
 const presentationScale=1;
 
-/** Small closed eight-sided ring mesh. Front is local -Z, as with tracked head orientation.
- * @param {pc.GraphicsDevice} device @param {number[][]} rings */
-function silhouetteMesh(device,rings){
-  const positions=[],indices=[];
-  for(const [y,width,depth,nose=0] of rings)for(let i=0;i<8;i++){
-    const angle=i*Math.PI/4;
-    positions.push(Math.sin(angle)*width,y,-Math.cos(angle)*depth-(i===0?nose:0));
-  }
-  for(let r=0;r<rings.length-1;r++)for(let i=0;i<8;i++){
-    const a=r*8+i,b=r*8+(i+1)%8,c=b+8,d=a+8;
-    indices.push(a,c,b,a,d,c);
-  }
-  // End caps share the small mesh; no extra material or face decal.
-  for(let i=1;i<7;i++){indices.push(0,i,i+1);const top=(rings.length-1)*8;indices.push(top,top+i+1,top+i);}
-  const mesh=new pc.Mesh(device);mesh.setPositions(positions);mesh.setNormals(pc.calculateNormals(positions,indices));mesh.setIndices(indices);mesh.update();return mesh;
-}
 const clampLean=(v)=>Math.max(-.22,Math.min(.22,v));
 /** @param {unknown} value @param {string[]} keys */
 function exact(value,keys){return typeof value==="object"&&value!==null&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));}
@@ -40,7 +26,7 @@ export function normalizeGhostFrame(value){
 }
 
 /** One render-only actor. All dimensions are presentation/judge WU, not metres.
- * Four shared low-poly meshes and ONE material; no postprocessing or shadows.
+ * One shared skinned body draw plus retained held tools; no maps, shadows or postprocessing.
  * Head and hands alone are supplied motion. Torso/feet/elbows are cosmetic inference.
  */
 export class GhostActor {
@@ -52,6 +38,8 @@ export class GhostActor {
     /** @type {pc.Entity[]} */ this.wrists=[];
     /** @type {'flow'|'boxing'|null} */ this.mode=null;
     this.visible=false;
+    /** @type {'shader'|'particles'} */ this.style="shader";
+    /** @type {GhostBodyRender|null} */ this.body=null;
     /** @type {(()=>void)|null} */ this.offDeviceLost=null;
   }
   /** @param {pc.AppBase} app @param {pc.Entity} worldRoot */
@@ -61,22 +49,21 @@ export class GhostActor {
     const material=new pc.ShaderMaterial({uniqueName:"aero-ghost-rim-bands",attributes:{a_position:pc.SEMANTIC_POSITION,a_normal:pc.SEMANTIC_NORMAL},vertexGLSL:"attribute vec3 a_position;attribute vec3 a_normal;uniform mat4 matrix_model;uniform mat4 matrix_viewProjection;uniform mat3 matrix_normal;varying vec3 vWorld;varying vec3 vNormal;void main(){vec4 world=matrix_model*vec4(a_position,1.0);vWorld=world.xyz;vNormal=normalize(matrix_normal*a_normal);gl_Position=matrix_viewProjection*world;}",fragmentGLSL:"precision highp float;uniform vec3 view_position;uniform float u_opacity;uniform float u_bandSpacing;uniform float u_equipment;varying vec3 vWorld;varying vec3 vNormal;void main(){float facing=abs(dot(normalize(vNormal),normalize(view_position-vWorld)));float rim=pow(1.0-facing,1.4);float band=1.0-smoothstep(0.012,0.032,abs(fract(vWorld.y/u_bandSpacing+0.5)-0.5)*0.58);float signal=max(max(rim,band*0.9),u_equipment);gl_FragColor=vec4(mix(vec3(0.07,0.20,0.25),vec3(0.62,1.0,1.0),signal),u_opacity*(0.18+0.82*signal));}"});
     material.blendType=pc.BLEND_NORMAL;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_BACK;material.setParameter("u_equipment",0);this.material=material;
     const sphere=pc.createSphere(app.graphicsDevice,{radius:.5,latitudeBands:6,longitudeBands:8}),cylinder=pc.createCylinder(app.graphicsDevice,{radius:.5,height:1,heightSegments:1,capSegments:8});
-    const torso=silhouetteMesh(device,[[-.5,.34,.38],[-.1,.39,.46],[.3,.5,.5],[.5,.42,.40]]);
-    const head=silhouetteMesh(device,[[-.5,.22,.32],[-.28,.40,.43],[.05,.48,.46,.16],[.32,.46,.46],[.5,.28,.32]]);
-    this.meshes=[sphere,cylinder,torso,head];
+    this.meshes=[sphere,cylinder];
     /** @param {string} name @param {pc.Entity} parent @param {pc.Mesh} mesh */
     const part=(name,parent,mesh)=>{const entity=new pc.Entity(name,app);parent.addChild(entity);const instance=new pc.MeshInstance(mesh,material,entity);instance.castShadow=false;instance.receiveShadow=false;entity.addComponent("render",{castShadows:false,receiveShadows:false});if(entity.render)entity.render.meshInstances=[instance];this.parts.push(entity);return entity;};
-    // Connected tapered trunk, shaped jaw/nose (no face graphic), cylindrical limbs.
+    // Same verified pose nodes, now bones only. No old visible mannequin in parallel.
     const names=["head","neck","torso","hips","left-thigh","left-shin","left-foot","right-thigh","right-shin","right-foot","left-upper-arm","left-forearm","left-hand","right-upper-arm","right-forearm","right-hand"];
-    for(const [i,name] of names.entries())part(`ghost-${name}`,root,i===0?head:i===2||i===3?torso:[1,4,5,7,8,10,11,13,14].includes(i)?cylinder:sphere);
+    for(const name of names){const bone=new pc.Entity(`ghost-${name}`,app);root.addChild(bone);this.parts.push(bone);}
+    this.body=new GhostBodyRender(device,root,app);this.body.setStyle(this.style);
     for(const role of ["left","right"]){const wrist=new pc.Entity(`ghost-${role}-equipment`,app);root.addChild(wrist);this.wrists.push(wrist);part(`ghost-${role}-hilt`,wrist,cylinder);part(`ghost-${role}-blade`,wrist,cylinder);part(`ghost-${role}-glove`,wrist,sphere);}
     // Thin held equipment needs a readable cyan core at assembly's 0.65 opacity cap.
-    // Per-instance uniform, still the same single material/program and no extra geometry.
+    // Tools share one material/program; the skinned body has its own program.
     for(const entity of this.parts.slice(16))entity.render?.meshInstances[0].setParameter("u_equipment",.75);
   }
   /** @param {number} index @param {number[]} p @param {number[]} scale */
   pose(index,p,scale){const entity=this.parts[index];entity.setLocalPosition(p[0],p[1],p[2]);entity.setLocalScale(scale[0],scale[1],scale[2]);entity.setLocalRotation(0,0,0,1);}
-  /** Unit cylinder connecting inferred joints without length padding/stretch. @param {number} index @param {number[]} a @param {number[]} b @param {number} width */
+  /** Segment bone connecting inferred joints without length padding/stretch. @param {number} index @param {number[]} a @param {number[]} b @param {number} width */
   limb(index,a,b,width){const delta=new pc.Vec3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),length=delta.length();this.pose(index,a.map((v,i)=>v+(b[i]-v)/2),[width,length,width]);if(length>1e-8)this.parts[index].setLocalRotation(new pc.Quat().setFromDirections(pc.Vec3.UP,delta.normalize()));}
   /** @param {pc.AppBase} app @param {pc.Entity} worldRoot @param {GhostFrame} frame */
   setFrame(app,worldRoot,frame){
@@ -132,11 +119,14 @@ export class GhostActor {
       if(frame.mode==="boxing"){hilt.setLocalPosition(0,0,.20);hilt.setLocalScale(.32,.16,.32);hilt.setLocalEulerAngles(90,0,0);}
       glove.setLocalPosition(0,0,-.05);glove.setLocalScale(.48,.42,.58);
     }
+    this.body?.update(this.parts,frame.opacity);
     material.setParameter("u_opacity",frame.opacity);material.setParameter("u_bandSpacing",.58*root.getWorldTransform().getScale(new pc.Vec3()).y);root.enabled=true;this.visible=true;this.mode=frame.mode;
   }
+  /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'} style */
+  setStyle(style){if(!["shader","particles"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}
   hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;}
-  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length,materialCount:this.material?1:0,pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled).length:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
-  destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];}
+  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&this.style==="shader"?ghostBodySurface.indices.length/3:0,bodyPointCount:this.body&&this.style==="particles"?ghostBodySurface.points.positions.length/3:0,bodyVertexCount:this.body?(this.style==="shader"?ghostBodySurface.positions.length/3:ghostBodySurface.points.positions.length/3):0,bodyBoneCount:this.body?16:0,bodyTextureCount:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
+  destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.body?.destroy();this.body=null;this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];}
   /** Host has already destroyed its graphics resources. Drop references only. */
-  forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;}
+  forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.body=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;}
 }

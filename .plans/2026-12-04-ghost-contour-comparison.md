@@ -1,0 +1,18 @@
+# B Contour: shared skinned shader/particle comparison
+
+Status: approved by Derrick through C4 at20:42 ET; source implementation and focused validation complete, preparing commit/push. Actual build/render/performance acceptance remains parent-owned. Parent Bead aerobeat-web-assembly-0rkgj remains parent-owned. Current renderer detached c1f9fac, existing push ref ghosts-7s3p-renderer-eaf4d05; no branch switch.
+
+Decision: one shared unisex B body, not male/female alternatives. Reuse verified first16 actor part transforms as GPU skin bones; no new motion solver. Remove old visible mannequin. Compare cyan holographic/Fresnel triangles and deterministic GPU points sampled on the same skinned triangle surface. Under6000triangles, a few thousand points, no maps, one body draw. Equipment/hilt/calibration/stance remain unchanged.
+
+## UI Fidelity
+
+FREEFORM design truth selected20:42: assembly design/ghosts/concepts/round3/b-contour-flow.png (SHA671fb46914c25c3509be07f0470d74e6f6a4b8d001897ac971507551b3ca7d00) and b-contour-boxing.png (SHAf0433c441e1a949532ee5b02e2f1be70ed57f78566a3a4ef2ec3c5970dcf9c51, clean4311). Shared silhouette/proportions/cyan family; intentionally different shader/particle surface treatments approved. Both PNGs visually inspected. Smooth connected shoulders/hips/knees and faceless oval head, not angular primitive mannequin. Parent owns actual screenshots, comparison/diff/residual artifact packet and human treatment choice/model approval before playable publication. No source-only fidelity pass is claimed.
+
+## Owners and steps
+
+1. Geometry child c22e947d-584f-4425-a825-2637d75606dc settled: src/ghost-body.js, validation, export helper complete. One connected closed surface,2,688vertices/5,372triangles, four influences;2,688exact vertex-sampled points. Points use bit-identical surface position/normal/joints/weights, not barycentric interpolation (which would not remain on the same deformed triangle under varying weights). Arbitrary16-bone affine deformation equality tested. Canonical arm bind centers align to the mesh's mild arm splay; actual hand bone still maps to the exact supplied hilt center.
+2. GPU shader/points, uniform skin uploads from unchanged verified part transforms, style switching and diagnostics/lifecycle complete. API: GhostActor.setStyle('shader'|'particles'), defaultshader; exportGhostBodyGlb(style):Uint8Array; node scripts/export-ghost-body.mjs output-directory. Only one body mesh instance exists;16old render components removed.
+3. PASS npm run check:renderer (including42solver cases/1,000pose sweep;32actor pose cases;27stance cases;25valid/112malformed frame cases; body geometry/export suite), check:types, check:jsdoc, check:imports, check:components and git diff --check. Exact tool root/hand endpoint errors unchanged: local0WU, world5.219642492856689e-6WU, quaternion0rad. Null-device style switching, pause palette, opacity and teardown checks pass. Actual draw/GPU compile/performance/pixels are NOT exercised and remain parent-owned.
+4. README updated. Actual candidate GLBs exported at assets/ghost-contour-candidate/shader.glb (155,808bytes) and particles.glb (123,428bytes), each oneprimitive+skin16, zero maps; GLB exports do not embed custom GLSL. Explicit owned-file commit/push and SHA/tree handoff next. No browser/Spark launch/publication.
+
+Simplicity: a pure body module plus one body mesh instance, two pooled geometry treatments and one custom material. Existing part nodes stay only as bones; no parallel body renderer or second pose inference. GLB exports are geometry/skin/material; external viewers are not promised the custom runtime GLSL treatment.

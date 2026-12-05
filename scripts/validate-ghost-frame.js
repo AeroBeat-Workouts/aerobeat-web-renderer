@@ -145,10 +145,10 @@ const actor=new GhostActor();
 const initialActor=actor.describe();
 assert.equal(actor.bodyEntity,null);assert.equal(actor.bodyInstance,null);
 actor.setEffectTime(3000);assert.equal(actor.bodyInstance,null,"clock staging never allocates a body");
-assert.throws(()=>actor.setEffectTime(NaN),TypeError);assert.equal(actor.effectTimeMs,3000);
+assert.throws(()=>actor.setEffectTime(NaN),TypeError);assert.throws(()=>actor.setEffectTime(-1),TypeError);assert.equal(actor.effectTimeMs,3000);actor.setEffectTime(0);
 const emptyGhost={visible:false,mode:null,actorCount:0,pooledActorCount:0,
   meshCount:0,materialCount:0,pooledPartCount:0,visiblePartCount:0,
-  style:'shader',bodyDrawCalls:0,bodyTriangleCount:0,bodyPointCount:0,bodyVertexCount:0,bodyBoneCount:0,bodyTextureCount:0,
+  style:'shader',effectTimeMs:0,bodyDrawCalls:0,bodyTriangleCount:0,bodyPointCount:0,bodyVertexCount:0,bodyBoneCount:0,bodyTextureCount:0,
   presentationOffsetWorldUnits:{x:-3.3,y:-.3,z:-4.5},presentationScale:1};
 assert.deepEqual(initialActor,emptyGhost,"new actor exposes only bounded, empty diagnostics");
 assert.ok(Object.isFrozen(initialActor.presentationOffsetWorldUnits),"presentation offset diagnostics must be frozen");
@@ -338,9 +338,14 @@ console.log(`Ghost production actor source checks passed: ${actorCases} pose/mod
 
 const renderer=createAeroPlayCanvasRenderer();
 const initialGhost=renderer.describe().ghost;
-renderer.renderGameplayFrame({presentation:'flow',nowMs:1234,targets:[]});assert.equal(renderer.ghostActor.effectTimeMs,1234,"existing gameplay clock drives private effects without a timer");
-renderer.renderGameplayFrame({presentation:'flow',nowMs:1234,targets:[]});assert.equal(renderer.ghostActor.effectTimeMs,1234,"same gameplay clock freezes effects");
-renderer.renderGameplayFrame({presentation:'flow',nowMs:500,targets:[]});assert.equal(renderer.ghostActor.effectTimeMs,500,"backward seek uses original clock exactly");
+renderer.setGhostFrame(null,1234);assert.equal(renderer.describe().ghost.effectTimeMs,1234,"explicit original song time is observable without allocation");
+for(const nowMs of [9999,10099,10199])renderer.renderGameplayFrame({presentation:'flow',nowMs,targets:[]});
+assert.equal(renderer.describe().ghost.effectTimeMs,1234,"advancing render/wall time must not advance a paused song effect");
+renderer.setGhostFrame(null,1234);assert.equal(renderer.describe().ghost.effectTimeMs,1234,"same original clock freezes effects");
+renderer.setGhostFrame(null,500);assert.equal(renderer.describe().ghost.effectTimeMs,500,"backward seek uses original clock exactly");
+for(const clock of [-1,NaN,Infinity,'500'])assert.throws(()=>renderer.setGhostFrame(null,clock),TypeError);
+assert.equal(renderer.describe().ghost.effectTimeMs,500,"invalid clock never mutates staged phase");
+renderer.setGhostFrame(null);assert.equal(renderer.describe().ghost.effectTimeMs,0,"one-argument callers get deterministic phase zero");
 assert.ok(initialGhost,"facade must publish bounded ghost diagnostics");
 assert.deepEqual(initialGhost,emptyGhost,"detached facade starts with zero actors, meshes, materials and parts");
 const assertDetached=(message)=>{

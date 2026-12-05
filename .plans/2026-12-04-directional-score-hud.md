@@ -26,7 +26,7 @@ Design truth remains the approved V6 cue/HUD relation from assembly commit8a155b
 
 The prior first-GPU timeout is deferred .16/P3 and must not generate new gates or retries here unless it actually recurs. Knees/physical C19, default activation, backend generation, public deployment and a fabricated twelve-heading route are out of scope.
 
-## Bounded source outcome — parent QA pending
+## Bounded source outcome — actual parent QA now complete
 
 Coder started clean at checkpoint `f4ff2e15fb585cb99f0b830f57439ed516a8ee9f`; no Git writes. The HUD now shares `gameplayRoot`. Its original rig-metre pose is converted through the existing world/rig matrices before inheriting the lane transform. This preserves identity size/position in standalone and scaled hosted worlds. `setXrRig` refreshes that conversion when calibration changes; heading changes need no text publication or second heading authority.
 
@@ -34,4 +34,4 @@ One focused regression extends the existing native Entity/Mat4 lane check: uncha
 
 PASS: `validate-gameplay-lane-frame.js`, `validate-renderer-facade.js`, `validate-transition-sign-source.js`, and existing `check:types`, `check:jsdoc`, `check:imports`, `check:components`. Initial regression iterations exposed fixture-only omissions (inactive native root, missing camera projection fields, and an incorrect enabled-state expectation after entity destruction); those fixture expectations were corrected. Final checks pass without skips. No browser/build/hardware check was run or claimed.
 
-Next: parent review/commit and coherent build, then existing real directional captures at12/1/2/11/10 with direct HUD placement and unchanged cue/body/world checks. Source results are not visual fidelity or installed acceptance; retain the approved fidelity artifact contract above. No .14 rerun or new runner is needed.
+Completed21:50ET Dec4: parent reviewed and pushed renderer88dab52, then built assembly42d57040 with this exact renderer and other13 frozen dependencies. Actual native16 direct HUD assertions pass at12/1/2/11/10; all16 raw GPU images retain the readable panel. Parent inspected all five headings, including the demonstrated clock10 defect. The run also passed7652 natural original-audio frames/end12/full lifecycle. Fresh same-host V6 fidelity passed the original40-PNG/40-token/diff/metric/residual contract, maximum ink difference0.048637% and6px baseline HUD clearance. All176 native-run and239 fidelity-run owned IDs/profiles/cgroups/listeners are gone; claim retained. Exact retained results are in the parent assembly-plan worktree `.plans/evidence/directional-score-hud-42d57040/README.md`. .15 is complete; stop its verification. No original-six/physical/full-scoring/full-circle installed acceptance or public change is claimed.

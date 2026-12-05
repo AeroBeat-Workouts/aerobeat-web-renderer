@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {ghostBodySurface as s,generateGhostBodySurface,exportGhostBodyGlb} from '../src/ghost-body.js';
+import {ghostBodySurface as s,generateGhostBodySurface,exportGhostBodyGlb,normalizeGhostBodyProfile} from '../src/ghost-body.js';
 const near=(a,b,e=2e-5)=>assert.ok(Math.abs(a-b)<e,`${a} != ${b}`);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const p=v=>Array.from(s.positions.slice(v*3,v*3+3));
@@ -24,6 +24,7 @@ for(const geometry of [s,s.points]){
 const edges=new Map(),neighbors=Array.from({length:s.positions.length/3},()=>[]);
 for(let t=0;t<s.indices.length;t+=3){
   const tri=Array.from(s.indices.slice(t,t+3));for(const v of tri)assert.ok(v<s.positions.length/3);
+  const owners=tri.map(i=>s.anatomy[i]);assert.ok(!(owners.some(x=>x>=10)&&owners.some(x=>x>=3&&x<=9)),'no arm/hip-leg contact bridge');
   const face=cross(sub(p(tri[1]),p(tri[0])),sub(p(tri[2]),p(tri[0])));
   assert.ok(Math.hypot(...face)>1e-12);
   for(let i=0;i<3;i++){const a=tri[i],b=tri[(i+1)%3],key=a<b?`${a}:${b}`:`${b}:${a}`,edge=edges.get(key)??{count:0,winding:0};edge.count++;edge.winding+=a<b?1:-1;edges.set(key,edge);neighbors[a].push(b);}
@@ -51,15 +52,25 @@ function deformVertex(g,v){
   return out;
 }
 for(let i=0;i<s.points.positions.length/3;i++)assert.deepEqual(deformVertex(s.points,i),deformVertex(s,i));
-// Mesh-centered arm binds must recenter each volume onto its actual actor bone.
-for(const sign of [-1,1])for(const [bone,x,y] of [[sign<0?10:13,.42,2.11],[sign<0?11:14,.47,1.545],[sign<0?12:15,.47,1.16]]){
-  const center=[sign*x,y,0],offset=bone*16,actual=arbitraryBones[bone];
-  near(s.bindMatrices[offset+12],center[0]);near(s.bindMatrices[offset+13],center[1]);
-  const local=[0,1,2].map(axis=>s.inverseBindMatrices[offset+axis]*center[0]+s.inverseBindMatrices[offset+4+axis]*center[1]+s.inverseBindMatrices[offset+8+axis]*center[2]+s.inverseBindMatrices[offset+12+axis]);
+// A-pose controls establish actual segment direction, endpoints, and hand centers.
+for(let side=0;side<2;side++){
+  const sign=side===0?-1:1,{shoulder,elbow,hand}=s.armJoints[side],base=side===0?10:13;
+  for(const [actual,expected] of [[shoulder,[sign*.335,2.4,0]],[elbow,[sign*.6,1.92,0]],[hand,[sign*.72,1.39,0]]])actual.forEach((v,k)=>near(v,expected[k]));
+  assert.ok(Math.abs(hand[0])>.65&&Math.abs(elbow[0])>.55,'hands/elbows clear of hips');
+  for(const [bone,a,b] of [[base,shoulder,elbow],[base+1,elbow,hand]]){
+    const o=bone*16;
+    for(let axis=0;axis<3;axis++){
+      near(s.bindMatrices[o+12+axis]-.5*s.bindMatrices[o+4+axis],a[axis]);
+      near(s.bindMatrices[o+12+axis]+.5*s.bindMatrices[o+4+axis],b[axis]);
+    }
+    near(Math.hypot(...s.bindMatrices.slice(o+4,o+7)),Math.hypot(...sub(b,a)));
+    assert.ok(Math.abs(s.bindMatrices[o+4])>.1,'actual oblique A-pose axis, not recentered vertical bind');
+  }
+  const o=(base+2)*16;
   for(let axis=0;axis<3;axis++){
-    near(local[axis],0);
-    const posed=actual[axis]*local[0]+actual[4+axis]*local[1]+actual[8+axis]*local[2]+actual[12+axis];
-    near(posed,actual[12+axis]);
+    near(s.bindMatrices[o+12+axis],hand[axis]);
+    const local=s.inverseBindMatrices[o+axis]*hand[0]+s.inverseBindMatrices[o+4+axis]*hand[1]+s.inverseBindMatrices[o+8+axis]*hand[2]+s.inverseBindMatrices[o+12+axis];
+    near(local,0);
   }
 }
 // Bind * inverseBind = identity for every actor part, including downward axes and scales.
@@ -67,6 +78,25 @@ for(let b=0;b<16;b++)for(let c=0;c<4;c++)for(let r=0;r<4;r++){
   let value=0;for(let k=0;k<4;k++)value+=s.bindMatrices[b*16+k*4+r]*s.inverseBindMatrices[b*16+c*4+k];near(value,r===c?1:0);
 }
 const regenerated=generateGhostBodySurface();for(const key of ['positions','normals','indices','joints','weights','bindMatrices','inverseBindMatrices'])assert.deepEqual(s[key],regenerated[key]);assert.deepEqual(s.points,regenerated.points);
+// Bounded multipliers affect real 3D ellipsoids. Every accepted sample remains
+// closed/connected/genus-zero, under budget, semantically weighted and point-exact.
+const defaults=normalizeGhostBodyProfile();assert.ok(Object.isFrozen(defaults));
+assert.deepEqual(Object.values(defaults),new Array(8).fill(1));
+for(const invalid of [null,[],1,{unknown:1},{armRadius:NaN},{armRadius:Infinity},{hipWidth:.749},{calfRadius:1.401},{headWidth:'1'},{get headHeight(){throw new Error('getter executed');}}])assert.throws(()=>normalizeGhostBodyProfile(invalid),/ghost_body_profile_invalid/);
+const profiles=[Object.fromEntries(Object.keys(defaults).map(k=>[k,.75])),Object.fromEntries(Object.keys(defaults).map(k=>[k,1.4])),...Object.keys(defaults).flatMap(k=>[.75,1.4].map(v=>({[k]:v})))];
+let maxProfileTriangles=0;
+for(const profile of profiles){
+  const g=generateGhostBodySurface(profile),n=g.positions.length/3,parent=Array.from({length:n},(_,i)=>i),edges=new Map(),root=i=>parent[i]===i?i:(parent[i]=root(parent[i]));
+  maxProfileTriangles=Math.max(maxProfileTriangles,g.indices.length/3);assert.ok(g.indices.length/3<6000);assert.ok(Object.isFrozen(g.profile));
+  for(let t=0;t<g.indices.length;t+=3)for(let k=0;k<3;k++){const a=g.indices[t+k],b=g.indices[t+(k+1)%3],key=a<b?`${a}:${b}`:`${b}:${a}`;edges.set(key,(edges.get(key)??0)+1);parent[root(a)]=root(b);}
+  assert.equal(new Set(parent.map((_,i)=>root(i))).size,1);assert.equal(n-edges.size+g.indices.length/3,2);for(const v of edges.values())assert.equal(v,2);
+  for(const key of ['positions','normals','joints','weights'])assert.deepEqual(g.points[key],g[key]);
+  for(let i=0;i<n;i++){
+    const owner=g.anatomy[i];near(g.weights.slice(i*4,i*4+4).reduce((a,b)=>a+b),1);
+    for(let k=0;k<4;k++){const joint=g.joints[i*4+k],weight=g.weights[i*4+k];assert.ok(Number.isFinite(weight));if(owner>=3&&owner<=9&&joint>=10)assert.equal(weight,0);if((owner===12||owner===15)&&joint!==owner)assert.equal(weight,0);}
+  }
+  for(let b=0;b<16;b++)for(let c=0;c<4;c++)for(let r=0;r<4;r++){let v=0;for(let k=0;k<4;k++)v+=g.bindMatrices[b*16+k*4+r]*g.inverseBindMatrices[b*16+c*4+k];near(v,c===r?1:0);}
+}
 const sizes={};
 for(const style of ['shader','particles']){
   const glb=exportGhostBodyGlb(style);assert.deepEqual(glb,exportGhostBodyGlb(style));sizes[style]=glb.length;
@@ -85,4 +115,4 @@ for(const style of ['shader','particles']){
   for(let i=0;i<16;i++)assert.deepEqual(doc.nodes[doc.skins[0].joints[i]].matrix,Array.from(s.bindMatrices.slice(i*16,i*16+16)));
 }
 assert.throws(()=>exportGhostBodyGlb('unknown'),/ghost_body_style_invalid/);
-console.log(JSON.stringify({result:'PASS',vertices:s.positions.length/3,triangles:s.indices.length/3,points:s.points.positions.length/3,bytes:sizes,checks:'finite unit normals, closed connected genus-zero surface, normalized skin, exact vertex samples with bit-identical position/normal/joints/weights, bind inverse, deterministic regeneration/export, GLB2 skin/accessors/one primitive'},null,2));
+console.log(JSON.stringify({result:'PASS',vertices:s.positions.length/3,triangles:s.indices.length/3,points:s.points.positions.length/3,profileCases:profiles.length,maxProfileTriangles,bytes:sizes,checks:'finite unit normals, closed connected genus-zero surface, normalized skin, exact vertex samples with bit-identical position/normal/joints/weights, bind inverse, deterministic regeneration/export, GLB2 skin/accessors/one primitive'},null,2));

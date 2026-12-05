@@ -37,8 +37,7 @@ function resetBind() {
     const part = actor.parts[b];
     part.setLocalPosition(bind[b].getTranslation());
     part.setLocalScale(bind[b].getScale());
-    // Canonical binds are diagonal: paired negative X/Y is a Z half-turn.
-    part.setLocalEulerAngles(0, 0, bind[b].data[0] < 0 ? 180 : 0);
+    part.setLocalRotation(new pc.Quat().setFromMat4(bind[b]));
     part.getLocalTransform().data.forEach((v, k) => near(v, bind[b].data[k], `bind node ${b}/${k}`));
   }
   actor.body.update(actor.parts, 1);
@@ -80,8 +79,6 @@ try {
     }
     assert.deepEqual(skin(streams[1], i, baseline), deformed, `style rest equality ${i}`);
   }
-  // This spatial check bites on the rejected source even before anatomy metadata
-  // exists, rather than failing merely because a new API is absent.
   const hipCore = [];
   for (let i = 0; i < count; i++) {
     const x = surface.positions[i * 3], y = surface.positions[i * 3 + 1];

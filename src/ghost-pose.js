@@ -29,6 +29,38 @@ export function solveGhostArm(shoulder, target, side, lengths = ghostArmLengths)
     throw new TypeError("ghost_arm_invalid");
   }
   const sign = side === "left" || side === -1 ? -1 : 1;
+  return solveTwoBone(shoulder, target, lengths, [sign, -.65, .35]);
+}
+
+/**
+ * Cosmetic fixed-length leg; world forward is -Z. No floor or foot history.
+ * Reach clamps exactly like the arm; impossible targets never stretch the leg.
+ * @param {number[]} hip Three finite world coordinates.
+ * @param {number[]} ankleTarget Three finite world coordinates.
+ * @param {'left'|'right'|-1|1} side Left/-1 or right/+1.
+ * @param {{upper:number,lower:number}} lengths Fixed thigh/shin lengths.
+ * @returns {{knee:number[],ankle:number[]}}
+ */
+export function solveGhostLeg(hip, ankleTarget, side, lengths = {upper:.64, lower:.72}) {
+  if (!isPoint(hip) || !isPoint(ankleTarget) ||
+      !["left", "right", -1, 1].includes(side) ||
+      !lengths || ![lengths.upper, lengths.lower].every(v => Number.isFinite(v) && v > 0)) {
+    throw new TypeError("ghost_leg_invalid");
+  }
+  const sign = side === "left" || side === -1 ? -1 : 1;
+  const result = solveTwoBone(hip, ankleTarget, lengths, [sign * .55, -.1, -1]);
+  if (!isPoint(result.elbow) || !isPoint(result.hand)) throw new TypeError("ghost_leg_invalid");
+  return {knee:result.elbow, ankle:result.hand};
+}
+
+/** Shared numeric solve; preserve arm operation order and original pole exactly.
+ * @param {number[]} shoulder
+ * @param {number[]} target
+ * @param {{upper:number,lower:number}} lengths
+ * @param {number[]} pole
+ * @returns {{elbow:number[],hand:number[]}}
+ */
+function solveTwoBone(shoulder, target, lengths, pole) {
   let delta = target.map((value, i) => value - shoulder[i]);
   let scale = Math.max(...delta.map(Math.abs));
   // Opposite finite coordinates can overflow subtraction. Divide first only
@@ -45,7 +77,6 @@ export function solveGhostArm(shoulder, target, side, lengths = ghostArmLengths)
   const margin = Math.min(epsilon, Math.min(upper,lower)*.01);
   const distance = Math.max(Math.abs(upper - lower) + margin,
     Math.min(upper + lower - margin, scale * norm));
-  let pole = [sign, -.65, .35];
   let dot = pole.reduce((sum, value, i) => sum + value * direction[i], 0);
   let bend = pole.map((value, i) => value - dot * direction[i]);
   let bendLength = Math.hypot(...bend);

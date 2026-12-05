@@ -67,3 +67,19 @@ Verification test: Actual deformed HIP/leg invariance under isolated-arm matrice
 Related files/components: ghost-body.js, ghost-body-render.js, ghost-actor.js, ghost-pose.js, renderer-facade.js, validate-ghost-body.js, validate-ghost-frame.js.
 Remaining uncertainty: Corrected GPU pixels, actual dynamic intersections, concept IoU, natural follow-through and Quest review remain unproven.
 ```
+
+## Implemented correction and source verification
+
+The first semantic-weight baseline was committed/pushed as59e137d before secondary-motion work. It retained the original5,372triangle geometry while proving zero arm-only deformation on1,416 lower-body vertices.
+
+The subsequent source revision rebuilds a separated A-pose with genuine rotated segment bind frames. Default geometry is2,544vertices/5,084triangles, one closed connected genus-zero surface. No triangle bridges arm ownership to hip/leg ownership. Eighteen bounded anatomical-profile cases pass; the largest measured sample has5,728triangles. The production body renderer now consumes each profile's actual surface/inverse binds. Runtime profile scales also apply to the corresponding bones so inverse binding does not cancel the fitted dimensions.
+
+Updated actual production palette/stream regression:14 isolated-arm translation/rotation cases leave all1,271 anatomical hip/leg vertices and227 spatial hip-core vertices invariant (maximumdelta EXACT0). Seventy-one hand-owned vertices use their own authoritative hand matrix. Bind identity error3.085e-7; actual uploaded rest reconstruction error2.158e-7WU. Shader and particle buffers still deform identically.
+
+Leg inference now solves fixed-length knees to an inferred floor-relative ankle target, so a modest head crouch bends reachable legs instead of translating soles upward. This is cosmetic floor inference, not measured feet. Critically damped inferred body motion advances only after the current original song time arrives; equal time freezes, backward time or>=250ms gaps reset. Explicit small forward seeks use resetFollow(). No-clock staging and concept diagnostics snap without inventing elapsed time. Raw head/tool positions, full rotations, hilt alignment and the original arm solver's numerical output remain unchanged.
+
+Private fitting controls expose pure profile generation, production actor profile/stance settings, actual16bone world matrices, and an opaque-white triangle pass on the EXACT production GPU skin/packed attributes. It is review-only, not a third treatment. Actual GPU captures are still required; a null-device test of packed inputs or shader text does not establish pixels.
+
+Validation: PASS full `npm run check:renderer`, `check:types`, `check:jsdoc`, imports/components/console checks, and whitespace. New checks include13 spring cases,11 leg cases (including a2,000-result bit-exact arm baseline),11 production null-device follow/profile/mask cases, actual deformed head-width growth and world-LBS equivalence. Full `npm run check` is NOT green in this checkout: existing asset verification stops with ENOENT for `assets/gameplay/0.0.13/inventory.v1.json`; the gameplay asset payload is absent. No unrelated asset files or gates were changed. The affected renderer gate was run separately and passed.
+
+Next genuine boundary: parent pins/builds this renderer and captures actual GPU Flow/Boxing concept masks at fixed1024-square cameras using one profile, then retains masks/overlays/IoU/per-limb results. BothIoU>=.90, original-source fast-motion separation/follow-through, both treatments, full game and Quest review remain unproven here. No browser or hardware context was assigned to this source lane.

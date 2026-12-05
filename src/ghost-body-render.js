@@ -33,12 +33,15 @@ const fragmentGLSL=`
 precision highp float;
 uniform float uOpacity;
 uniform float uParticles;
+uniform float uSolidMask;
 uniform vec3 view_position;
 varying float vShimmer;
 varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec3 vRest;
 void main(void){
+  // Diagnostic silhouette uses this exact production skin/triangles, not a proxy.
+  if(uSolidMask>.5){gl_FragColor=vec4(1.0);return;}
   float coverage=1.0;
   vec3 n=normalize(vNormal),v=normalize(view_position-vWorld);
   float rim=pow(1.0-abs(dot(n,v)),2.4);
@@ -62,13 +65,15 @@ void main(void){
 /** One pooled body mesh instance; switching styles never draws both bodies. */
 export class GhostBodyRender {
   /** @param {pc.GraphicsDevice} device @param {pc.Entity} root @param {pc.AppBase} app */
-  constructor(device,root,app){
-    this.style="shader";
+  constructor(device,root,app,surface=ghostBodySurface){
+    this.surface=surface;
+    /** @type {'shader'|'particles'} */ this.style="shader";
+    this.solidMask=false;
     this.palette=new Float32Array(16*16);
-    this.inverseBind=Array.from({length:16},(_,i)=>new pc.Mat4().set(Array.from(ghostBodySurface.inverseBindMatrices.subarray(i*16,i*16+16))));
+    this.inverseBind=Array.from({length:16},(_,i)=>new pc.Mat4().set(Array.from(surface.inverseBindMatrices.subarray(i*16,i*16+16))));
     this.scratch=new pc.Mat4();
     this.localBounds=new pc.BoundingBox();this.boundsValid=false;this.boundsRevision=0;
-    this.meshes=[ghostBodySurface,ghostBodySurface.points].map((surface,index)=>{
+    this.meshes=[surface,surface.points].map((surface,index)=>{
       const mesh=new pc.Mesh(device);mesh.setPositions(surface.positions);mesh.setNormals(surface.normals);
       mesh.setVertexStream(pc.SEMANTIC_ATTR8,surface.joints,4,surface.joints.length/4,pc.TYPE_UINT8);
       mesh.setVertexStream(pc.SEMANTIC_ATTR9,surface.weights,4);
@@ -77,14 +82,16 @@ export class GhostBodyRender {
     });
     this.material=new pc.ShaderMaterial({uniqueName:"aerobeat-ghost-contour-v1",attributes:{aPosition:pc.SEMANTIC_POSITION,aNormal:pc.SEMANTIC_NORMAL,aJoints:pc.SEMANTIC_ATTR8,aWeights:pc.SEMANTIC_ATTR9},vertexGLSL,fragmentGLSL});
     this.material.blendType=pc.BLEND_NORMAL;this.material.depthWrite=false;this.material.depthTest=true;this.material.cull=pc.CULLFACE_NONE;
-    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.setEffectTime(0);
+    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.material.setParameter("uSolidMask",0);this.setEffectTime(0);
     this.instance=new pc.MeshInstance(this.meshes[0],this.material);
     // Custom local bounds below mirror the GPU skin, not the static bind mesh.
     this.instance.cull=true;this.instance.castShadow=false;this.instance.receiveShadow=false;
     this.entity=new pc.Entity("GhostContourBody",app);this.entity.addComponent("render",{meshInstances:[this.instance],castShadows:false,receiveShadows:false});root.addChild(this.entity);
   }
   /** @param {'shader'|'particles'} style */
-  setStyle(style){this.style=style;this.instance.mesh=this.meshes[style==="shader"?0:1];this.material.setParameter("uParticles",style==="particles"?1:0);}
+  setStyle(style){this.style=style;this.instance.mesh=this.meshes[this.solidMask||style==="shader"?0:1];this.material.setParameter("uParticles",!this.solidMask&&style==="particles"?1:0);}
+  /** White opaque actual triangle skin, never a second draw or proxy. @param {boolean} enabled */
+  setSolidMask(enabled){this.solidMask=enabled;this.material.setParameter("uSolidMask",enabled?1:0);this.material.depthWrite=enabled;this.setStyle(this.style);}
   /** Absolute caller-owned song clock only. @param {number} songMs */
   setEffectTime(songMs){this.material.setParameter("uEffectTime",songMs/1000);}
   /** @param {pc.Entity[]} parts @param {number} opacity */
@@ -101,7 +108,7 @@ export class GhostBodyRender {
   // exactly the same palette/weights as GPU triangles and point samples. Cached
   // during paused/unchanged poses; world transform is applied by MeshInstance.
   updateBounds(){
-    const {positions:p,joints:j,weights:w}=ghostBodySurface,m=this.palette;
+    const {positions:p,joints:j,weights:w}=this.surface,m=this.palette;
     let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
     for(let i=0;i<p.length/3;i++){
       const x=p[i*3],y=p[i*3+1],z=p[i*3+2];let px=0,py=0,pz=0;

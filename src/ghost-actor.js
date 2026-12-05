@@ -1,8 +1,9 @@
 // @ts-check
 import * as pc from "playcanvas";
-import { solveGhostArm } from "./ghost-pose.js";
+import { solveGhostArm, solveGhostLeg } from "./ghost-pose.js";
+import { stepGhostSpring } from "./ghost-spring.js";
 import { GhostBodyRender } from "./ghost-body-render.js";
-import { ghostBodySurface } from "./ghost-body.js";
+import { ghostBodySurface, generateGhostBodySurface, normalizeGhostBodyProfile } from "./ghost-body.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerobeat/web-contracts/equipment-pose-contracts";
 
@@ -41,14 +42,26 @@ export class GhostActor {
     /** @type {'shader'|'particles'} */ this.style="shader";
     /** @type {GhostBodyRender|null} */ this.body=null;
     this.effectTimeMs=0;
+    this.surface=ghostBodySurface;this.profile=normalizeGhostBodyProfile({});this.solidMask=false;
+    /** @type {pc.AppBase|null} */ this.app=null;
+    /** @type {pc.Entity|null} */ this.worldRoot=null;
+    /** @type {GhostFrame|null} */ this.currentFrame=null;
+    /** @type {ReturnType<typeof stepGhostSpring>|null} */ this.bodyFollow=null;
+    /** @type {number[]|null} */ this.followTarget=null;
+    /** @type {number|null} */ this.floorY=null;
+    this.followKey="";
+    /** @type {'flow'|'boxing'|null} */ this.conceptPose=null;
+    /** @type {Readonly<{stanceWidth:number,pelvisDrop:number,bodyYaw:number}>} */
+    this.poseOptions=Object.freeze({stanceWidth:1,pelvisDrop:0,bodyYaw:0});
     /** @type {(()=>void)|null} */ this.offDeviceLost=null;
   }
   /** @param {pc.AppBase} app @param {pc.Entity} worldRoot */
   create(app,worldRoot){
+    this.app=app;this.worldRoot=worldRoot;
     const device=app.graphicsDevice,onLost=()=>this.destroy();device.on("devicelost",onLost);app.on("destroy",onLost);this.offDeviceLost=()=>{device.off("devicelost",onLost);app.off("destroy",onLost);};
     const root=new pc.Entity("aero-ghost-visual-only",app);worldRoot.addChild(root);root.setLocalPosition(presentationOffset.x,presentationOffset.y,presentationOffset.z);root.setLocalScale(presentationScale,presentationScale,presentationScale);root.enabled=false;this.root=root;
-    const material=new pc.ShaderMaterial({uniqueName:"aero-ghost-rim-bands",attributes:{a_position:pc.SEMANTIC_POSITION,a_normal:pc.SEMANTIC_NORMAL},vertexGLSL:"attribute vec3 a_position;attribute vec3 a_normal;uniform mat4 matrix_model;uniform mat4 matrix_viewProjection;uniform mat3 matrix_normal;varying vec3 vWorld;varying vec3 vNormal;void main(){vec4 world=matrix_model*vec4(a_position,1.0);vWorld=world.xyz;vNormal=normalize(matrix_normal*a_normal);gl_Position=matrix_viewProjection*world;}",fragmentGLSL:"precision highp float;uniform vec3 view_position;uniform float u_opacity;uniform float u_bandSpacing;uniform float u_equipment;varying vec3 vWorld;varying vec3 vNormal;void main(){float facing=abs(dot(normalize(vNormal),normalize(view_position-vWorld)));float rim=pow(1.0-facing,1.4);float band=1.0-smoothstep(0.012,0.032,abs(fract(vWorld.y/u_bandSpacing+0.5)-0.5)*0.58);float signal=max(max(rim,band*0.9),u_equipment);gl_FragColor=vec4(mix(vec3(0.07,0.20,0.25),vec3(0.62,1.0,1.0),signal),u_opacity*(0.18+0.82*signal));}"});
-    material.blendType=pc.BLEND_NORMAL;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_BACK;material.setParameter("u_equipment",0);this.material=material;
+    const material=new pc.ShaderMaterial({uniqueName:"aero-ghost-rim-bands",attributes:{a_position:pc.SEMANTIC_POSITION,a_normal:pc.SEMANTIC_NORMAL},vertexGLSL:"attribute vec3 a_position;attribute vec3 a_normal;uniform mat4 matrix_model;uniform mat4 matrix_viewProjection;uniform mat3 matrix_normal;varying vec3 vWorld;varying vec3 vNormal;void main(){vec4 world=matrix_model*vec4(a_position,1.0);vWorld=world.xyz;vNormal=normalize(matrix_normal*a_normal);gl_Position=matrix_viewProjection*world;}",fragmentGLSL:"precision highp float;uniform vec3 view_position;uniform float u_opacity;uniform float u_bandSpacing;uniform float u_equipment;uniform float u_mask;varying vec3 vWorld;varying vec3 vNormal;void main(){if(u_mask>.5){gl_FragColor=vec4(1.0);return;}float facing=abs(dot(normalize(vNormal),normalize(view_position-vWorld)));float rim=pow(1.0-facing,1.4);float band=1.0-smoothstep(0.012,0.032,abs(fract(vWorld.y/u_bandSpacing+0.5)-0.5)*0.58);float signal=max(max(rim,band*0.9),u_equipment);gl_FragColor=vec4(mix(vec3(0.07,0.20,0.25),vec3(0.62,1.0,1.0),signal),u_opacity*(0.18+0.82*signal));}"});
+    material.blendType=pc.BLEND_NORMAL;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_BACK;material.setParameter("u_equipment",0);material.setParameter("u_mask",this.solidMask?1:0);material.depthWrite=this.solidMask;this.material=material;
     const sphere=pc.createSphere(app.graphicsDevice,{radius:.5,latitudeBands:6,longitudeBands:8}),cylinder=pc.createCylinder(app.graphicsDevice,{radius:.5,height:1,heightSegments:1,capSegments:8});
     this.meshes=[sphere,cylinder];
     /** @param {string} name @param {pc.Entity} parent @param {pc.Mesh} mesh */
@@ -56,7 +69,7 @@ export class GhostActor {
     // Same verified pose nodes, now bones only. No old visible mannequin in parallel.
     const names=["head","neck","torso","hips","left-thigh","left-shin","left-foot","right-thigh","right-shin","right-foot","left-upper-arm","left-forearm","left-hand","right-upper-arm","right-forearm","right-hand"];
     for(const name of names){const bone=new pc.Entity(`ghost-${name}`,app);root.addChild(bone);this.parts.push(bone);}
-    this.body=new GhostBodyRender(device,root,app);this.body.setStyle(this.style);this.body.setEffectTime(this.effectTimeMs);
+    this.body=new GhostBodyRender(device,root,app,this.surface);this.body.setStyle(this.style);this.body.setSolidMask(this.solidMask);this.body.setEffectTime(this.effectTimeMs);
     for(const role of ["left","right"]){const wrist=new pc.Entity(`ghost-${role}-equipment`,app);root.addChild(wrist);this.wrists.push(wrist);part(`ghost-${role}-hilt`,wrist,cylinder);part(`ghost-${role}-blade`,wrist,cylinder);part(`ghost-${role}-glove`,wrist,sphere);}
     // Thin held equipment needs a readable cyan core at assembly's 0.65 opacity cap.
     // Tools share one material/program; the skinned body has its own program.
@@ -69,41 +82,58 @@ export class GhostActor {
   /** @param {pc.AppBase} app @param {pc.Entity} worldRoot @param {GhostFrame} frame */
   setFrame(app,worldRoot,frame){
     if(frame.opacity===0){this.hide();return;}
+    const key=JSON.stringify([frame.mode,frame.rig,frame.stance,this.conceptPose]);
+    if(key!==this.followKey){this.resetFollow();this.floorY=null;this.followKey=key;}
+    this.currentFrame=frame;
+    this.applyFrame(app,worldRoot,frame);
+  }
+  /** Apply current inferred body state; head and equipment always use raw supplied data.
+   * @param {pc.AppBase} app @param {pc.Entity} worldRoot @param {GhostFrame} frame */
+  applyFrame(app,worldRoot,frame){
     if(!this.root)this.create(app,worldRoot);
     const root=/** @type {pc.Entity} */(this.root),material=/** @type {pc.ShaderMaterial} */(this.material),h=judgeToPresentationPoint(frame.head),x=h.x,y=h.y,z=frame.head.z;
     // Defaults are legacy/inferred, never measured camera anatomy. Calibration
     // scales the body, not the truthful controller anchors or equipment scale.
-    const rig=frame.rig??{eyeHeight:2.95,shoulderWidth:.78,armLength:1.13},s=rig.eyeHeight/2.95;
+    const rig=frame.rig??{eyeHeight:2.95,shoulderWidth:.78,armLength:1.13},s=rig.eyeHeight/2.95,profile=this.profile;
     const headQ=frame.head.orientation?new pc.Quat(frame.head.orientation.x,frame.head.orientation.y,frame.head.orientation.z,frame.head.orientation.w):new pc.Quat();
     const up=headQ.transformVector(pc.Vec3.UP),forward=headQ.transformVector(pc.Vec3.FORWARD);
     const facing=Math.hypot(forward.x,forward.z)>1e-6?Math.atan2(-forward.x,-forward.z):0;
-    const boxing=frame.mode==="boxing",lead=frame.stance==="southpaw"?1:-1;
-    const yaw=facing+(boxing?lead*.22:0),c=Math.cos(yaw),sn=Math.sin(yaw);
-    const offset=(origin,dx,dy,dz)=>[origin[0]+c*dx+sn*dz,origin[1]+dy,origin[2]-sn*dx+c*dz];
+    const boxing=(this.conceptPose??frame.mode)==="boxing",lead=frame.stance==="southpaw"?1:-1;
+    let targetYaw=facing+(boxing?lead*.22:0)+this.poseOptions.bodyYaw;
+    // Unwrap body yaw only. Never filter or rewrite the authoritative head quaternion.
+    if(this.bodyFollow){const previous=this.bodyFollow.position[7];while(targetYaw-previous>Math.PI)targetYaw-=Math.PI*2;while(targetYaw-previous<-Math.PI)targetYaw+=Math.PI*2;}
     const anchors=frame.equipmentPoses.map(p=>({...judgeToPresentationPoint(p.anchor),z:p.anchor.z}));
-    // Small spatial shoulder follow uses current hands, not wall-clock smoothing.
-    // It helps normal reach without chasing physically inconsistent controllers.
-    const followX=clampLean(((anchors[0].x/2+anchors[1].x/2)-x)/s)*s*.35;
-    const followZ=clampLean(((anchors[0].z/2+anchors[1].z/2)-z)/s)*s*.35;
-    const leanX=clampLean(x/s*.18+up.x*.18)*s,leanZ=clampLean((z-.2)/s*.25+up.z*.18)*s;
-    const chest=[x-leanX*.15+followX,y-.44*s,z-leanZ*.15+followZ];
+    const target=[x,y,z,
+      clampLean(((anchors[0].x/2+anchors[1].x/2)-x)/s)*s*.35,
+      clampLean(((anchors[0].z/2+anchors[1].z/2)-z)/s)*s*.35,
+      clampLean(x/s*.18+up.x*.18)*s,clampLean((z-.2)/s*.25+up.z*.18)*s,targetYaw];
+    this.followTarget=target;
+    // setFrame stages the target; ONLY current-song setEffectTime advances lag.
+    // Before the first clock (and in explicit concept diagnostics), use a snap.
+    const followed=this.conceptPose?target:(this.bodyFollow?.position??target);
+    const [followX,followZ,leanX,leanZ]=followed.slice(3,7),yaw=followed[7],c=Math.cos(yaw),sn=Math.sin(yaw);
+    const offset=(origin,...delta)=>{const [dx,dy,dz]=delta;return [origin[0]+c*dx+sn*dz,origin[1]+dy,origin[2]-sn*dx+c*dz];};
+    const bodyHead=[x,y,z].map((v,i)=>v+Math.max(-.22*s,Math.min(.22*s,followed[i]-v)));
+    const chest=[bodyHead[0]-leanX*.15+followX,bodyHead[1]-.44*s,bodyHead[2]-leanZ*.15+followZ];
     const trunkDirection=new pc.Vec3(-leanX*.70-followX,-.92*s,-leanZ*.70-followZ).normalize().toArray();
     const waist=chest.map((v,i)=>v+trunkDirection[i]*.92*s);
-    this.pose(0,[x,y,z],[.42*s,.52*s,.38*s]);this.parts[0].setLocalRotation(headQ);
+    this.pose(0,[x,y,z],[.42*s*profile.headWidth,.52*s*profile.headHeight,.38*s]);this.parts[0].setLocalRotation(headQ);
     this.limb(1,[x,y-.24*s,z],chest,.18*s);
-    this.limb(2,waist,chest,rig.shoulderWidth);this.parts[2].setLocalScale(rig.shoulderWidth/.78*.86,Math.hypot(...chest.map((v,i)=>v-waist[i])),.42*s);
+    this.limb(2,waist,chest,rig.shoulderWidth);this.parts[2].setLocalScale(rig.shoulderWidth/.78*.86*profile.chestWidth,Math.hypot(...chest.map((v,i)=>v-waist[i])),.42*s);
     this.parts[2].setLocalRotation(this.parts[2].getLocalRotation().clone().mul(new pc.Quat().setFromEulerAngles(0,yaw*180/Math.PI,0)));
-    const pelvis=[waist[0]-leanX*.15,waist[1]-.13*s,waist[2]-leanZ*.15];
-    this.pose(3,pelvis,[.74*s,.34*s,.44*s]);this.parts[3].setLocalEulerAngles(0,yaw*180/Math.PI,180);
+    const pelvis=[waist[0]-leanX*.15,waist[1]-(.13+this.poseOptions.pelvisDrop)*s,waist[2]-leanZ*.15];
+    this.pose(3,pelvis,[.74*s*profile.hipWidth,.34*s,.44*s]);this.parts[3].setLocalEulerAngles(0,yaw*180/Math.PI,180);
+    // The floor is cosmetic inference from the first calibrated pose, not tracked
+    // feet. Hold its Y during playback so lowering the head bends legs, not lifts feet.
+    if(this.floorY===null)this.floorY=y-rig.eyeHeight;
     const lengths={upper:rig.armLength*.58/1.13,lower:rig.armLength*.55/1.13};
     for(let side=0;side<2;side++){
       const sign=side===0?-1:1,stagger=boxing?(sign===lead?-.22:.22)*s:0;
-      // Fixed thigh/shin lengths and a small forward knee bend. No tracked feet.
-      const hip=offset(pelvis,sign*.20*s,-.10*s,stagger*.35);
-      const bend=boxing?.18:.22,spread=boxing?.045:.10;
-      const knee=offset(hip,sign*spread*s,-Math.sqrt(.64**2-spread**2-bend**2)*s,-bend*s);
-      const ankle=offset(knee,sign*spread*s,-Math.sqrt(.72**2-spread**2-(bend+stagger/s*.65)**2)*s,(bend+stagger/s*.65)*s);
-      this.limb(4+side*3,hip,knee,.25*s);this.limb(5+side*3,knee,ankle,.19*s);this.pose(6+side*3,offset(ankle,0,-.12*s,-.10*s),[.25*s,.20*s,.46*s]);this.parts[6+side*3].setLocalEulerAngles(0,yaw*180/Math.PI,0);
+      const localHip=[sign*.20*s,-.10*s,stagger*.35];
+      const ankleTarget=[sign*(boxing?.43:.55)*s*this.poseOptions.stanceWidth,this.floorY+.22*s-pelvis[1],stagger];
+      const solved=solveGhostLeg(localHip,ankleTarget,sign,{upper:.64*s,lower:.72*s});
+      const hip=offset(pelvis,...localHip),knee=offset(pelvis,...solved.knee),ankle=offset(pelvis,...solved.ankle);
+      this.limb(4+side*3,hip,knee,.25*s*profile.thighRadius);this.limb(5+side*3,knee,ankle,.19*s*profile.calfRadius);this.pose(6+side*3,offset(ankle,0,-.12*s,-.10*s),[.25*s,.20*s,.46*s]);this.parts[6+side*3].setLocalEulerAngles(0,yaw*180/Math.PI,0);
       const p=frame.equipmentPoses.find(p=>p.role===(side===0?"left_wrist":"right_wrist"));if(!p)continue;
       const anchor=judgeToPresentationPoint(p.anchor),shoulder=offset(chest,sign*rig.shoulderWidth/2,-.11*s,0);
       // Only inferred arm joints clamp. Impossible source anatomy may leave a gap;
@@ -112,10 +142,10 @@ export class GhostActor {
       // the grip, not the supplied tool root (XR deliberately offsets that root).
       const gripOffset=frame.mode==="flow"?new pc.Quat(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w).transformVector(new pc.Vec3(.09*p.scale,0,0)):pc.Vec3.ZERO;
       const target=[anchor.x+gripOffset.x,anchor.y+gripOffset.y,p.anchor.z+gripOffset.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
-      this.limb(10+side*3,shoulder,elbow,.18*s);this.limb(11+side*3,elbow,hand,.145*s);this.pose(12+side*3,target,[.18*s,.22*s,.18*s]);
+      this.limb(10+side*3,shoulder,elbow,.18*s*profile.armRadius);this.limb(11+side*3,elbow,hand,.145*s*profile.armRadius);this.pose(12+side*3,target,[.18*s*profile.armRadius,.22*s,.18*s*profile.armRadius]);
       this.parts[12+side*3].setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
       const wrist=this.wrists[side];wrist.setLocalPosition(anchor.x,anchor.y,p.anchor.z);wrist.setLocalScale(p.scale,p.scale,p.scale);wrist.setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
-      const start=16+side*3,hilt=this.parts[start],blade=this.parts[start+1],glove=this.parts[start+2];hilt.enabled=true;blade.enabled=frame.mode==="flow";glove.enabled=frame.mode==="boxing";
+      const start=16+side*3,hilt=this.parts[start],blade=this.parts[start+1],glove=this.parts[start+2];hilt.enabled=!this.solidMask||frame.mode==="boxing";blade.enabled=!this.solidMask&&frame.mode==="flow";glove.enabled=frame.mode==="boxing";
       hilt.setLocalPosition(.09,0,0);hilt.setLocalScale(.06,.18,.06);hilt.setLocalEulerAngles(0,0,-90);blade.setLocalPosition(.465,0,0);blade.setLocalScale(.048,.57,.048);blade.setLocalEulerAngles(0,0,-90);
       if(frame.mode==="boxing"){hilt.setLocalPosition(0,0,.20);hilt.setLocalScale(.32,.16,.32);hilt.setLocalEulerAngles(90,0,0);}
       glove.setLocalPosition(0,0,-.05);glove.setLocalScale(.48,.42,.58);
@@ -125,14 +155,63 @@ export class GhostActor {
   }
   /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'} style */
   setStyle(style){if(!["shader","particles"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}
+  /** Private anatomical fitting; rebuild only body buffers, never tools or tracking.
+   * @param {object} profile */
+  setBodyProfile(profile){
+    const normalized=normalizeGhostBodyProfile(profile);
+    if(JSON.stringify(normalized)===JSON.stringify(this.profile))return;
+    const surface=generateGhostBodySurface(normalized);
+    if(this.body&&this.root&&this.app){
+      const replacement=new GhostBodyRender(this.app.graphicsDevice,this.root,this.app,surface);
+      replacement.setStyle(this.style);replacement.setSolidMask(this.solidMask);replacement.setEffectTime(this.effectTimeMs);
+      this.body.destroy();this.body=replacement;
+    }
+    this.surface=surface;this.profile=normalized;this.resetFollow();
+    if(this.currentFrame&&this.app&&this.worldRoot)this.applyFrame(this.app,this.worldRoot,this.currentFrame);
+  }
+  /** Diagnostic stance only; caller supplies explicit head/wrist concept anchors.
+   * Never generates a recording, changes tools, or substitutes for original motion.
+   * @param {'flow'|'boxing'|null} mode
+   * @param {{stanceWidth?:number,pelvisDrop?:number,bodyYaw?:number}} [options] */
+  setConceptPose(mode,options={}){
+    if(mode!==null&&!["flow","boxing"].includes(mode))throw new TypeError("ghost_concept_pose_invalid");
+    const next={stanceWidth:1,pelvisDrop:0,bodyYaw:0},limits={stanceWidth:[.75,1.4],pelvisDrop:[-.2,.25],bodyYaw:[-Math.PI,Math.PI]};
+    if(!options||typeof options!=="object"||Array.isArray(options))throw new TypeError("ghost_concept_pose_invalid");
+    for(const [key,value] of Object.entries(options)){const range=limits[key];if(!range||typeof value!=="number"||!Number.isFinite(value)||value<range[0]||value>range[1]||mode===null)throw new TypeError("ghost_concept_pose_invalid");next[key]=value;}
+    this.conceptPose=mode;this.poseOptions=Object.freeze(next);this.resetFollow();this.floorY=null;
+    if(this.currentFrame&&this.app&&this.worldRoot)this.applyFrame(this.app,this.worldRoot,this.currentFrame);
+  }
+  /** Actual production triangles, white/opaque; Flow tools excluded, Boxing gloves included.
+   * @param {boolean} enabled */
+  setSolidMask(enabled){
+    if(typeof enabled!=="boolean")throw new TypeError("ghost_solid_mask_invalid");
+    this.solidMask=enabled;this.body?.setSolidMask(enabled);this.material?.setParameter("u_mask",enabled?1:0);
+    if(this.material)this.material.depthWrite=enabled;
+    if(this.currentFrame&&this.app&&this.worldRoot)this.applyFrame(this.app,this.worldRoot,this.currentFrame);
+  }
+  /** Explicit seek reset, including small forward scrubs indistinguishable from frame gaps. */
+  resetFollow(){this.bodyFollow=null;this.followTarget=null;}
   /** Concrete posed body handles for private studio framing, not diagnostic serialization. */
   get bodyEntity(){return this.body?.entity??null;}
   get bodyInstance(){return this.body?.instance??null;}
+  /** Actual production 16-bone WORLD matrices in palette order; world LBS is
+   * worldMatrix * surface.inverseBind. Includes the presentation root exactly once.
+   * These are posed fixtures/diagnostics, not anatomical acceptance by themselves. */
+  get boneWorldMatrices(){return this.parts.length<16?null:new Float32Array(this.parts.slice(0,16).flatMap(part=>Array.from(part.getWorldTransform().data)));}
   /** Absolute original song time; pause/seek is deterministic, no effect timer. @param {number} songMs */
-  setEffectTime(songMs){if(typeof songMs!=="number"||!Number.isFinite(songMs))throw new TypeError("ghost_effect_time_invalid");this.effectTimeMs=songMs;this.body?.setEffectTime(songMs);}
-  hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;}
-  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&this.style==="shader"?ghostBodySurface.indices.length/3:0,bodyPointCount:this.body&&this.style==="particles"?ghostBodySurface.points.positions.length/3:0,bodyVertexCount:this.body?(this.style==="shader"?ghostBodySurface.positions.length/3:ghostBodySurface.points.positions.length/3):0,bodyBoneCount:this.body?16:0,bodyTextureCount:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
-  destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.body?.destroy();this.body=null;this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];}
+  setEffectTime(songMs){
+    if(typeof songMs!=="number"||!Number.isFinite(songMs))throw new TypeError("ghost_effect_time_invalid");
+    this.effectTimeMs=songMs;
+    if(this.currentFrame&&this.app&&this.worldRoot){
+      if(!this.followTarget)this.applyFrame(this.app,this.worldRoot,this.currentFrame);
+      if(this.followTarget)this.bodyFollow=stepGhostSpring(this.conceptPose?null:this.bodyFollow,this.followTarget,songMs);
+      this.applyFrame(this.app,this.worldRoot,this.currentFrame);
+    }
+    this.body?.setEffectTime(songMs);
+  }
+  hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";}
+  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&(this.solidMask||this.style==="shader")?this.surface.indices.length/3:0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?16:0,bodyTextureCount:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
+  destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.body?.destroy();this.body=null;this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];this.app=null;this.worldRoot=null;}
   /** Host has already destroyed its graphics resources. Drop references only. */
-  forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.body=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;}
+  forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.body=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";this.app=null;this.worldRoot=null;}
 }

@@ -158,7 +158,9 @@ export class GhostActor {
       // the grip, not the supplied tool root (XR deliberately offsets that root).
       const gripOffset=frame.mode==="flow"?new pc.Quat(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w).transformVector(new pc.Vec3(.09*p.scale,0,0)):pc.Vec3.ZERO;
       const target=[anchor.x+gripOffset.x,anchor.y+gripOffset.y,p.anchor.z+gripOffset.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
-      this.limb(10+side*3,shoulder,elbow,.18*s*profile.armRadius);this.limb(11+side*3,elbow,hand,.145*s*profile.armRadius);this.pose(12+side*3,target,[.18*s*profile.armRadius,.22*s,.18*s*profile.armRadius]);
+      // Canonical bind widths already contain armRadius; apply rig scale only.
+      const bind=this.surface.bindMatrices,upperBind=(10+side*3)*16,lowerBind=upperBind+16;
+      this.limb(10+side*3,shoulder,elbow,Math.hypot(bind[upperBind],bind[upperBind+1],bind[upperBind+2])*s);this.limb(11+side*3,elbow,hand,Math.hypot(bind[lowerBind],bind[lowerBind+1],bind[lowerBind+2])*s);this.pose(12+side*3,target,[.18*s*profile.armRadius,.22*s,.18*s*profile.armRadius]);
       this.parts[12+side*3].setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
       const wrist=this.wrists[side];wrist.setLocalPosition(anchor.x,anchor.y,p.anchor.z);wrist.setLocalScale(p.scale,p.scale,p.scale);wrist.setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
       const start=16+side*3,hilt=this.parts[start],blade=this.parts[start+1],glove=this.parts[start+2];hilt.enabled=!this.solidMask||frame.mode==="boxing";blade.enabled=!this.solidMask&&frame.mode==="flow";glove.enabled=frame.mode==="boxing";

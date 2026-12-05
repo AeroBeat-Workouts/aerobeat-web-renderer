@@ -1,25 +1,25 @@
-# Grounded design legs and actual node scales
+# Grounded design legs and canonical runtime widths
 
-## Observed mismatch
+## Corrected calibration timeline
 
-The explicit design fixture derived ankle height from its chosen knee. Production GhostActor instead infers a floor once, solves fixed-length legs to that held floor, and aligns both leg frames with the foot. The fixture also used bind ellipsoid diameters as arm node widths, which differ from actual Actor widths. This correction changes fixture transforms, not body geometry or the camera.
+The design fixtures declare a canonical first calibration head2.95 with eyeHeight2.95. Production GhostActor143 infers floor0 from that first pose and HOLDS it. The later explicit Flow/Box heads3.0/3.10 do not recalibrate the floor. Both fixtures therefore target ankleY.22 and foot-centerY.10 at scale1. The earlier premise that those later heads were first calibration was incorrect and is superseded.
 
-## Existing production behavior reused
+The fixture injects the existing solveGhostLeg and retains .64/.72 legs. Knee spread and Flow knee Z are directional hints. Existing alignGhostLegFrames calls remain. The canonical hip stagger*.35 and foot offset[0,−.12,−.10] are used. Previous actual foot-center X/Z/yaw stay unchanged by absorbing the old extra±.07 footX into the ankle target. Unreachable design anchors diagnose failure rather than claim grounded feet.
 
-GhostActor108 defines legacy eyeHeight2.95 and scale=eyeHeight/2.95. At scale1, line143 infers floor=headY−2.95; line148 targets ankleY=floor+.22; line151 places the foot at ankle+[0,−.12,−.10]. A canonical first head2.95 gives floor0. Current fixture heads3.0/3.10 instead give floors.05/.15 and ankles.27/.37. Using floor0 for both current fixtures would not reproduce this inference.
+The optional fifth leg pole leaves default solver arithmetic and all original numerical baselines bit-exact. No new solver, facade, floor-search knob or profile was added.
 
-The fixture now injects solveGhostLeg from the existing browser pose alias. Knee spread and Flow knee Z remain directional hints. Existing .64/.72 lengths stay fixed. The same canonical hip offset uses ankle stagger*.35. Actual foot-center X/Z and yaw are preserved: the old extra±.07 footX offset is absorbed into the ankle target, leaving production foot offsetX0. Unreachable design targets reject instead of falsely claiming grounded feet. Existing browser calls to alignGhostLegFrames remain unchanged.
+## One canonical body in real runtime and fixtures
 
-Only the existing leg solver gains an optional fifth pole direction. Omitted/default behavior retains the original arithmetic and pole exactly. No new solver, facade, profile or knob was added.
+The former GhostActor arm widths .18/.145 differed from canonical bind widths approximately .192/.164. The approved correction removes those legacy widths from actual normal runtime, rather than shrinking the diagnostic canonical body to match them.
 
-## Profile scale correction
+GhostActor reads each profiled arm bind matrix's first-column norm and multiplies ONLY by rig scale s. Bind dimensions already contain armRadius. There is no second armRadius multiplier and no parallel anatomy table. Both actual Actor and fixture now use the same canonical widths. Existing calibrated .58/.55 arm lengths, raw head/controllers, hand transforms, materials and body mesh topology remain unchanged. The intended visual change is a wider rejected-body arm cross-section, including at profile1.
 
-Production upper-arm width is .18*armRadius, versus bind diameter .192*armRadius. Production forearm width is .145*armRadius, versus bind .164*armRadius. The fixture now uses those actual scales from the same normalized surface.profile. Other profile-driven node widths/depths and head/hip/foot/hand dimensions match actual Actor transforms. Neck and torso Y lengths still depend on their explicit fixture endpoints; this is not a claim that the entire fixture reproduces production pose inference.
+Other profile-driven node dimensions already match. Neck and torso Y lengths remain dependent on their explicit fixture endpoints; this does not claim that the whole design fixture reproduces production pose inference.
 
-## Validation and handoff
+## Tests and physical reach
 
-Full renderer/type/JSDoc/whitespace checks pass. Sixteen leg tests retain all original numerical baselines and add 4,000 default-pole exact comparisons, hint direction, fixed lengths, finite extremes, fallback and invalid inputs. Existing arm bit-exact checks remain passing.
+Full renderer/type/JSDoc/whitespace checks pass. Twenty-three actual Actor follow tests include new Flow/Box checks at rig scale1/1.2: default and armRadius1.4 widths equal profiled bind width*s, growth is1.4 rather than1.96, and calibrated lengths/raw anchors remain unchanged. Both modes explicitly stage neutral head2.95 first, then elevated heads3.0/3.10; floor remains0. Original leg/arm numerical baselines stay bit-exact.
 
-Actual pure-fixture checks cover defaults, Best54, hipHeight1.3, Best56 and a combined non1 profile in both modes: 20 legs and 20 arms retain their fixed lengths, feet stay on the same inferred floor while pelvis/knee hints change, and actual skin buffers remain finite. Head/wrist matrices are bit-identical to the prior committed fixture. Foot X/Z and yaw are unchanged. Comparing against a real GhostActor on NullGraphicsDevice gives maximum profile scale error5.12e-8 WU, excluding the intentionally pose-dependent neck/torso Y lengths; maximum limb matrix length error2.48e-8 WU.
+A held floor exposes old unphysical fixture inputs. Best54/hip1.3 Flow is reachable; their Box pelvis1.555 with footX±.77 is just beyond fixed-length reach. Best56 Flow pelvis1.6 also exceeds reach. With current targets, approximate allowed maxima are Box pelvis1.55478 and Best56 Flow pelvis1.5883. Parent chooses reachable existing pose values; the fixture does not silently move feet, lift the floor or stretch limbs. The historical default Box pelvis1.59 also requires a reachable pose choice before a floor0 Box render.
 
-The actual private fixture Vite entry builds into a separate temporary output. Parent owns assembly checkpoint, new renderer pin and the next actual GPU pair. No browser, hardware, new IoU or accepted-profile runtime adoption is claimed here.
+The actual private Vite entry builds into a separate temporary output. Parent owns assembly checkpoint, renderer pin, actual GPU pair and affected normal Play rerun. No browser, hardware, new IoU or accepted-profile runtime adoption is claimed here.

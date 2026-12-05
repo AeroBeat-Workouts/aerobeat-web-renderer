@@ -264,6 +264,40 @@ try {
       authoritative(actor, frame(mode));
     });
   }
+  for(const mode of /** @type {const} */ (["flow","boxing"])){
+    for(const s of [1,1.2]){
+      test(`${mode}: canonical bind arm widths scale once with profile and rig ${s}`, actor=>{
+        const input=frame(mode);
+        input.rig={eyeHeight:2.95*s,shoulderWidth:.78*s,armLength:1.13*s};
+        stage(actor,input); authoritative(actor,input);
+        const original=[10,11,13,14].map(i=>actor.parts[i].getLocalScale().x);
+        for(const radius of [1,1.4]){
+          actor.setBodyProfile({armRadius:radius});stage(actor,input);authoritative(actor,input);
+          for(const [k,i] of [10,11,13,14].entries()){
+            const bindWidth=Math.hypot(...actor.surface.bindMatrices.slice(i*16,i*16+3));
+            const scale=actor.parts[i].getLocalScale();
+            near(scale.x,bindWidth*s,"actual arm X width equals profiled canonical bind width times rig scale");
+            near(scale.z,bindWidth*s,"actual arm Z width equals profiled canonical bind width times rig scale");
+            near(scale.x/original[k],radius,"armRadius multiplies width once, not squared");
+            const expectedLength=input.rig.armLength*(i===10||i===13 ? .58 : .55)/1.13;
+            near(scale.y,expectedLength,"canonical transverse width correction preserves calibrated arm length");
+          }
+        }
+      });
+    }
+    test(`${mode}: first neutral head calibrates floor0 and later raised head never rebases it`, actor=>{
+      const neutral=frame(mode);neutral.head.orientation={x:0,y:0,z:0,w:1};
+      stage(actor,neutral);actor.setEffectTime(1000);authoritative(actor,neutral);
+      near(actor.floorY??NaN,0,"first head2.95 minus eyeHeight2.95 establishes floor0");
+      const current=structuredClone(neutral);current.head.y=mode==="flow"?3:3.1;
+      assert.deepEqual(current.rig,neutral.rig);assert.equal(current.mode,neutral.mode);
+      assert.ok(current.head.y-current.rig.eyeHeight>0,"raised head would expose accidental floor recalibration");
+      stage(actor,current);actor.setEffectTime(1016);authoritative(actor,current);
+      near(actor.floorY??NaN,0,"held floor remains0 after current observed head pose");
+      for(let ms=1032;ms<=1416;ms+=16){stage(actor,current);actor.setEffectTime(ms);}
+      near(actor.floorY??NaN,0,"held floor remains0 after cosmetic follow settles");authoritative(actor,current);
+    });
+  }
   test("neutral neck skin retains its bind width and never reverses during crouch lag", actor => {
     const input = frame(); input.head.orientation = {x:0,y:0,z:0,w:1};
     input.equipmentPoses = input.equipmentPoses.map(p => createResolvedEquipmentPose({...p,anchor:{...p.anchor,z:.2}}));

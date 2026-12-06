@@ -1,20 +1,12 @@
 // @ts-check
 import * as pc from 'playcanvas';
-import { paintTransitionSign, transitionPalettes } from './transition-sign-art.js';
+import { paintTransitionSign, transitionSignFrameGeometry } from '@aerobeat/web-ui/transition-signs';
 import { sampleTransitionCue } from './transition-cue-model.js';
 
-/** Source-local prism frame, identical radii/faces/colours to V6. One merged mesh. @param {pc.GraphicsDevice} device @param {'aqua'|'winter'|'newyear'} theme */
+/** Thin engine adapter; shared geometry already contains final-tint LINEAR colours. @param {pc.GraphicsDevice} device @param {'aqua'|'winter'|'newyear'} theme */
 function frameMesh(device,theme){
- const palette=transitionPalettes[theme],n=theme==='winter'?6:theme==='newyear'?4:72,rotation=theme==='winter'?Math.PI/6:0;
- /** @type {number[]} */ const vertices=[];/** @type {number[]} */const colors=[];
- const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
- const tint=(c,f)=>c.map(x=>x*f);
- // V6 shades display/sRGB values. Decode only the FINAL tint for the engine's
- // linear emissive vertex input; its camera gamma then restores those shades.
- const triangle=(a,b,c,color)=>{const linear=new pc.Color(color[0],color[1],color[2]).linear();for(const p of [a,b,c]){vertices.push(...p);colors.push(linear.r,linear.g,linear.b,1);}};
- const prism=(r,z,depth,color)=>{const face=zz=>Array.from({length:n},(_,i)=>{const x=r*Math.sin(i*2*Math.PI/n),y=r*Math.cos(i*2*Math.PI/n);return [Math.cos(rotation)*x-Math.sin(rotation)*y,Math.sin(rotation)*x+Math.cos(rotation)*y,zz];});const front=face(z+depth/2),back=face(z-depth/2);for(let i=1;i<n-1;i++){triangle(front[0],front[i],front[i+1],color);triangle(back[0],back[i+1],back[i],tint(color,.6));}for(let i=0;i<n;i++){const j=(i+1)%n;triangle(front[i],back[i],back[j],tint(color,.48));triangle(front[i],back[j],front[j],tint(color,.48));}};
- prism(4.2,-.8,.65,tint(rgb(palette[0]),.65));prism(3.93,-.42,.12,rgb(palette[2]));prism(3.72,-.33,.04,tint(rgb(palette[0]),.3));prism(3.64,-.29,.04,rgb(palette[2]));
- const mesh=new pc.Mesh(device);mesh.setPositions(vertices);mesh.setColors(colors);mesh.update(pc.PRIMITIVE_TRIANGLES);return mesh;
+ const {positions,colors}=transitionSignFrameGeometry(theme);
+ const mesh=new pc.Mesh(device);mesh.setPositions(positions);mesh.setColors(colors);mesh.update(pc.PRIMITIVE_TRIANGLES);return mesh;
 }
 
 /** One world-space sign. No timers, SDK dispatch, camera movement, or hidden rAF. */

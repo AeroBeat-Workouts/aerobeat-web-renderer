@@ -2,6 +2,10 @@
 
 Source design: approved V6, assembly commit `8a155b34addeed0f83d73dd136da327bb2fb1fff`, approved2026-12-04. Owning renderer Bead `aerobeat-web-renderer-sve`. Parent engine plan and actual fidelity evidence live in the assembly repository. This document is source parity, not a browser, performance or physical headset verdict.
 
+## Shared ownership (December 6 migration)
+
+The single art/model/frame owner is now `@aerobeat/web-ui/transition-signs`, an engine-free public leaf. Renderer-local `transition-sign-art.js` and `transition-cue-model.js` preserve their existing exports and type aliases through compatibility re-exports. `TransitionSignComponent` creates the native mesh from the leaf's exact ordered xyz positions and already-linear rgba colors; it must not apply a second gamma conversion. Native materials, texture uploads, placement, timing and teardown remain here unchanged. Importing the web-ui root is forbidden on this renderer path because web-ui also consumes renderer elsewhere. The normal local-file dependency graph is installed and built as part of this migration; no duplicate art implementation or alternate sign renderer is retained.
+
 ## Assembly hook
 
 ```js

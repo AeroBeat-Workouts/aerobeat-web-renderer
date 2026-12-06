@@ -358,3 +358,68 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   renderer.xr=null;renderer.destroy();
   console.log("m5ix.22 gameplay theme (validation, precedence, describe, appearanceColor ignored) and VR track join geometry (Flow/Boxing, no-ramp, guidance/timing clipping) passed.");
 }
+
+// Public presentation-only toggle: real pooled Entity enable state and real
+// acquireFeedbackEntity/updateSceneObjects, without a browser/graphics device.
+{
+  const renderer=createAeroPlayCanvasRenderer(),other=createAeroPlayCanvasRenderer();
+  assert.equal(renderer.getSnapshot().feedbackTextVisible,true,"native words default visible per instance");
+  for(const bad of[undefined,null,0,1,"false",{},[]])assert.throws(()=>renderer.setFeedbackTextVisible(bad),/must be boolean/);
+  assert.equal(renderer.getSnapshot().feedbackTextVisible,true,"invalid values reject atomically");
+  const frame={presentation:"flow",nowMs:1000,targets:[{...target("word",5),judgement:"hit",tier:"great",feedbackProgress:0}]};
+  const model=renderer.renderGameplayFrame(frame).model,words=model.objects.filter(object=>object.kind==="feedback");
+  assert.equal(words.length,1);
+  renderer.setFeedbackTextVisible(false);
+  assert.deepEqual(renderer.renderGameplayFrame(frame).model,model,"all model data, feedback, notes, removal and floor stay unchanged");
+  assert.equal(other.getSnapshot().feedbackTextVisible,true,"instances do not share visibility");
+  renderer.setFeedbackTextVisible(true);
+  // Only graphics-bound allocation/texture and hazard drawing are replaced;
+  // the production word staging, material setup and public setter run intact.
+  renderer.app={renderNextFrame:false};
+  renderer.gameplayLaneRoot=new pc.Entity("visibility-fixture");
+  renderer.gameplayLaneRoot._onHierarchyStateChanged(true); // same active-root state established by Application
+  renderer.makeDetachedEntity=()=>new pc.Entity("feedback-quad");
+  let textures=0,hazards=0,acquires=0;
+  renderer.feedbackTextureFor=()=>{textures++;return{width:96,height:32};};
+  renderer.worldScaleForCssPx=()=>1;
+  renderer.cameraInWorldRoot=()=>null;
+  renderer.applyHazardGlow=()=>{hazards++;};
+  const acquire=renderer.acquireFeedbackEntity.bind(renderer);
+  renderer.acquireFeedbackEntity=(index,object)=>{acquires++;return acquire(index,object);};
+  const orders=new Map();renderer.applyDrawOrder=(entity,order)=>orders.set(entity,order);
+  renderer.manualTick=()=>{throw new Error("visibility must not tick clocks");};
+  renderer.updateSceneObjects(words,model.guidance);
+  const root=renderer.feedbackPool[0].root;
+  assert.equal(root.enabled,true);assert.equal(acquires,1);assert.equal(textures,1);
+  const order=orders.get(root),clock={frames:renderer.frameCount,draws:renderer.drawCount,model:renderer.lastModel};
+  const otherEntity=new pc.Entity("unchanged-note-glove-or-effect");renderer.gameplayRoot.addChild(otherEntity);renderer.pool.push(otherEntity);
+  const before={acquires,textures,hazards};
+  renderer.setFeedbackTextVisible(false);
+  assert.equal(root.enabled,false,"already-staged word disappears without another gameplay frame");
+  assert.equal(otherEntity.enabled,true,"setter touches no nonword entity");
+  assert.equal(renderer.app.renderNextFrame,true,"paused scene requests a redraw, not a tick");
+  assert.deepEqual({acquires,textures,hazards},before,"hiding does not restage anything");
+  renderer.setFeedbackTextVisible(true);
+  assert.equal(root.enabled,true,"true restores the paused word immediately");assert.equal(orders.get(root),order);
+  assert.equal(hazards,before.hazards,"restoring does not restage hazards or the scene");
+  renderer.setFeedbackTextVisible(false);
+  const hiddenBefore={acquires,textures};
+  const nextWords=words.map(object=>({...object,id:"new-word",feedback:{...object.feedback,text:"Good"}}));
+  renderer.updateSceneObjects(nextWords,model.guidance);
+  assert.deepEqual({acquires,textures},hiddenBefore,"hidden frames never acquire glyphs or stage new text textures");
+  assert.equal(root.enabled,false);
+  renderer.setFeedbackTextVisible(true);
+  assert.equal(root.enabled,true);assert.equal(root.name,"new-word");assert.equal(renderer.feedbackPool[0].text,"Good","restore uses latest hidden frame, not the old paused word");
+  assert.deepEqual({frames:renderer.frameCount,draws:renderer.drawCount,model:renderer.lastModel},clock,"toggle never advances gameplay/render counters or rebuilds the model");
+  renderer.setFeedbackTextVisible(false);renderer.updateSceneObjects([],model.guidance);renderer.setFeedbackTextVisible(true);
+  assert.equal(root.enabled,false,"empty latest frame cannot resurrect a word");
+  renderer.updateSceneObjects(words,model.guidance);renderer.setFeedbackTextVisible(false);renderer.clearSceneObjects();renderer.setFeedbackTextVisible(true);
+  assert.equal(root.enabled,false,"cleared scene cannot resurrect cached words");
+  renderer.setFeedbackTextVisible(false);renderer.forgetHostedWorld();renderer.setFeedbackTextVisible(true);
+  assert.equal(renderer.feedbackTextFrame.length,0,"host teardown forgets cached words");
+  const idle=renderer.createFeedbackGlyph.bind(renderer); // fresh pool roots are inactive until actually staged
+  renderer.gameplayLaneRoot=new pc.Entity("fresh-world");assert.equal(idle().root.enabled,false);
+  renderer.app=null;renderer.destroy();other.destroy();
+  assert.doesNotThrow(()=>renderer.setFeedbackTextVisible(false),"valid calls on destroyed instances are safe no-ops");
+  console.log("Feedback text visibility: default, strict input, immediate paused hide/restore, latest hidden frame, stage gate, instance isolation, clear/teardown and unchanged model/clocks passed (source-only).");
+}

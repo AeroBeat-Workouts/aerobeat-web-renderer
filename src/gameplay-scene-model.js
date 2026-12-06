@@ -36,7 +36,7 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{elapsedMs:number,durationMs:number,progress:number}} AeroRemovalVisual */
 /** @typedef {{id:string,kind:"icon"|"obstacle"|"cell"|"lane"|"track"|"track_ramp"|"timing"|"shadow"|"feedback"|"guidance_band"|"aftermath"|"hazard_glow"|"tolerance_cone"|"collider_square"|"collider_volume"|"wrist_bomb_collider",role:AeroVisualRole,targetId:string|null,position:AeroWorldPosition,scale:AeroWorldScale,rotationZRad:number,alpha:number,iconId:string|null,assetId:string|null,appearanceColor:string|null,state:AeroSceneTargetState|null,transparent:boolean,intervalStartMs:number|null,intervalEndMs:number|null,sortDepth:number,renderOrder:number,guardPairKey:string|null,guardPairIndex:number|null,removal:AeroRemovalVisual|null,feedback:AeroFeedbackVisual|null,aftermath?:AeroAftermathVisual|AeroHazardGlowVisual|AeroToleranceConeVisual|AeroColliderSquareVisual|null,kneeHand?:"left"|"right",kneeTrailPoints?:readonly AeroWorldPosition[],shape?:"capsule"|"cylinder",capsule?:Readonly<{start:AeroWorldPosition,end:AeroWorldPosition,radius:number,orientation:import("@aerobeat/web-contracts/equipment-pose-contracts").AeroQuaternion}>,ramp?:AeroTrackRampVisual}} AeroGameplaySceneObject */
 /** VR track join ramp (m5ix.22), presentation world units: a planar strip from the track's near end (z = nearZ, y = topY, width topWidth) down to the theme floor's north edge (z = edgeZ, y = bottomY, width bottomWidth), centred on x = 0. @typedef {Readonly<{nearZ:number,edgeZ:number,topY:number,bottomY:number,topWidth:number,bottomWidth:number}>} AeroTrackRampVisual */
-/** Renderer-internal frame field the facade injects while XR is presenting with a known theme floor: the track's near end moves to `nearZ` (may be negative) and, when the floor is below the track surface, a ramp runs down to the floor edge at `edgeZ`/`floorTopY` with bottom width `joinWidth`. @typedef {Readonly<{nearZ:number,edgeZ:number,floorTopY:number,joinWidth:number}>} AeroXrTrackJoinFrame */
+/** Renderer-internal frame field injected for a known XR floor. The full-width track ends under the platform centre at `nearZ`, beyond the front tangent `edgeZ`, with glass/ground marks below the true `floorTopY`. `joinWidth` describes full track width, never a taper. @typedef {Readonly<{nearZ:number,edgeZ:number,floorTopY:number,trackY:number,joinWidth:number}>} AeroXrTrackJoinFrame */
 /** Closed-form aftermath pose for one icon entity. 0.0.59 B14: the corpse has ONE phase — an uninterrupted fall off-screen — so `settleMs` is the off-screen crossing time and `phase` is always "flight". 0.0.63 D5: slice halves retain scored `sliceT` (0..1) only as metadata; the visible seam ignores it. @typedef {{targetId:string,family:AeroAftermathFamily,elapsedMs:number,settleMs:number,phase:"flight",sliceSign:1|-1|null,offsetXWU:number,sliceT?:number,shape?:"arrow"|"orb"}} AeroAftermathVisual */
 /** Presentation-only full-viewport hazard glow; no coordinates or event internals. @typedef {{present:boolean,activeCount:number,intensity:number,rampMs:number,decayMs:number}} AeroHazardGlowVisual */
 /** 0.0.53 W2: presentation-only summary of the two debug-visibility overlays (tolerance cones + collider squares). @typedef {{visibleToleranceRange:boolean,visibleColliderRadius:boolean,colliderRadius:number,directionToleranceDegrees:number,coneCount:number,squareCount:number}} AeroColliderOverlayVisual */
@@ -99,31 +99,32 @@ const HAZARD_GLOW_COLOR="#e5484d";
  * a gray wash. Will be locked after Derrick signs off the contact sheet.
  */
 export const AFTERMATH_CORPSE_DESATURATION=0.92;
-/** Width (WU) of the pinned track GLB: its glass spans X ±2.1. The VR join ramp starts at this width. */
+/** Full width (WU) of the pinned track GLB: its glass spans X ±2.1, including beneath the VR platform. */
 export const TRACK_WIDTH_WU=4.2;
-/** Slope of the VR track join ramp down to the theme floor (degrees). */
+/** Historical diagnostic export; VR no longer produces a join ramp. */
 export const TRACK_JOIN_RAMP_DEGREES=35;
+/** Keep glass above the reference-floor sea/land, but below the raised platform cap (metres). */
+const XR_TRACK_REFERENCE_CLEARANCE_M=.001;
 /** 0.0.52 W1-C: closed-form hit-success aftermath launch velocities (WU/s, gravity −9.8). Hooks are stored without the X sign; the hand signs it toward center (left hand +X, right hand −X). */
 function aftermathLaunchVelocities(){return Object.freeze({straight:Object.freeze({x:0,y:.5,z:-4}),hook:Object.freeze({x:1.2,y:.3,z:-3}),uppercut:Object.freeze({x:0,y:2.2,z:-2.5}),guardBonk:Object.freeze({x:0,y:.2,z:-.5}),flowNote:Object.freeze({x:0,y:.4,z:-2})});}
 const CANONICAL_WORLD_UNITS_PER_MS=.006,REMOVAL_MS=80,MISS_EXPIRY_MS=350,FEEDBACK_HOLD_MS=180,FEEDBACK_FADE_MS=170,MAX_FEEDBACK=4,MAX_SONG_GUIDANCE_BANDS=64,MAX_TARGET_ARRIVAL_BANDS=24,MAX_GUIDANCE_CONTINUATION_BANDS=16,MAX_GUIDANCE_BEAT_TIMESTAMPS=512,TIMING_TILE_PITCH=.36,TIMING_TILE_GAP=.025,TRACK_SURFACE_Y=gameplayWorldGrid.floorY-.08,SURFACE_BIAS=.006,SHADOW_ALPHA=.3,SHADOW_COLOR="#11141a",MISS_COLOR="#2a3038",MISS_HEIGHT_CSS_PX=42,GREAT_HEIGHT_CSS_PX=48,GOOD_HEIGHT_CSS_PX=44,SHAKE_AMPLITUDE=.18,SHAKE_CYCLES=9,BOUNCE_AMPLITUDE=.2;
 /** Track glass top surface (presentation Y). */
 export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
 /**
- * VR track join geometry (m5ix.22). Presentation space (WU) puts the body centre line at x = 0 and the body centre at
- * z = hitPlaneDistanceM × scale; reference y = 0 is at presentation y = rig.position.y. The theme floor's north edge
- * (along facing, bearing 0) is therefore at z = (hitPlaneDistanceM − radius) × scale and its top at
- * y = rig.position.y + topHeight × scale. The track surface (y = gameplayTrackSurfaceY) runs down a 35° ramp to that
- * edge; when the floor is not below the track the flat track simply extends to the edge. Returns null without a floor
- * or a rig hit-plane distance.
+ * Floor-relative VR substrate. Presentation space (WU) puts the body/platform centre at x = 0,
+ * z = hitPlaneDistanceM × scale. The unchanged full-width track ends underneath that centre, not at the
+ * circle's front tangent. Its glass and ground bands sit just below the true theme floor top, independent
+ * of shoulder height or mode cell scale. No ramp or theme-join width changes the track. Legacy ramp
+ * diagnostic fields remain zero; edgeZ still reports the physical front tangent. Returns null without a
+ * floor or a rig hit-plane distance.
  * @param {Readonly<{radius:number,topHeight:number,trackJoin:Readonly<{bearing:number,width:number}>}>|null} floor Metres.
  * @param {Readonly<{position:Readonly<{x:number,y:number,z:number}>,yawDegrees:number,scale:number,hitPlaneDistanceM?:number}>|null} rig
  * @returns {Readonly<{edgeZ:number,nearZ:number,floorTopY:number,trackY:number,rampRunWU:number,rampDropWU:number,joinWidthWU:number,joinWidthM:number,radiusM:number,topHeightM:number,hitPlaneDistanceM:number,scale:number}>|null}
  */
 export function xrTrackJoinGeometry(floor,rig){
   if(!floor||!rig||typeof rig.hitPlaneDistanceM!=="number"||!Number.isFinite(rig.hitPlaneDistanceM))return null;
-  const s=rig.scale,edgeZ=(rig.hitPlaneDistanceM-floor.radius)*s,floorTopY=rig.position.y+floor.topHeight*s,trackY=TRACK_SURFACE_Y;
-  const drop=trackY-floorTopY,run=drop>0?drop/Math.tan(TRACK_JOIN_RAMP_DEGREES*Math.PI/180):0;
-  return Object.freeze({edgeZ,nearZ:edgeZ-run,floorTopY,trackY,rampRunWU:run,rampDropWU:Math.max(0,drop),joinWidthWU:floor.trackJoin.width*s,joinWidthM:floor.trackJoin.width,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
+  const s=rig.scale,edgeZ=(rig.hitPlaneDistanceM-floor.radius)*s,floorTopY=rig.position.y+floor.topHeight*s,trackY=Math.min(rig.position.y+XR_TRACK_REFERENCE_CLEARANCE_M*s,floorTopY-XR_TRACK_REFERENCE_CLEARANCE_M*s);
+  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:TRACK_WIDTH_WU,joinWidthM:TRACK_WIDTH_WU/s,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
 }
 /** Legacy pure equipment-projection math only: active rendering uses the native directional
  *   shadow catcher, and neither equipment nor beats emit fake ground-shadow objects. */
@@ -203,8 +204,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   /** @type {AeroGameplaySceneObject[]} */ const objects=[];
   /** @type {AeroGameplaySceneObject[]} */ const feedback=[];
   /** @type {string[]} */ const culled=[];
-  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4);
-  if(frame.xrTrackJoin)addTrackJoinRamp(objects,frame.xrTrackJoin);
+  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame));
   if(frame.colliderSettings===undefined)addTimingTiles(objects,frame,segments,tuning,presentationConfig,reach);
   const anchors=colliderSettings.colliderVisible||visibleWristObstacleRadius?normalizeEquipmentColliderAnchors(frame.equipmentColliderAnchors):{left:null,right:null};
   const equipmentPoses=normalizeColliderPoses(frame.equipmentColliderPoses,frame.presentation==="flow"?"flow":"boxing");
@@ -299,25 +299,22 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   });
 }
 
-/** Place one native, unscaled 72-WU canonical GLB with its near edge at the frame extension. @param {AeroGameplaySceneObject[]} objects */
-function addTrack(objects,extension){
+/** Glass surface only; actor coordinates do not use it. @param {AeroGameplayFrame} frame */
+function trackSurfaceY(frame){return frame.xrTrackJoin?.trackY??TRACK_SURFACE_Y;}
+/** Ground marks stay above glass where possible, but their tops must stay below the opaque cap. @param {AeroGameplayFrame} frame @param {number} offset @param {number} halfHeight */
+function groundMarkY(frame,offset,halfHeight){const y=trackSurfaceY(frame)+offset;return frame.xrTrackJoin?Math.min(y,frame.xrTrackJoin.floorTopY-SURFACE_BIAS-halfHeight):y;}
+/** Place one native, unscaled 72-WU canonical GLB. @param {AeroGameplaySceneObject[]} objects @param {number} extension @param {number} surfaceY */
+function addTrack(objects,extension,surfaceY){
   const z=extension-36;
-  objects.push(sceneObject("track-0","track","neutral",null,{x:0,y:gameplayWorldGrid.floorY-0.08,z},{x:1,y:1,z:1},null,ASSET.track,0,1,null,false,false,null,null,z,24,null,null,null));
-}
-/** VR (m5ix.22): the ramp from the track's near end down to the theme floor's north edge; none when the floor is not below the track surface (the flat track then runs straight to the edge). @param {AeroGameplaySceneObject[]} objects @param {AeroXrTrackJoinFrame} join */
-function addTrackJoinRamp(objects,join){
-  if(!(join.edgeZ>join.nearZ)||!(TRACK_SURFACE_Y>join.floorTopY))return;
-  const ramp=Object.freeze({nearZ:join.nearZ,edgeZ:join.edgeZ,topY:TRACK_SURFACE_Y,bottomY:join.floorTopY,topWidth:TRACK_WIDTH_WU,bottomWidth:join.joinWidth});
-  const z=(join.nearZ+join.edgeZ)/2;
-  objects.push(Object.freeze({...sceneObject("track-join-ramp","track_ramp","neutral",null,{x:0,y:(TRACK_SURFACE_Y+join.floorTopY)/2,z},{x:1,y:1,z:1},null,null,0,1,null,false,true,null,null,z,24,null,null,null),ramp}));
+  objects.push(sceneObject("track-0","track","neutral",null,{x:0,y:surfaceY,z},{x:1,y:1,z:1},null,ASSET.track,0,1,null,false,false,null,null,z,24,null,null,null));
 }
 /** @param {unknown} value */
 function isValidXrTrackJoin(value){
   if(value===null||typeof value!=="object"||Array.isArray(value))return false;
-  const keys=Reflect.ownKeys(value),expected=["nearZ","edgeZ","floorTopY","joinWidth"];
+  const keys=Reflect.ownKeys(value),expected=["nearZ","edgeZ","floorTopY","trackY","joinWidth"];
   if(keys.length!==expected.length||!expected.every((key)=>keys.includes(key)))return false;
   const read=(key)=>{const descriptor=Object.getOwnPropertyDescriptor(value,key);return descriptor&&"value" in descriptor?descriptor.value:undefined;};
-  return expected.every((key)=>typeof read(key)==="number"&&Number.isFinite(read(key)))&&read("joinWidth")>0&&read("nearZ")<=read("edgeZ");
+  return expected.every((key)=>typeof read(key)==="number"&&Number.isFinite(read(key)))&&read("joinWidth")>0&&read("nearZ")>=read("edgeZ")&&read("trackY")<read("floorTopY");
 }
 /** @typedef {Readonly<{topRowReachWU:number,bottomRowReachWU:number}>} AeroFrameRowReach */
 /** Row-reach fractions for the `boxing_collider` presentation: reach rows 0/1/2 render at the shared `boxingColliderRowY` world Y. */
@@ -338,7 +335,7 @@ function addTimingTiles(objects,frame,segments,tuning,config,reach){
   const nearLimit=frame.xrTrackJoin?.nearZ??Infinity;
   const boxing=frame.presentation==="boxing_lanes"||frame.presentation==="boxing_collider";
   const lanes=boxing?boxingLanes(config):gameplayWorldGrid.columnX.map((x)=>({x,width:GAMEPLAY_CELL_SIZE}));
-  for(const segment of segments){let tileIndex=0;for(let cursor=segment.startZ;cursor<segment.endZ-1e-12;cursor+=TIMING_TILE_PITCH){const end=Math.min(segment.endZ,cursor+TIMING_TILE_PITCH),first=tileIndex===0,last=end>=segment.endZ-1e-12,visibleStart=cursor+(first?0:TIMING_TILE_GAP/2),visibleEnd=Math.min(nearLimit,end-(last?0:TIMING_TILE_GAP/2)),depth=visibleEnd-visibleStart;if(depth<=0)continue;for(const [laneIndex,lane] of lanes.entries())objects.push(sceneObject(`timing-${segment.name}-${tileIndex}-${laneIndex}`,"timing","neutral",null,{x:lane.x,y:TRACK_SURFACE_Y+SURFACE_BIAS,z:(visibleStart+visibleEnd)/2},{x:lane.width,y:.008,z:depth},null,null,0,segment.alpha,null,false,true,null,null,(visibleStart+visibleEnd)/2,15,null,null,null,null,segment.color));tileIndex+=1;}}
+  for(const segment of segments){let tileIndex=0;for(let cursor=segment.startZ;cursor<segment.endZ-1e-12;cursor+=TIMING_TILE_PITCH){const end=Math.min(segment.endZ,cursor+TIMING_TILE_PITCH),first=tileIndex===0,last=end>=segment.endZ-1e-12,visibleStart=cursor+(first?0:TIMING_TILE_GAP/2),visibleEnd=Math.min(nearLimit,end-(last?0:TIMING_TILE_GAP/2)),depth=visibleEnd-visibleStart;if(depth<=0)continue;for(const [laneIndex,lane] of lanes.entries())objects.push(sceneObject(`timing-${segment.name}-${tileIndex}-${laneIndex}`,"timing","neutral",null,{x:lane.x,y:groundMarkY(frame,SURFACE_BIAS,.004),z:(visibleStart+visibleEnd)/2},{x:lane.width,y:.008,z:depth},null,null,0,segment.alpha,null,false,true,null,null,(visibleStart+visibleEnd)/2,15,null,null,null,null,segment.color));tileIndex+=1;}}
 }
 /** Grid tiles render only the three reach rows when the grid is on. @param {AeroGameplaySceneObject[]} objects @param {AeroGameplayFrame} frame @param {AeroFrameRowReach} reach */
 function addPresentationFloor(objects,frame,reach){
@@ -486,7 +483,7 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning){
 /** @param {AeroRenderableTarget} target */
 function isGuidanceEligible(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** One reduced-alpha or full-extent band. Continuation alpha is exactly half the arrival alpha (.32 → .16). @param {AeroGameplayFrame} frame @param {number} index @param {number} z @param {number} alpha */
-function guidanceBand(frame,index,z,alpha){const lanes=frame.presentation==="boxing_lanes"?boxingLanes(defaultTestPresentationConfig):[{x:0,width:4}],left=Math.min(...lanes.map((lane)=>lane.x-lane.width/2)),right=Math.max(...lanes.map((lane)=>lane.x+lane.width/2));return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:TRACK_SURFACE_Y+.018,z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
+function guidanceBand(frame,index,z,alpha){const lanes=frame.presentation==="boxing_lanes"?boxingLanes(defaultTestPresentationConfig):[{x:0,width:4}],left=Math.min(...lanes.map((lane)=>lane.x-lane.width/2)),right=Math.max(...lanes.map((lane)=>lane.x+lane.width/2));return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:groundMarkY(frame,.018,.009),z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
 /**
  * 0.0.55 W3: the note icon's ACTUAL rendered world position — base grid position (X/Y) plus the
  * vertical bounce + sky-prelude offset, and the state-dependent Z (miss: continues +Z at

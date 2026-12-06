@@ -2,15 +2,15 @@
 // Theme gameplay colours + VR track join (Bead aerobeat-web-assembly-m5ix.22), real PlayCanvas + pinned GLBs in Chromium.
 // Derrick's rules: note shapes are AeroBeat's; left/right note colours and the playfield (track) colour come from the
 // active THEME (setGameplayTheme), never from the song (target appearanceColor); in VR the track does not stop short of
-// the athlete: it runs down a ramp onto the theme floor's north edge (setXrFloor + rig hitPlaneDistanceM).
+// the athlete: it stays full width and runs below the platform cap to its centre (setXrFloor + rig hitPlaneDistanceM).
 // (1) Flat: Flow notes and a Boxing punch under two themes and two target appearanceColor values. Note fill pixels follow
 //     the theme and are byte-identical when only appearanceColor differs; track pixels change with playfieldColor; flat
 //     track geometry is identical with and without setXrFloor.
 // (2) VR: hosted mode in a host PlayCanvas app (as the assembly's VR menu -> song scene does) whose XR manager reports a
 //     running session (no headset here), so startXrPresentation joins it. With a Flow rig (cell .6 m, hit .9 m,
-//     shoulders 1.45 m) and floor (radius 1, top 0, join width 1.2) the ramp entity exists, its mesh matches
-//     describe().xr.trackJoin, and its bottom edge lands on the floor's north edge in reference metres (z = -1, y = 0,
-//     x = +-0.6). Screenshots: ../logs/renderer-gameplay-theme-*.png. Run from package root.
+//     shoulders 1.45 m) and floor (radius1.5, top.012) the GLB remains full width, below the cap and ends under
+//     the platform centre. Ground bands share the lowered surface; no ramp is staged. This is a GPU-backed
+//     hosted contract fixture, not a headset/composed-theme acceptance claim. Screenshots: ../logs/renderer-gameplay-theme-*.png.
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
@@ -95,61 +95,62 @@ try{
     const canvas=document.createElement("canvas");canvas.width=960;canvas.height=600;canvas.style.cssText="position:fixed;left:0;top:0;width:960px;height:600px";document.body.append(canvas);
     const app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:false,antialias:false,preserveDrawingBuffer:true}});
     app.setCanvasFillMode(pc.FILLMODE_NONE,960,600);app.setCanvasResolution(pc.RESOLUTION_FIXED,960,600);
-    // The host world: reference-space rig (metres), a 1 m theme floor disc (top at y = 0) and a sky colour.
+    // Existing hosted fixture floor: reference-space metres, radius1.5 and top.012, plus a sky colour.
     const rig=new pc.Entity("athlete",app);app.root.addChild(rig);
     const cam=new pc.Entity("camera",app);cam.addComponent("camera",{clearColor:new pc.Color(.55,.74,.9),fov:70,nearClip:.05,farClip:600});rig.addChild(cam);
     const floorMaterial=new pc.StandardMaterial();floorMaterial.diffuse=new pc.Color(.82,.78,.7);floorMaterial.update();
-    const floor=new pc.Entity("theme-floor",app);floor.addComponent("render",{type:"cylinder",material:floorMaterial});floor.setLocalScale(2,.04,2);floor.setLocalPosition(0,-.02,0);rig.addChild(floor);
+    const floor=new pc.Entity("theme-floor",app);floor.addComponent("render",{type:"cylinder",material:floorMaterial});floor.setLocalScale(3,.04,3);floor.setLocalPosition(0,.012-.02,0);rig.addChild(floor);
     const light=new pc.Entity("sun",app);light.addComponent("light",{type:"directional",intensity:1});light.setLocalEulerAngles(45,30,0);app.root.addChild(light);
     app.start();app.autoRender=false;
     const frame=()=>new Promise((done)=>{app.renderNextFrame=true;requestAnimationFrame(()=>requestAnimationFrame(()=>done(undefined)));});
     // No headset in CI: the host's XR manager reports a running session; the renderer joins it (joinHostedXr).
     Object.defineProperty(app.xr,"active",{configurable:true,get:()=>true});Object.defineProperty(app.xr,"spaceType",{configurable:true,get:()=>"local-floor"});
     renderer.setGameplayTheme({noteColors:{left:"#FF3060",right:"#30E0FF"},playfieldColor:"#7040E0"});
-    renderer.setXrFloor({elementId:"floor",shape:"disc",rotates:false,radius:1,topHeight:0,trackJoin:{bearing:0,width:1.2}});
+    renderer.setXrFloor({elementId:"floor",shape:"disc",rotates:false,radius:1.5,topHeight:.012,trackJoin:{bearing:0,width:2.52}});
     renderer.attachHosted({app,camera:cam,parent:rig});await renderer.gameplayAssetLoadPromise;
     // assembly xrRendererRig for Flow: cell .6 m, hit plane .9 m, shoulders 1.45 m, body centre at the origin, facing -Z.
     const cell=.6,s=1/cell,rigSpec={position:{x:0,y:1-1.45*s,z:.9*s},yawDegrees:0,scale:s,hitPlaneDistanceM:.9};
     await renderer.startXrPresentation({rig:rigSpec,onFrame:()=>{}});
     const targets=[{id:"l",kind:"flow",hand:"left",family:"flow",cell:5,cells:[],lane:null,beatCenterMs:1500,direction:"up"},{id:"r",kind:"flow",hand:"right",family:"flow",cell:6,cells:[],lane:null,beatCenterMs:1800,direction:null}];
     const result=renderer.renderGameplayFrame({presentation:"flow",nowMs:1000,timingWindowBeforeMs:180,timingWindowAfterMs:180,targets,guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:Array.from({length:30},(_,i)=>500+i*250)});
-    const describe=renderer.describe(),join=describe.xr.trackJoin,ramp=renderer.trackRamp;
-    const positions=[];ramp?.mesh.getPositions(positions);
-    // Ramp vertices -> rig (reference metres).
-    const inv=new pc.Mat4().copy(rig.getWorldTransform()).invert(),toRig=(i)=>{const world=ramp.entity.getWorldTransform().transformPoint(new pc.Vec3(positions[i],positions[i+1],positions[i+2]));const p=inv.transformPoint(world);return[p.x,p.y,p.z];};
-    const rigVertices=positions.length===12?[0,3,6,9].map(toRig):[];
+    const describe=renderer.describe(),join=describe.xr.trackJoin;
     const trackEntity=renderer.worldRoot.findByName("track-0"),trackNear=trackEntity?trackEntity.getLocalPosition().z+36:null;
-    const bands=result.model.objects.filter((o)=>o.kind==="guidance_band").map((o)=>o.position.z);
+    // Actual staged GLB transform into host reference metres; authored bounds are checked by validate-gameplay-assets.
+    const inv=new pc.Mat4().copy(rig.getWorldTransform()).invert(),toRig=(entity,x,y,z)=>{const world=entity.getWorldTransform().transformPoint(new pc.Vec3(x,y,z)),p=inv.transformPoint(world);return[p.x,p.y,p.z];};
+    const rigVertices=[[-2.1,0,36],[2.1,0,36],[-2.1,0,-36],[2.1,0,-36]].map((p)=>toRig(trackEntity,...p));
+    const bandObjects=result.model.objects.filter((o)=>o.kind==="guidance_band"),bands=bandObjects.map((o)=>o.position.z);
+    const bandTops=bandObjects.map((o)=>toRig(renderer.worldRoot.findByName(o.id),0,.5,0)[1]);
+    const rampEnabled=Boolean(renderer.trackRamp?.entity.enabled),trackScale=trackEntity.getLocalScale();
     const shots={};
-    // Athlete's view: head at 1.6 m looking down the lanes, then a side view of the ramp profile.
+    // Athlete view and side profile of the flat full-width substrate entering the fixture platform.
     cam.setLocalPosition(0,1.6,.15);cam.setLocalEulerAngles(-38,0,0);await frame();shots["vr-athlete"]=canvas.toDataURL("image/png");
     cam.setLocalPosition(2.4,.9,-1.6);cam.setLocalEulerAngles(-16,72,0);await frame();shots["vr-side"]=canvas.toDataURL("image/png");
-    // Rig material: the ramp uses the theme playfield colour like the track glass.
-    const rampColor=[ramp.material.diffuse.r,ramp.material.diffuse.g,ramp.material.diffuse.b],rampOpacity=ramp.material.opacity,rampDepthWrite=ramp.material.depthWrite;const layer=[...(ramp.entity.render?.layers??[])],worldLayer=pc.LAYERID_WORLD;
+    // Existing GLB material participates in the host's depth buffer, not an overlay bypass.
+    const trackDepth=(renderer.assetMaterials.get(trackEntity)??[]).map((r)=>({name:r.name,depthTest:r.meshInstance.material.depthTest}));
     // Ending the session hides the ramp and clears the join.
     await renderer.endXrPresentation();const afterEnd={trackJoin:renderer.describe().xr.trackJoin,rampEnabled:Boolean(renderer.trackRamp?.entity.enabled)};
     renderer.parkHosted();renderer.destroy();app.destroy();canvas.remove();
-    return{join,positions,rigVertices,trackNear,bands,shots,rampColor,rampOpacity,rampDepthWrite,afterEnd,presenting:describe.xr.presenting,floor:describe.xr.floor,layer,worldLayer};
+    return{join,rigVertices,trackNear,bands,bandTops,shots,rampEnabled,trackScale:[trackScale.x,trackScale.y,trackScale.z],trackDepth,afterEnd,presenting:describe.xr.presenting,floor:describe.xr.floor};
   });
   const vrShots=[];for(const [name,png] of Object.entries(vr.shots))vrShots.push(await savePng(name,png));
   const close=(a,b,m,t=1e-4)=>assert.ok(Math.abs(a-b)<=t,`${m}: ${a} != ${b}`);
   assert.equal(vr.presenting,true,"hosted XR presentation joined");assert.ok(vr.join,"describe().xr.trackJoin while presenting");
-  assert.deepEqual(vr.floor,{radius:1,topHeight:0,trackJoin:{bearing:0,width:1.2}});
+  assert.deepEqual(vr.floor,{radius:1.5,topHeight:.012,trackJoin:{bearing:0,width:2.52}});
   const s=1/.6,j=vr.join;
-  close(j.edgeZ,(.9-1)*s,"edge z");close(j.floorTopY,1-1.45*s,"floor top y");close(j.trackY,-.8,"track surface y");close(j.joinWidthWU,1.2*s,"join width");close(j.rampRunWU,j.rampDropWU/Math.tan(35*Math.PI/180),"35 degree run");close(j.nearZ,j.edgeZ-j.rampRunWU,"near end");
-  assert.equal(vr.positions.length,12,"ramp mesh is one quad");
-  // Mesh vertices: top edge at the track near end (track width), bottom edge at the floor edge (join width).
-  const [tl,tr,br,bl]=[0,3,6,9].map((i)=>vr.positions.slice(i,i+3));
-  close(tl[0],-2.1,"top left x");close(tr[0],2.1,"top right x");close(tl[1],j.trackY,"top y");close(tl[2],j.nearZ,"top z");
-  close(br[0],j.joinWidthWU/2,"bottom right x");close(bl[0],-j.joinWidthWU/2,"bottom left x");close(br[1],j.floorTopY,"bottom y");close(br[2],j.edgeZ,"bottom z");
-  close(vr.trackNear,j.nearZ,"track near end meets the ramp top");
-  // In the host's reference space (metres): the ramp bottom is the floor's north edge (z = -radius, y = topHeight).
-  for(const v of vr.rigVertices.slice(2)){close(v[1],0,"ramp bottom at the floor top (m)");close(v[2],-1,"ramp bottom at the floor north edge (m)");}
-  close(vr.rigVertices[2][0],.6,"ramp bottom half width (m)");close(vr.rigVertices[3][0],-.6,"ramp bottom half width (m)");
-  assert.ok(vr.bands.length>0&&vr.bands.every((z)=>z<=j.nearZ+1e-9),"guidance bands stop at the track near end");
-  assert.deepEqual(vr.rampColor.map((v)=>Math.round(v*255)),[0x70,0x40,0xE0],"ramp uses the playfield colour");close(vr.rampOpacity,.52,"ramp uses the glass opacity");assert.equal(vr.rampDepthWrite,false);
-  assert.deepEqual(vr.layer,[vr.worldLayer],"ramp in the World layer");assert.deepEqual(vr.afterEnd,{trackJoin:null,rampEnabled:false},"ending XR hides the ramp");
+  close(j.edgeZ,(.9-1.5)*s,"truthful front tangent");close(j.floorTopY,1-1.45*s+.012*s,"true floor top y");
+  close(j.trackY,1-1.45*s+.001*s,"glass clears real sea/land by1mm");close(j.joinWidthWU,4.2,"full authored width");
+  close(j.nearZ,.9*s,"endpoint underneath platform centre");close(vr.trackNear,j.nearZ,"staged GLB reaches centre");
+  assert.equal(j.rampRunWU,0);assert.equal(j.rampDropWU,0);assert.equal(vr.rampEnabled,false,"no taper/ramp entity");
+  assert.deepEqual(vr.trackScale,[1,1,1],"no GLB width squeeze");
+  for(const vertex of vr.rigVertices)close(vertex[1],.001,"actual staged glass is above sea and below cap in reference metres");
+  for(const vertex of vr.rigVertices.slice(0,2))close(vertex[2],0,"near vertices underneath platform centre");
+  close(vr.rigVertices[0][0],-1.26,"full-width left edge");close(vr.rigVertices[1][0],1.26,"full-width right edge");
+  close(vr.rigVertices[2][0],-1.26,"far width is identical");close(vr.rigVertices[3][0],1.26,"no taper");
+  assert.ok(vr.bands.length>0&&vr.bands.every((z)=>z<=j.nearZ+1e-9),"guidance bands stop at the substrate end");
+  assert.ok(vr.bandTops.length>0&&vr.bandTops.every((y)=>y<.012),"actual staged ground bands stay below platform cap");
+  assert.ok(vr.trackDepth.length>0&&vr.trackDepth.every((r)=>r.depthTest===true),"track uses shared depth testing");
+  assert.deepEqual(vr.afterEnd,{trackJoin:null,rampEnabled:false},"ending XR clears the join");
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({flat:{flow:f.flow.notes.map((n)=>[n.id,n.changed]),boxing:f.boxing.notes.map((n)=>[n.id,n.changed]),track:f.track.changed},vr:{join:vr.join,rigBottom:vr.rigVertices.slice(2)},screenshots:[...flatShots,...vrShots]}));
-  console.log("ORACLE gameplay-theme PASS (note fills follow the theme, appearanceColor ignored, track tint follows playfieldColor, flat geometry unchanged by setXrFloor; VR ramp from the track near end onto the floor's north edge)");
+  console.log(JSON.stringify({flat:{flow:f.flow.notes.map((n)=>[n.id,n.changed]),boxing:f.boxing.notes.map((n)=>[n.id,n.changed]),track:f.track.changed},vr:{join:vr.join,rigTrackCorners:vr.rigVertices},screenshots:[...flatShots,...vrShots]}));
+  console.log("ORACLE gameplay-theme PASS (note fills follow the theme, appearanceColor ignored, track tint follows playfieldColor, flat geometry unchanged by setXrFloor; hosted VR glass clears sea and stays below cap, full width under centre, no ramp (fixture, not headset acceptance))");
 }finally{if(browser)await browser.close();await new Promise((done)=>server.close(()=>done(undefined)));}

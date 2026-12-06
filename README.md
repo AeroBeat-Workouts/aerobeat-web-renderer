@@ -98,7 +98,7 @@ node scripts/validate-boxing-height-world-y.js # Boxer height model, validation 
 node scripts/validate-boxing-height-world-y-browser.js # native same-ID live target GLBs
 node scripts/validate-aftermath-fade-browser.js # focused native GLB aftermath framebuffer
 node scripts/validate-track-guidance-browser.js # native single GLB and mapped song rows, Flow/Boxing direct+iframe
-node scripts/validate-gameplay-theme-browser.js # theme note/playfield colours (appearanceColor ignored) and the hosted VR track join ramp
+node scripts/validate-gameplay-theme-browser.js # theme colours and hosted VR full-width floor alignment (not headset acceptance)
 npm pack --dry-run --json
 ```
 
@@ -108,16 +108,19 @@ Chromium validation covers Boxer polygon-cylinder mesh geometry and framebuffer 
 
 ## VR track join
 
-In VR the track must not stop short of the athlete: it runs onto the theme floor at north. `setXrRig(rig)` (and the `rig` passed to `startXrPresentation`) accepts an optional `hitPlaneDistanceM`, finite and ≥ 0: metres from the body centre to the hit plane along facing (the assembly's `xrRendererRig` supplies it). Presentation x = 0 is the body centre line, the body centre is at presentation z = `hitPlaneDistanceM × scale`, and reference y = 0 is at presentation y = `rig.position.y`; hosted mode uses the same coordinates.
+The VR track stays full width and extends underneath the athlete platform centre. It does not rise with Boxing's smaller physical cell scale or narrow to the theme's join width. Notes, reach, cameras and scoring coordinates are unchanged.
 
-While XR presents (standalone or hosted) with a floor and a rig hit-plane distance, with `s = rig.scale`:
+`setXrRig(rig)` (also accepted by `startXrPresentation`) takes optional finite `hitPlaneDistanceM ≥ 0`, supplied by assembly: metres from body centre to hit plane. With `s = rig.scale`, the body/platform centre is at presentation `z = hitPlaneDistanceM × s`; reference-floor zero is at presentation `y = rig.position.y`. Hosted and standalone VR use the same mapping.
 
-- the floor's north edge is at `edgeZ = (hitPlaneDistanceM − radius) × s` and its top at `floorTopY = rig.position.y + topHeight × s`;
-- the track surface is `floorY − 0.08` (−0.8); `drop = trackY − floorTopY`; a ramp at 35° covers `run = drop / tan 35°`;
-- the single 72-WU track GLB moves so its near end is at `nearZ = edgeZ − run` (this replaces the flat 4 WU extension; it may be negative), and a renderer-owned planar ramp runs from the track's near end (track width 4.2 WU, y = trackY) down to the floor edge (`trackJoin.width × s`, y = floorTopY), centred on x = 0. It has the track glass look (playfield colour, authored opacity, no depth write) in the World layer and is destroyed with the pools. When the floor is not below the track (drop ≤ 0) there is no ramp and the flat track runs straight to the edge;
-- guidance bands and legacy timing tiles stop at the track's new near end, and the shadow receiver follows the moved track.
+While XR presents with a known floor and hit-plane distance:
 
-`describe().xr.trackJoin` is `null` outside VR, else `{edgeZ, nearZ, floorTopY, trackY, rampRunWU, rampDropWU, joinWidthWU, joinWidthM, radiusM, topHeightM, hitPlaneDistanceM, scale}`; `xrTrackJoinGeometry(floor, rig)` computes the same record. Flat and webcam rendering never receive a join, so their geometry and pixels are unchanged by `setXrFloor`.
+- `floorTopY = rig.position.y + topHeight × s` remains the true theme top. Glass is1mm above reference-floor zero, capped at1mm below the theme top: `trackY = min(rig.position.y + .001 × s, floorTopY − .001 × s)`. This clears Aqua/Aero's water/land at0m without lifting gameplay targets. Their declared/actual platform top is.012m.
+- Ground marks follow the glass where possible, but their tops are separately capped `.006 WU` below `floorTopY`. They therefore cannot protrude through the athlete platform, while track glass never goes underwater to hide the marks.
+- The unchanged72-WU GLB has unit scale and total width4.2WU (physical width `4.2 / s` metres). Its near end is `nearZ = hitPlaneDistanceM × s`, underneath platform centre. No ramp or taper is generated, and `trackJoin.width` never shrinks the track.
+- A sufficiently wide opaque platform hides the overlap through normal shared depth testing. Theme mesh and declared top height must agree. Current Aqua/Aero flat radius1.47m covers Flow's half-width1.26m; unusually large Boxing spans above2.8m exceed that cap and are not silently clamped.
+- Guidance/timing stop at the substrate end, and the shadow receiver follows the track. All actor/calibration geometry and Mixed lane rotation remain unchanged.
+
+`describe().xr.trackJoin` remains `null` outside VR, otherwise `{edgeZ, nearZ, floorTopY, trackY, rampRunWU, rampDropWU, joinWidthWU, joinWidthM, radiusM, topHeightM, hitPlaneDistanceM, scale}`. `edgeZ` still reports the front tangent `(hitPlaneDistanceM − radius) × s`; both ramp fields are zero. `xrTrackJoinGeometry(floor, rig)` returns the same diagnostics. Flat/webcam keep the existing default surface and never receive this join. Source/model fixtures are not actual composed-theme or headset acceptance.
 
 Implementation decisions live under `docs/decisions/`; product documentation belongs in `aerobeat-web-docs` after integration is accepted.
 

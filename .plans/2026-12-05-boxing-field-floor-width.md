@@ -1,5 +1,21 @@
 # Keep the VR field level and full width
 
+## Source lane complete — December 6, 01:24 ET
+
+C4 approved closing the bounded source lane: “Leave both visual rows pending under Integration, and stay available for any real renderer defect it reports.” This closes C19's source work, not the product's VR acceptance. The implementation record below is historical; this closure supersedes its unfinished delivery statuses.
+
+Runtime intake remains **295b857b3d81cd5c38d3011af3eeb1dd956a600c**, tree **25cff7311f40fffc6aea854721c9827e3025a4c8**, on `origin/review/014-boxing-floor`. It was pushed without force and verified against the remote. The closure follow-up changes only this plan; do not repin the runtime to it.
+
+Completed: confirmed actual4933 base, implemented the field correction, updated focused tests and README, passed all18 renderer/model validators plus types/JSDoc/import/component/asset checks, committed and handed the exact pin to467/C4. Browser-script syntax passed; the browser fixture and actual VR field checks were NOT run by C19. All owned jobs and workers were collected. The source worktree was clean before this plan-only closure. Bead eybf4 closes as SOURCE COMPLETE under C4's disposition.
+
+Next owner: Integration467 pairs the runtime pin with f68's final Aqua/Aero meshes AND descriptors (outer radius1.5m, flat radius1.47m, top.012m). At01:10 those final pins were still in post-prune stereo/no-holes QA, not published. f68 will send the exact commits/trees directly to467/C4 and copy C19. Integration's actual Flow/Boxing shared-depth views and non-null join checks remain under .14.4/.5; smoke4 calibration/Home/restore/Search is not field acceptance. No Root/schema authority transfers to C19.
+
+The native acceptance tracker in C19's session retains both required visual rows, `boxing-field-ground-level` and `xr-field-full-width`, PENDING (0/2). No scope reduction, historical evidence retagging, or installed-acceptance claim. Integration owns the actual outcome. Earlier human knee/guard acceptance stays open and unchanged.
+
+Rare large Both/restored spans may overhang the platform; linked follow-up6z99b remains open for later C4 disposition. Recommend leaving it for later; never silently narrow the track or clamp valid reach. C19 remains available for a real reported renderer defect. The source-lane timer and dependency wait are stopped; no healthy native QA or Coordinator-owned hardware claim is touched.
+
+## Historical implementation record
+
 Status: renderer fix implemented; final source checks and delivery in progress. Actual combined VR acceptance remains pending.
 Owner: C19, session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc.
 Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8.

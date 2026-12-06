@@ -34,6 +34,7 @@ precision highp float;
 uniform float uOpacity;
 uniform float uParticles;
 uniform float uSolidMask;
+uniform float uMesh;
 uniform vec3 view_position;
 varying float vShimmer;
 varying vec3 vNormal;
@@ -44,6 +45,8 @@ void main(void){
   if(uSolidMask>.5){gl_FragColor=vec4(1.0);return;}
   float coverage=1.0;
   vec3 n=normalize(vNormal),v=normalize(view_position-vWorld);
+  // Private solid-mesh review: same skin, no contour seams or animated effect.
+  if(uMesh>.5){gl_FragColor=vec4(vec3(.12,.85,.92)*(.35+.65*abs(dot(n,normalize(vec3(.4,.7,.6))))),1.0);return;}
   float rim=pow(1.0-abs(dot(n,v)),2.4);
   // Sparse contour seams echo B's cyan suit lines without textures or time.
   float chest=abs(vRest.y-(2.10+.22*cos(vRest.x*7.0)));
@@ -64,10 +67,11 @@ void main(void){
 
 /** One pooled body mesh instance; switching styles never draws both bodies. */
 export class GhostBodyRender {
-  /** @param {pc.GraphicsDevice} device @param {pc.Entity} root @param {pc.AppBase} app */
+  /** @param {pc.GraphicsDevice} device @param {pc.Entity} root @param {pc.AppBase} app
+   * @param {import('./ghost-body-import.js').GhostSurface} [surface] */
   constructor(device,root,app,surface=ghostBodySurface){
     this.surface=surface;
-    /** @type {'shader'|'particles'} */ this.style="shader";
+    /** @type {'shader'|'particles'|'mesh'} */ this.style="shader";
     this.solidMask=false;
     this.palette=new Float32Array(16*16);
     this.inverseBind=Array.from({length:16},(_,i)=>new pc.Mat4().set(Array.from(surface.inverseBindMatrices.subarray(i*16,i*16+16))));
@@ -82,16 +86,23 @@ export class GhostBodyRender {
     });
     this.material=new pc.ShaderMaterial({uniqueName:"aerobeat-ghost-contour-v1",attributes:{aPosition:pc.SEMANTIC_POSITION,aNormal:pc.SEMANTIC_NORMAL,aJoints:pc.SEMANTIC_ATTR8,aWeights:pc.SEMANTIC_ATTR9},vertexGLSL,fragmentGLSL});
     this.material.blendType=pc.BLEND_NORMAL;this.material.depthWrite=false;this.material.depthTest=true;this.material.cull=pc.CULLFACE_NONE;
-    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.material.setParameter("uSolidMask",0);this.setEffectTime(0);
+    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.material.setParameter("uSolidMask",0);this.material.setParameter("uMesh",0);this.setEffectTime(0);
     this.instance=new pc.MeshInstance(this.meshes[0],this.material);
     // Custom local bounds below mirror the GPU skin, not the static bind mesh.
     this.instance.cull=true;this.instance.castShadow=false;this.instance.receiveShadow=false;
     this.entity=new pc.Entity("GhostContourBody",app);this.entity.addComponent("render",{meshInstances:[this.instance],castShadows:false,receiveShadows:false});root.addChild(this.entity);
   }
-  /** @param {'shader'|'particles'} style */
-  setStyle(style){this.style=style;this.instance.mesh=this.meshes[this.solidMask||style==="shader"?0:1];this.material.setParameter("uParticles",!this.solidMask&&style==="particles"?1:0);}
+  /** @param {'shader'|'particles'|'mesh'} style */
+  setStyle(style){
+    if(!['shader','particles','mesh'].includes(style))throw new TypeError('ghost_style_invalid');
+    this.style=style;this.instance.mesh=this.meshes[!this.solidMask&&style==='particles'?1:0];
+    this.material.setParameter('uParticles',!this.solidMask&&style==='particles'?1:0);
+    this.material.setParameter('uMesh',style==='mesh'?1:0);
+    this.material.depthWrite=this.solidMask||style==='mesh';
+    this.material.blendType=style==='mesh'?pc.BLEND_NONE:pc.BLEND_NORMAL;
+  }
   /** White opaque actual triangle skin, never a second draw or proxy. @param {boolean} enabled */
-  setSolidMask(enabled){this.solidMask=enabled;this.material.setParameter("uSolidMask",enabled?1:0);this.material.depthWrite=enabled;this.setStyle(this.style);}
+  setSolidMask(enabled){this.solidMask=enabled;this.material.setParameter("uSolidMask",enabled?1:0);this.setStyle(this.style);}
   /** Absolute caller-owned song clock only. @param {number} songMs */
   setEffectTime(songMs){this.material.setParameter("uEffectTime",songMs/1000);}
   /** @param {pc.Entity[]} parts @param {number} opacity */
@@ -120,5 +131,9 @@ export class GhostBodyRender {
     this.localBounds.halfExtents.set((maxX-minX)/2+.04,(maxY-minY)/2+.04,(maxZ-minZ)/2+.04);
     this.instance.setCustomAabb(this.localBounds);this.boundsValid=true;this.boundsRevision++;
   }
-  destroy(){this.entity.destroy();for(const mesh of this.meshes)mesh.destroy();this.material.destroy();}
+  destroy(){
+    // Drop the instance reference first: entity teardown otherwise destroys its
+    // selected mesh implicitly, then our two owned meshes would destroy it twice.
+    this.instance.mesh=null;this.entity.destroy();for(const mesh of this.meshes)mesh.destroy();this.material.destroy();
+  }
 }

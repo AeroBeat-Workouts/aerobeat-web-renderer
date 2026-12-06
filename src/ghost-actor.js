@@ -3,6 +3,7 @@ import * as pc from "playcanvas";
 import { solveGhostArm, solveGhostLeg } from "./ghost-pose.js";
 import { stepGhostSpring } from "./ghost-spring.js";
 import { GhostBodyRender } from "./ghost-body-render.js";
+import { importGhostBodyGlb } from "./ghost-body-import.js";
 import { ghostBodySurface, generateGhostBodySurface, normalizeGhostBodyProfile } from "./ghost-body.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerobeat/web-contracts/equipment-pose-contracts";
@@ -50,10 +51,11 @@ export class GhostActor {
     /** @type {pc.Entity[]} */ this.wrists=[];
     /** @type {'flow'|'boxing'|null} */ this.mode=null;
     this.visible=false;
-    /** @type {'shader'|'particles'} */ this.style="shader";
+    /** @type {'shader'|'particles'|'mesh'} */ this.style="shader";
     /** @type {GhostBodyRender|null} */ this.body=null;
     this.effectTimeMs=0;
-    this.surface=ghostBodySurface;this.profile=normalizeGhostBodyProfile({});this.solidMask=false;
+    /** @type {import('./ghost-body-import.js').GhostSurface} */ this.surface=ghostBodySurface;
+    this.importedBody=false;this.profile=normalizeGhostBodyProfile({});this.solidMask=false;
     /** @type {pc.AppBase|null} */ this.app=null;
     /** @type {pc.Entity|null} */ this.worldRoot=null;
     /** @type {GhostFrame|null} */ this.currentFrame=null;
@@ -171,20 +173,33 @@ export class GhostActor {
     this.body?.update(this.parts,frame.opacity);
     material.setParameter("u_opacity",frame.opacity);material.setParameter("u_bandSpacing",.58*root.getWorldTransform().getScale(new pc.Vec3()).y);root.enabled=true;this.visible=true;this.mode=frame.mode;
   }
-  /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'} style */
-  setStyle(style){if(!["shader","particles"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}
+  /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'|'mesh'} style */
+  setStyle(style){if(!["shader","particles","mesh"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}
+  /** Private review import. Null restores the original default surface, not an adopted model.
+   * Parsing completes before mutation; replacement preserves pose history, tools and song time.
+   * @param {ArrayBuffer|Uint8Array|null} bytes */
+  setBodyGlb(bytes){
+    if(bytes===null&&!this.importedBody&&this.surface===ghostBodySurface)return;
+    const surface=bytes===null?ghostBodySurface:importGhostBodyGlb(bytes);
+    this.replaceBodySurface(surface,normalizeGhostBodyProfile({}),bytes!==null);
+  }
   /** Private anatomical fitting; rebuild only body buffers, never tools or tracking.
    * @param {object} profile */
   setBodyProfile(profile){
     const normalized=normalizeGhostBodyProfile(profile);
-    if(JSON.stringify(normalized)===JSON.stringify(this.profile))return;
+    if(!this.importedBody&&JSON.stringify(normalized)===JSON.stringify(this.profile))return;
     const surface=generateGhostBodySurface(normalized);
+    this.resetFollow();this.replaceBodySurface(surface,normalized,false);
+  }
+  /** @private @param {import('./ghost-body-import.js').GhostSurface} surface
+   * @param {ReturnType<typeof normalizeGhostBodyProfile>} profile @param {boolean} imported */
+  replaceBodySurface(surface,profile,imported){
     if(this.body&&this.root&&this.app){
       const replacement=new GhostBodyRender(this.app.graphicsDevice,this.root,this.app,surface);
       replacement.setStyle(this.style);replacement.setSolidMask(this.solidMask);replacement.setEffectTime(this.effectTimeMs);
       this.body.destroy();this.body=replacement;
     }
-    this.surface=surface;this.profile=normalized;this.resetFollow();
+    this.surface=surface;this.profile=profile;this.importedBody=imported;
     if(this.currentFrame&&this.app&&this.worldRoot)this.applyFrame(this.app,this.worldRoot,this.currentFrame);
   }
   /** Diagnostic stance only; caller supplies explicit head/wrist concept anchors.
@@ -228,7 +243,7 @@ export class GhostActor {
     this.body?.setEffectTime(songMs);
   }
   hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";}
-  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&(this.solidMask||this.style==="shader")?this.surface.indices.length/3:0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?16:0,bodyTextureCount:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
+  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&(this.solidMask||this.style!=="particles")?this.surface.indices.length/3:0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?16:0,bodyTextureCount:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
   destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.body?.destroy();this.body=null;this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];this.app=null;this.worldRoot=null;}
   /** Host has already destroyed its graphics resources. Drop references only. */
   forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.body=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";this.app=null;this.worldRoot=null;}

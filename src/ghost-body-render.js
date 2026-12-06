@@ -1,9 +1,10 @@
 // @ts-check
 import * as pc from "playcanvas";
 import { ghostBodySurface } from "./ghost-body.js";
+import { standardSkinPalette } from './ghost-standard-skin.js';
 
 // Both treatments execute the same four-weight skin on the GPU. These matrices
-// come exclusively from the verified actor's existing transform-only part nodes.
+// come from legacy actor part nodes or the opt-in authored glTF hierarchy.
 const vertexGLSL=`
 attribute vec3 aPosition;
 attribute vec3 aNormal;
@@ -11,7 +12,7 @@ attribute vec4 aJoints;
 attribute vec4 aWeights;
 uniform mat4 matrix_model;
 uniform mat4 matrix_viewProjection;
-uniform mat4 uBones[16];
+uniform mat4 uBones[32];
 uniform float uEffectTime;
 varying float vShimmer;
 varying vec3 vNormal;
@@ -73,8 +74,10 @@ export class GhostBodyRender {
     this.surface=surface;
     /** @type {'shader'|'particles'|'mesh'} */ this.style="shader";
     this.solidMask=false;
-    this.palette=new Float32Array(16*16);
-    this.inverseBind=Array.from({length:16},(_,i)=>new pc.Mat4().set(Array.from(surface.inverseBindMatrices.subarray(i*16,i*16+16))));
+    this.palette=new Float32Array(32*16);
+    /** @type {string|null} */ this.bodyPose=null;
+    this.opacity=1;
+    this.inverseBind=Array.from({length:surface.inverseBindMatrices.length/16},(_,i)=>new pc.Mat4().set(Array.from(surface.inverseBindMatrices.subarray(i*16,i*16+16))));
     this.scratch=new pc.Mat4();
     this.localBounds=new pc.BoundingBox();this.boundsValid=false;this.boundsRevision=0;
     this.meshes=[surface,surface.points].map((surface,index)=>{
@@ -91,6 +94,7 @@ export class GhostBodyRender {
     // Custom local bounds below mirror the GPU skin, not the static bind mesh.
     this.instance.cull=true;this.instance.castShadow=false;this.instance.receiveShadow=false;
     this.entity=new pc.Entity("GhostContourBody",app);this.entity.addComponent("render",{meshInstances:[this.instance],castShadows:false,receiveShadows:false});root.addChild(this.entity);
+    if(surface.standardRig)this.setBodyPose(null);
   }
   /** @param {'shader'|'particles'|'mesh'} style */
   setStyle(style){
@@ -105,12 +109,25 @@ export class GhostBodyRender {
   setSolidMask(enabled){this.solidMask=enabled;this.material.setParameter("uSolidMask",enabled?1:0);this.setStyle(this.style);}
   /** Absolute caller-owned song clock only. @param {number} songMs */
   setEffectTime(songMs){this.material.setParameter("uEffectTime",songMs/1000);}
+  /** Direct production review seam; no actor/native16 fixture is required.
+   * Null restores rest and zero scene placement. @param {string|null} name */
+  setBodyPose(name){
+    const rig=this.surface.standardRig;
+    if(!rig||(name!==null&&!Object.hasOwn(rig.clips,name)))throw new TypeError('ghost_body_pose_invalid');
+    this.bodyPose=name;
+    const placement=name===null?[0,0,0]:rig.clipRootTranslations[name];
+    this.entity.setLocalPosition(placement[0],placement[1],placement[2]);
+    this.update([],this.opacity);
+  }
   /** @param {pc.Entity[]} parts @param {number} opacity */
   update(parts,opacity){
+    this.opacity=opacity;
     let changed=!this.boundsValid;
-    for(let i=0;i<16;i++){
-      this.scratch.mul2(parts[i].getLocalTransform(),this.inverseBind[i]);
-      for(let j=0;j<16;j++){const v=this.scratch.data[j],index=i*16+j;if(this.palette[index]!==v)changed=true;this.palette[index]=v;}
+    const rig=this.surface.standardRig;
+    const authored=rig?standardSkinPalette(rig,this.surface.inverseBindMatrices,this.bodyPose).palette:null;
+    for(let i=0;i<this.inverseBind.length;i++){
+      if(!authored)this.scratch.mul2(parts[i].getLocalTransform(),this.inverseBind[i]);
+      for(let j=0;j<16;j++){const index=i*16+j,v=authored?authored[index]:this.scratch.data[j];if(this.palette[index]!==v)changed=true;this.palette[index]=v;}
     }
     if(changed)this.updateBounds();
     this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",opacity);

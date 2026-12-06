@@ -1,8 +1,9 @@
 // @ts-check
 import { ghostBodySurface } from './ghost-body.js';
+import { standardRig, standardSkinPalette } from './ghost-standard-skin.js';
 
-/** Private review surface; no animation, texture or container ownership.
- * @typedef {Pick<typeof ghostBodySurface,'positions'|'normals'|'joints'|'weights'|'bindMatrices'|'inverseBindMatrices'|'points'> & {indices:Uint16Array|Uint32Array}} GhostSurface
+/** Private review surface; optional static authored rotations, no texture/container ownership.
+ * @typedef {Pick<typeof ghostBodySurface,'positions'|'normals'|'joints'|'weights'|'bindMatrices'|'inverseBindMatrices'|'points'> & {indices:Uint16Array|Uint32Array,standardRig?:import('./ghost-standard-skin.js').StandardRig}} GhostSurface
  * @typedef {{bufferView:number,byteOffset?:number,componentType:number,count:number,type:string,normalized?:boolean,sparse?:object}} Accessor
  * @typedef {{buffer:number,byteOffset?:number,byteLength:number,byteStride?:number}} BufferView
  * @typedef {{name?:string,matrix?:number[],translation?:number[],rotation?:number[],scale?:number[],children?:number[],mesh?:number,skin?:number}} Node
@@ -20,9 +21,9 @@ function matrix(node){
   const [x,y,z,w]=q,[sx,sy,sz]=s;
   return [(1-2*(y*y+z*z))*sx,2*(x*y+z*w)*sx,2*(x*z-y*w)*sx,0,2*(x*y-z*w)*sy,(1-2*(x*x+z*z))*sy,2*(y*z+x*w)*sy,0,2*(x*z+y*w)*sz,2*(y*z-x*w)*sz,(1-2*(x*x+y*y))*sz,0,...t,1];
 }
-/** Parse one embedded, uncompressed indexed triangle skin with the default 16 binds.
- * Joint order may differ in the file; names remap it to the actor palette.
- * Input is copied into owned streams. Incompatible rigs require offline preparation.
+/** Parse one embedded, uncompressed indexed triangle skin. Legacy names remap
+ * to the exact default16 binds. Explicit standard-v1 skins retain their own rig.
+ * Input is copied into owned streams.
  * @param {ArrayBuffer|Uint8Array} bytes @returns {GhostSurface} */
 export function importGhostBodyGlb(bytes){
   try{return parse(bytes);}catch{throw invalid();}
@@ -36,14 +37,16 @@ function parse(input){
   if(jsonLength%4||binHeader+8>bytes.length||view.getUint32(16,true)!==0x4e4f534a||view.getUint32(binHeader+4,true)!==0x004e4942)throw invalid();
   const binLength=view.getUint32(binHeader,true),binStart=binHeader+8;
   if(binLength%4||binStart+binLength!==bytes.length)throw invalid();
-  /** @type {{asset:{version:string},buffers:{byteLength:number,uri?:string}[],bufferViews:BufferView[],accessors:Accessor[],nodes:Node[],skins:{joints:number[],inverseBindMatrices:number}[],meshes:{primitives:{mode?:number,indices:number,attributes:Record<string,number>,extensions?:object,targets?:object}[]}[],scenes:{nodes:number[]}[],scene?:number,animations?:object[],images?:object[],textures?:object[],extensionsRequired?:string[]}} */
+  /** @type {{asset:{version:string,extras?:{aerobeatRig?:string}},buffers:{byteLength:number,uri?:string}[],bufferViews:BufferView[],accessors:Accessor[],nodes:Node[],skins:{joints:number[],inverseBindMatrices:number}[],meshes:{primitives:{mode?:number,indices:number,attributes:Record<string,number>,extensions?:object,targets?:object}[]}[],scenes:{nodes:number[]}[],scene?:number,animations?:{name?:string,extras?:{rootTranslation?:number[]},samplers:{input:number,output:number,interpolation?:string}[],channels:{sampler:number,target:{node:number,path:string}}[]}[],images?:object[],textures?:object[],extensionsRequired?:string[]}} */
   const doc=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(20,binHeader)));
-  if(doc.asset.version!=='2.0'||doc.buffers.length!==1||doc.buffers[0].uri||doc.buffers[0].byteLength>binLength||binLength-doc.buffers[0].byteLength>3||doc.meshes.length!==1||doc.meshes[0].primitives.length!==1||doc.skins.length!==1||doc.animations?.length||doc.images?.length||doc.textures?.length||doc.extensionsRequired?.some(v=>v!=='KHR_materials_unlit'))throw invalid();
+  const standard=doc.asset.extras?.aerobeatRig==='standard-v1';
+  if(doc.asset.version!=='2.0'||doc.buffers.length!==1||doc.buffers[0].uri||doc.buffers[0].byteLength>binLength||binLength-doc.buffers[0].byteLength>3||doc.meshes.length!==1||doc.meshes[0].primitives.length!==1||doc.skins.length!==1||(!standard&&doc.animations?.length)||doc.images?.length||doc.textures?.length||doc.extensionsRequired?.some(v=>v!=='KHR_materials_unlit'))throw invalid();
   const primitive=doc.meshes[0].primitives[0],skin=doc.skins[0];
-  if((primitive.mode??4)!==4||primitive.extensions||primitive.targets||skin.joints.length!==16||new Set(skin.joints).size!==16||Object.keys(primitive.attributes).sort().join(',')!=='JOINTS_0,NORMAL,POSITION,WEIGHTS_0')throw invalid();
+  if((primitive.mode??4)!==4||primitive.extensions||primitive.targets||(standard?(skin.joints.length<1||skin.joints.length>32):skin.joints.length!==16)||new Set(skin.joints).size!==skin.joints.length||Object.keys(primitive.attributes).sort().join(',')!=='JOINTS_0,NORMAL,POSITION,WEIGHTS_0')throw invalid();
   // Exact flat hierarchy: mesh plus 16 sibling joints, no hidden parent transforms.
   const roots=doc.scenes[doc.scene??0]?.nodes;
-  if(doc.nodes.length!==17||!roots||roots.length!==17||new Set(roots).size!==17||roots.some(i=>!Number.isInteger(i)||i<0||i>=17)||doc.nodes.some(n=>n.children?.length))throw invalid();
+  if(!roots||(!standard&&(doc.nodes.length!==17||roots.length!==17||new Set(roots).size!==17||roots.some(i=>!Number.isInteger(i)||i<0||i>=17)||doc.nodes.some(n=>n.children?.length))))throw invalid();
+  const rig=standard?standardRig(doc.nodes,roots,skin.joints,matrix):undefined;
   const bodies=doc.nodes.filter(n=>n.mesh!==undefined);
   if(bodies.length!==1||bodies[0].mesh!==0||bodies[0].skin!==0||!same(matrix(bodies[0]),identity))throw invalid();
   /** Read packed or interleaved accessors, never reinterpret across a view boundary.
@@ -63,29 +66,60 @@ function parse(input){
   }
   const remap=skin.joints.map(nodeIndex=>{
     const node=doc.nodes[nodeIndex];if(!node||node.mesh!==undefined)throw invalid();
+    if(standard)return skin.joints.indexOf(nodeIndex);
     let index=jointNames.findIndex(name=>node.name===`ghost-${name}`);
     if(index<0)index=Array.from({length:16},(_,i)=>`actor-part-${i}`).indexOf(node.name??'');
     if(index<0||!same(matrix(node),ghostBodySurface.bindMatrices.subarray(index*16,index*16+16)))throw invalid();return index;
   });
-  if(new Set(remap).size!==16)throw invalid();
-  const inverse=read(skin.inverseBindMatrices,'MAT4',[5126]);if(inverse.length!==256)throw invalid();
-  const inverseBindMatrices=new Float32Array(256);
+  if(new Set(remap).size!==skin.joints.length)throw invalid();
+  const inverse=read(skin.inverseBindMatrices,'MAT4',[5126]);if(inverse.length!==skin.joints.length*16)throw invalid();
+  const inverseBindMatrices=new Float32Array(inverse.length);
   remap.forEach((joint,i)=>{
     const m=inverse.slice(i*16,i*16+16);
-    if(!same(m,ghostBodySurface.inverseBindMatrices.subarray(joint*16,joint*16+16)))throw invalid();
+    if(!standard&&!same(m,ghostBodySurface.inverseBindMatrices.subarray(joint*16,joint*16+16)))throw invalid();
     inverseBindMatrices.set(m,joint*16);
   });
+  let bindMatrices=ghostBodySurface.bindMatrices.slice();
+  if(rig){
+    const rest=standardSkinPalette(rig,inverseBindMatrices);
+    if(!same(Array.from(rest.palette),Array.from({length:skin.joints.length},()=>identity).flat()))throw invalid();
+    bindMatrices=new Float32Array(skin.joints.flatMap(node=>Array.from(rest.world.subarray(node*16,node*16+16))));
+    // Mesh-space skinning requires an identity mesh world transform.
+    const meshIndex=doc.nodes.indexOf(bodies[0]);
+    const meshAncestors=new Set([meshIndex]);
+    let parent=rig.parents[meshIndex];
+    while(parent>=0){meshAncestors.add(parent);if(!same(Array.from(rig.localMatrices.subarray(parent*16,parent*16+16)),identity))throw invalid();parent=rig.parents[parent];}
+    for(const clip of doc.animations??[]){
+      if(!clip.name||!['Flow','Boxing'].includes(clip.name)||Object.hasOwn(rig.clips,clip.name)||!clip.channels.length)throw invalid();
+      /** @type {Record<number,number[]>} */ const rotations={};
+      for(const channel of clip.channels){
+        const {node,path}=channel.target,sampler=clip.samplers[channel.sampler];
+        if(path!=='rotation'||!Number.isInteger(node)||!doc.nodes[node]||meshAncestors.has(node)||Object.hasOwn(rotations,node)||!sampler||!['LINEAR','STEP'].includes(sampler.interpolation??'LINEAR'))throw invalid();
+        const times=read(sampler.input,'SCALAR',[5126]),values=read(sampler.output,'VEC4',[5126]);
+        if(values.length!==times.length*4||times.some((t,i)=>t<0||(i>0&&t<=times[i-1])))throw invalid();
+        const q=values.slice(0,4);
+        if(Math.abs(Math.hypot(...q)-1)>2e-6)throw invalid();
+        for(let i=0;i<times.length;i++){const v=values.slice(i*4,i*4+4);if(!same(v,q)&&!same(v,q.map(n=>-n)))throw invalid();}
+        rotations[node]=q;
+      }
+      const placement=clip.extras?.rootTranslation===undefined?[0,0,0]:clip.extras.rootTranslation;
+      if(!Array.isArray(placement)||placement.length!==3||!placement.every(Number.isFinite)||placement[0]!==0||placement[2]!==0)throw invalid();
+      rig.clipRootTranslations[clip.name]=placement.slice();
+      rig.clips[clip.name]=rotations;
+    }
+    if(!rig.clips.Flow||!rig.clips.Boxing)throw invalid();
+  }
   const attr=primitive.attributes,positions=new Float32Array(read(attr.POSITION,'VEC3',[5126])),normals=new Float32Array(read(attr.NORMAL,'VEC3',[5126])),rawJoints=read(attr.JOINTS_0,'VEC4',[5121,5123]),weights=new Float32Array(read(attr.WEIGHTS_0,'VEC4',[5126])),count=positions.length/3;
   if(normals.length!==positions.length||rawJoints.length!==count*4||weights.length!==count*4)throw invalid();
   const joints=new Uint8Array(rawJoints.length);
   for(let i=0;i<count;i++){
     if(Math.abs(Math.hypot(...normals.subarray(i*3,i*3+3))-1)>1e-4)throw invalid();
-    let sum=0;for(let k=0;k<4;k++){const n=i*4+k,j=rawJoints[n];if(!Number.isInteger(j)||j<0||j>=16||weights[n]<0)throw invalid();joints[n]=remap[j];sum+=weights[n];}
+    let sum=0;for(let k=0;k<4;k++){const n=i*4+k,j=rawJoints[n];if(!Number.isInteger(j)||j<0||j>=skin.joints.length||weights[n]<0)throw invalid();joints[n]=remap[j];sum+=weights[n];}
     if(Math.abs(sum-1)>1e-5)throw invalid();
   }
   const rawIndices=read(primitive.indices,'SCALAR',[5121,5123,5125]);let max=0;
   if(rawIndices.length%3)throw invalid();
   for(const index of rawIndices){if(index>=count)throw invalid();max=Math.max(max,index);}
   const indices=max>=65536?new Uint32Array(rawIndices):new Uint16Array(rawIndices);
-  return {positions,normals,joints,weights,indices,bindMatrices:ghostBodySurface.bindMatrices.slice(),inverseBindMatrices,points:{positions:positions.slice(),normals:normals.slice(),joints:joints.slice(),weights:weights.slice()}};
+  return {positions,normals,joints,weights,indices,bindMatrices,inverseBindMatrices,...(rig?{standardRig:rig}:{}),points:{positions:positions.slice(),normals:normals.slice(),joints:joints.slice(),weights:weights.slice()}};
 }

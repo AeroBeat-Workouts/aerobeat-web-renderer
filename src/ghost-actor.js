@@ -4,6 +4,7 @@ import { solveGhostArm, solveGhostLeg } from "./ghost-pose.js";
 import { stepGhostSpring } from "./ghost-spring.js";
 import { GhostBodyRender } from "./ghost-body-render.js";
 import { importGhostBodyGlb } from "./ghost-body-import.js";
+import { standardSkinPalette } from './ghost-standard-skin.js';
 import { ghostBodySurface, generateGhostBodySurface, normalizeGhostBodyProfile } from "./ghost-body.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerobeat/web-contracts/equipment-pose-contracts";
@@ -55,6 +56,7 @@ export class GhostActor {
     /** @type {GhostBodyRender|null} */ this.body=null;
     this.effectTimeMs=0;
     /** @type {import('./ghost-body-import.js').GhostSurface} */ this.surface=ghostBodySurface;
+    /** @type {'Flow'|'Boxing'|null} */ this.bodyPose=null;
     this.importedBody=false;this.profile=normalizeGhostBodyProfile({});this.solidMask=false;
     /** @type {pc.AppBase|null} */ this.app=null;
     /** @type {pc.Entity|null} */ this.worldRoot=null;
@@ -82,7 +84,7 @@ export class GhostActor {
     // Same verified pose nodes, now bones only. No old visible mannequin in parallel.
     const names=["head","neck","torso","hips","left-thigh","left-shin","left-foot","right-thigh","right-shin","right-foot","left-upper-arm","left-forearm","left-hand","right-upper-arm","right-forearm","right-hand"];
     for(const name of names){const bone=new pc.Entity(`ghost-${name}`,app);root.addChild(bone);this.parts.push(bone);}
-    this.body=new GhostBodyRender(device,root,app,this.surface);this.body.setStyle(this.style);this.body.setSolidMask(this.solidMask);this.body.setEffectTime(this.effectTimeMs);
+    this.body=new GhostBodyRender(device,root,app,this.surface);if(this.surface.standardRig)this.body.setBodyPose(this.bodyPose);this.body.setStyle(this.style);this.body.setSolidMask(this.solidMask);this.body.setEffectTime(this.effectTimeMs);
     for(const role of ["left","right"]){const wrist=new pc.Entity(`ghost-${role}-equipment`,app);root.addChild(wrist);this.wrists.push(wrist);part(`ghost-${role}-hilt`,wrist,cylinder);part(`ghost-${role}-blade`,wrist,cylinder);part(`ghost-${role}-glove`,wrist,sphere);}
     // Thin held equipment needs a readable cyan core at assembly's 0.65 opacity cap.
     // Tools share one material/program; the skinned body has its own program.
@@ -161,7 +163,7 @@ export class GhostActor {
       const gripOffset=frame.mode==="flow"?new pc.Quat(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w).transformVector(new pc.Vec3(.09*p.scale,0,0)):pc.Vec3.ZERO;
       const target=[anchor.x+gripOffset.x,anchor.y+gripOffset.y,p.anchor.z+gripOffset.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
       // Canonical bind widths already contain armRadius; apply rig scale only.
-      const bind=this.surface.bindMatrices,upperBind=(10+side*3)*16,lowerBind=upperBind+16;
+      const bind=this.surface.standardRig?ghostBodySurface.bindMatrices:this.surface.bindMatrices,upperBind=(10+side*3)*16,lowerBind=upperBind+16;
       this.limb(10+side*3,shoulder,elbow,Math.hypot(bind[upperBind],bind[upperBind+1],bind[upperBind+2])*s);this.limb(11+side*3,elbow,hand,Math.hypot(bind[lowerBind],bind[lowerBind+1],bind[lowerBind+2])*s);this.pose(12+side*3,target,[.18*s*profile.armRadius,.22*s,.18*s*profile.armRadius]);
       this.parts[12+side*3].setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
       const wrist=this.wrists[side];wrist.setLocalPosition(anchor.x,anchor.y,p.anchor.z);wrist.setLocalScale(p.scale,p.scale,p.scale);wrist.setLocalRotation(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w);
@@ -183,6 +185,13 @@ export class GhostActor {
     const surface=bytes===null?ghostBodySurface:importGhostBodyGlb(bytes);
     this.replaceBodySurface(surface,normalizeGhostBodyProfile({}),bytes!==null);
   }
+  /** Explicit authored static local rotations; null restores the GLB rest pose.
+   * Never retargets a recording. @param {'Flow'|'Boxing'|null} name */
+  setBodyPose(name){
+    if((name!==null&&!['Flow','Boxing'].includes(name))||!this.surface.standardRig||(name!==null&&!Object.hasOwn(this.surface.standardRig.clips,name)))throw new TypeError('ghost_body_pose_invalid');
+    this.bodyPose=name;
+    this.body?.setBodyPose(name);
+  }
   /** Private anatomical fitting; rebuild only body buffers, never tools or tracking.
    * @param {object} profile */
   setBodyProfile(profile){
@@ -200,6 +209,8 @@ export class GhostActor {
       this.body.destroy();this.body=replacement;
     }
     this.surface=surface;this.profile=profile;this.importedBody=imported;
+    if(!surface.standardRig)this.bodyPose=null;
+    if(this.body){if(surface.standardRig)this.body.setBodyPose(this.bodyPose);this.body.update(this.parts,this.currentFrame?.opacity??1);}
     if(this.currentFrame&&this.app&&this.worldRoot)this.applyFrame(this.app,this.worldRoot,this.currentFrame);
   }
   /** Diagnostic stance only; caller supplies explicit head/wrist concept anchors.
@@ -227,10 +238,16 @@ export class GhostActor {
   /** Concrete posed body handles for private studio framing, not diagnostic serialization. */
   get bodyEntity(){return this.body?.entity??null;}
   get bodyInstance(){return this.body?.instance??null;}
-  /** Actual production 16-bone WORLD matrices in palette order; world LBS is
+  /** Actual production WORLD matrices in active skin palette order; world LBS is
    * worldMatrix * surface.inverseBind. Includes the presentation root exactly once.
    * These are posed fixtures/diagnostics, not anatomical acceptance by themselves. */
-  get boneWorldMatrices(){return this.parts.length<16?null:new Float32Array(this.parts.slice(0,16).flatMap(part=>Array.from(part.getWorldTransform().data)));}
+  get boneWorldMatrices(){
+    if(this.surface.standardRig&&this.root){
+      const rig=this.surface.standardRig,{world}=standardSkinPalette(rig,this.surface.inverseBindMatrices,this.bodyPose);
+      return new Float32Array(rig.jointNodes.flatMap(node=>Array.from(new pc.Mat4().mul2((this.body?.entity??this.root).getWorldTransform(),new pc.Mat4().set(Array.from(world.subarray(node*16,node*16+16)))).data)));
+    }
+    return this.parts.length<16?null:new Float32Array(this.parts.slice(0,16).flatMap(part=>Array.from(part.getWorldTransform().data)));
+  }
   /** Absolute original song time; pause/seek is deterministic, no effect timer. @param {number} songMs */
   setEffectTime(songMs){
     if(typeof songMs!=="number"||!Number.isFinite(songMs))throw new TypeError("ghost_effect_time_invalid");
@@ -243,7 +260,7 @@ export class GhostActor {
     this.body?.setEffectTime(songMs);
   }
   hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";}
-  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&(this.solidMask||this.style!=="particles")?this.surface.indices.length/3:0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?16:0,bodyTextureCount:0,presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
+  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&(this.solidMask||this.style!=="particles")?this.surface.indices.length/3:0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?this.surface.inverseBindMatrices.length/16:0,bodyTextureCount:0,...(this.surface.standardRig?{bodyPose:this.bodyPose,bodyPoseSource:this.bodyPose?'authored-rotation-clip':'gltf-rest'}:{}),presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
   destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.body?.destroy();this.body=null;this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];this.app=null;this.worldRoot=null;}
   /** Host has already destroyed its graphics resources. Drop references only. */
   forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.body=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";this.app=null;this.worldRoot=null;}

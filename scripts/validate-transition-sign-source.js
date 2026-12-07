@@ -1,12 +1,27 @@
 // Node regression: real source methods with recorded Canvas/GPU adapters, not browser rendering evidence.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as sharedSigns from '@aerobeat/web-ui/transition-signs';
+import { transitionSignFrameGeometry } from '@aerobeat/web-ui/transition-signs';
+import * as compatibilityArt from '../src/transition-sign-art.js';
+import * as compatibilityModel from '../src/transition-cue-model.js';
 import vm from 'node:vm';
 import * as pc from 'playcanvas';
 import { createAeroPlayCanvasRenderer } from '../src/index.js';
 import { createTransitionCueTimeline } from '../src/transition-cue-model.js';
 import { TransitionSignComponent } from '../src/transition-sign-component.js';
 import { saberPath,gloveSource,footPaths,arrowSource,transitionLabels,transitionPalettes } from '../src/transition-sign-art.js';
+// Keep the old module surfaces exact; do not expose the leaf's extra frame/draw API.
+assert.deepEqual(Object.keys(compatibilityArt).sort(),['paintTransitionSign','transitionLabels','transitionPalettes','saberPath','gloveSource','footPaths','arrowSource'].sort());
+assert.deepEqual(Object.keys(compatibilityModel).sort(),['createTransitionCueTimeline','sampleTransitionCue','transitionSignPose','transitionIconScale','flowPose','boxingPose','footPose'].sort());
+// Compatibility paths must expose the shared identities (and types), not local copies.
+for(const exports of [compatibilityArt,compatibilityModel]){
+ for(const [name,value] of Object.entries(exports))assert.equal(value,sharedSigns[name],`${name}: exact shared leaf export identity`);
+}
+for(const file of ['transition-sign-art.js','transition-cue-model.js','transition-sign-component.js']){
+ const source=readFileSync(new URL(`../src/${file}`,import.meta.url),'utf8');
+ assert.doesNotMatch(source,/["']@aerobeat\/web-ui["']/,`${file}: never import the web-ui root`);
+}
 const reference=readFileSync(process.env.TRANSITION_CUE_V6_REFERENCE??new URL('../../.mixed-direction-plan/.plans/mockups/transition-cue-v6.html',import.meta.url),'utf8');
 const expected=vm.runInNewContext(reference.slice(reference.indexOf('const saberPath='),reference.indexOf('const paths='))+';JSON.stringify({saberPath,gloveSource,footPaths,arrowSource})');
 assert.equal(JSON.stringify({saberPath,gloveSource,footPaths,arrowSource}),expected);
@@ -16,10 +31,10 @@ assert.deepEqual(transitionPalettes,{aqua:['#39dcff','#ff639c','#101c2c'],winter
 // No public test API and no parallel renderer; production tint order is exercised.
 {
  const source=readFileSync(new URL('../src/transition-sign-component.js',import.meta.url),'utf8');
+ class RecordedMesh{setPositions(v){this.positions=v;}setColors(c){this.colors=new Float32Array(c);}update(primitive){assert.equal(primitive,pc.PRIMITIVE_TRIANGLES);}}
  const start=source.indexOf('function frameMesh('),end=source.indexOf('\n}',start)+2;
- assert.ok(start>=0&&end>start);
- class RecordedMesh{setPositions(v){this.positions=v;}setColors(c){this.colors=new Float32Array(c);}update(){}}
- const frameMesh=vm.runInNewContext(source.slice(start,end)+';frameMesh',{pc:{Color:pc.Color,Mesh:RecordedMesh,PRIMITIVE_TRIANGLES:pc.PRIMITIVE_TRIANGLES},transitionPalettes});
+ assert.ok(start>=0&&end>start,'real private frameMesh source is present');
+ const frameMesh=vm.runInNewContext(source.slice(start,end)+';frameMesh',{pc:{Mesh:RecordedMesh,PRIMITIVE_TRIANGLES:pc.PRIMITIVE_TRIANGLES},transitionSignFrameGeometry});
  for(const [theme,palette]of Object.entries(transitionPalettes)){
   const n=theme==='aqua'?72:theme==='winter'?6:4,expected=[];
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
@@ -27,7 +42,10 @@ assert.deepEqual(transitionPalettes,{aqua:['#39dcff','#ff639c','#101c2c'],winter
   for(const front of[shade(rgb(palette[0]),.65),rgb(palette[2]),shade(rgb(palette[0]),.3),rgb(palette[2])]){
    for(let i=1;i<n-1;i++){emit(front,3);emit(shade(front,.6),3);}emit(shade(front,.48),6*n);
   }
-  const mesh=frameMesh(undefined,theme);assert.equal(mesh.positions.length,expected.length*3);assert.equal(mesh.colors.length,expected.length*4);
+  const mesh=frameMesh(undefined,theme),geometry=transitionSignFrameGeometry(theme);
+  assert.deepEqual(Array.from(mesh.positions),geometry.positions,`${theme}: native adapter preserves shared positions and triangle order`);
+  assert.deepEqual(mesh.colors,new Float32Array(geometry.colors),`${theme}: native adapter preserves shared linear RGBA`);
+  assert.equal(mesh.positions.length,expected.length*3);assert.equal(mesh.colors.length,expected.length*4);
   expected.forEach((srgb,index)=>{
    for(let channel=0;channel<3;channel++){
     const linear=mesh.colors[index*4+channel],wanted=srgb[channel];
@@ -66,4 +84,4 @@ try{
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
 }finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;}
-console.log('PASS final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');
+console.log('PASS exact shared leaf compatibility identities/no web-ui root imports; all-theme shared geometry/native adapter positions/triangle-order/linear-RGBA parity; final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');

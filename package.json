@@ -40,6 +40,7 @@
   "dependencies": {
     "@aerobeat/web-gameplay": "file:../aerobeat-web-gameplay",
     "@aerobeat/web-hash": "file:../aerobeat-web-hash",
+    "@aerobeat/web-ui": "file:../aerobeat-web-ui",
     "playcanvas": "^2.21.4"
   }
 }

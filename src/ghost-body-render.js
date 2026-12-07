@@ -72,6 +72,10 @@ export class GhostBodyRender {
    * @param {import('./ghost-body-import.js').GhostSurface} [surface] */
   constructor(device,root,app,surface=ghostBodySurface){
     this.surface=surface;
+    this.positions=surface.positions;this.normals=surface.normals;
+    /** @type {'flow'|'boxing'|null} */ this.handMode=null;
+    this.morphWeights=new Float32Array(surface.morphTargets?.length??0);
+    this.morphRevision=0;
     /** @type {'shader'|'particles'|'mesh'} */ this.style="shader";
     this.solidMask=false;
     this.palette=new Float32Array(32*16);
@@ -115,9 +119,36 @@ export class GhostBodyRender {
     const rig=this.surface.standardRig;
     if(!rig||(name!==null&&!Object.hasOwn(rig.clips,name)))throw new TypeError('ghost_body_pose_invalid');
     this.bodyPose=name;
+    this.setHandMode(name===null?null:name==='Flow'?'flow':'boxing');
     const placement=name===null?[0,0,0]:rig.clipRootTranslations[name];
     this.entity.setLocalPosition(placement[0],placement[1],placement[2]);
     this.update([],this.opacity);
+  }
+  /** Static mesh-space deltas are resolved only on mode changes, BEFORE the
+   * unchanged GPU bone skin. Mesh, shader and points share the same streams.
+   * @param {'flow'|'boxing'|null} mode */
+  setHandMode(mode){
+    if(mode!==null&&mode!=='flow'&&mode!=='boxing')throw new TypeError('ghost_hand_mode_invalid');
+    const targets=this.surface.morphTargets;
+    if(!targets||mode===this.handMode)return;
+    const name=mode===null?null:mode==='flow'?'grip':'fist';
+    this.morphWeights.fill(0);
+    this.positions=this.surface.positions;this.normals=this.surface.normals;
+    if(name!==null){
+      const index=targets.findIndex(target=>target.name===name),target=targets[index];
+      this.morphWeights[index]=1;
+      this.positions=this.surface.positions.map((v,i)=>v+target.positions[i]);
+      this.normals=this.surface.normals.map((v,i)=>v+target.normals[i]);
+      for(let i=0;i<this.normals.length;i+=3){
+        const length=Math.hypot(this.normals[i],this.normals[i+1],this.normals[i+2]);
+        for(let k=0;k<3;k++)this.normals[i+k]/=length;
+      }
+    }
+    this.meshes.forEach((mesh,index)=>{
+      mesh.setPositions(this.positions);mesh.setNormals(this.normals);
+      mesh.update(index===0?pc.PRIMITIVE_TRIANGLES:pc.PRIMITIVE_POINTS);
+    });
+    this.handMode=mode;this.morphRevision++;this.boundsValid=false;
   }
   /** @param {pc.Entity[]} parts @param {number} opacity */
   update(parts,opacity){
@@ -136,7 +167,7 @@ export class GhostBodyRender {
   // exactly the same palette/weights as GPU triangles and point samples. Cached
   // during paused/unchanged poses; world transform is applied by MeshInstance.
   updateBounds(){
-    const {positions:p,joints:j,weights:w}=this.surface,m=this.palette;
+    const {joints:j,weights:w}=this.surface,p=this.positions,m=this.palette;
     let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
     for(let i=0;i<p.length/3;i++){
       const x=p[i*3],y=p[i*3+1],z=p[i*3+2];let px=0,py=0,pz=0;

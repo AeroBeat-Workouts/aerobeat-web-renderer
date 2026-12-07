@@ -57,6 +57,8 @@ export class GhostActor {
     this.effectTimeMs=0;
     /** @type {import('./ghost-body-import.js').GhostSurface} */ this.surface=ghostBodySurface;
     /** @type {'Flow'|'Boxing'|null} */ this.bodyPose=null;
+    // Null is an explicit authored neutral choice, not absence of authority.
+    this.authoredBodyPose=false;
     this.importedBody=false;this.profile=normalizeGhostBodyProfile({});this.solidMask=false;
     /** @type {pc.AppBase|null} */ this.app=null;
     /** @type {pc.Entity|null} */ this.worldRoot=null;
@@ -172,6 +174,7 @@ export class GhostActor {
       if(frame.mode==="boxing"){hilt.setLocalPosition(0,0,.20);hilt.setLocalScale(.32,.16,.32);hilt.setLocalEulerAngles(90,0,0);}
       glove.setLocalPosition(0,0,-.05);glove.setLocalScale(.48,.42,.58);
     }
+    if(!this.authoredBodyPose)this.body?.setHandMode(frame.mode);
     this.body?.update(this.parts,frame.opacity);
     material.setParameter("u_opacity",frame.opacity);material.setParameter("u_bandSpacing",.58*root.getWorldTransform().getScale(new pc.Vec3()).y);root.enabled=true;this.visible=true;this.mode=frame.mode;
   }
@@ -189,7 +192,7 @@ export class GhostActor {
    * Never retargets a recording. @param {'Flow'|'Boxing'|null} name */
   setBodyPose(name){
     if((name!==null&&!['Flow','Boxing'].includes(name))||!this.surface.standardRig||(name!==null&&!Object.hasOwn(this.surface.standardRig.clips,name)))throw new TypeError('ghost_body_pose_invalid');
-    this.bodyPose=name;
+    this.bodyPose=name;this.authoredBodyPose=true;
     this.body?.setBodyPose(name);
   }
   /** Private anatomical fitting; rebuild only body buffers, never tools or tracking.
@@ -209,7 +212,7 @@ export class GhostActor {
       this.body.destroy();this.body=replacement;
     }
     this.surface=surface;this.profile=profile;this.importedBody=imported;
-    if(!surface.standardRig)this.bodyPose=null;
+    if(!surface.standardRig){this.bodyPose=null;this.authoredBodyPose=false;}
     if(this.body){if(surface.standardRig)this.body.setBodyPose(this.bodyPose);this.body.update(this.parts,this.currentFrame?.opacity??1);}
     if(this.currentFrame&&this.app&&this.worldRoot)this.applyFrame(this.app,this.worldRoot,this.currentFrame);
   }

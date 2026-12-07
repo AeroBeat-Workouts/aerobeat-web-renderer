@@ -6,7 +6,7 @@ import { standardSkinPalette } from '../src/ghost-standard-skin.js';
 import { ghostBodySurface, exportGhostBodyGlb } from '../src/ghost-body.js';
 import { GhostActor, normalizeGhostFrame } from '../src/ghost-actor.js';
 import { GhostBodyRender } from '../src/ghost-body-render.js';
-import { createEquipmentConfigIdentity, createResolvedEquipmentPose, equipmentEulerDegreesToQuaternion, saberCapsuleGeometry } from '@aerobeat/web-contracts/equipment-pose-contracts';
+import { createEquipmentConfigIdentity, createResolvedEquipmentPose, equipmentEulerDegreesToQuaternion, saberCapsuleGeometry, gloveObbGeometry } from '@aerobeat/web-contracts/equipment-pose-contracts';
 const identity=()=>Array.from(new pc.Mat4().data);
 const close=(a,b)=>{assert.equal(a.length,b.length);a.forEach((n,i)=>assert.ok(Math.abs(n-b[i])<2e-5,`${i}: ${n} != ${b[i]}`));};
 let cases=0;
@@ -27,9 +27,16 @@ function fixture(count=29){
   doc.animations=[{name:'Flow',samplers:[{input:time,output:flow}],channels:[{sampler:0,target:{node:1,path:'rotation'}}]},{name:'Boxing',samplers:[{input:time,output:boxing,interpolation:'STEP'}],channels:[{sampler:0,target:{node:5,path:'rotation'}}]}];
   return {doc,arrays};
 }
+function morphFixture(){
+  const f=fixture(31),mesh=f.doc.meshes[0];
+  mesh.extras={targetNames:['grip','fist']};mesh.weights=[0,0];
+  mesh.primitives[0].targets=[{POSITION:9,NORMAL:10},{POSITION:11,NORMAL:12}];
+  f.arrays.push(new Float32Array([.2,0,0,.2,0,0,.2,0,0]),new Float32Array([0,1,-1,0,1,-1,0,1,-1]),new Float32Array([0,.3,0,0,.3,0,0,.3,0]),new Float32Array([1,0,0,1,0,0,1,0,0]));
+  return f;
+}
 function pack(f){
   let size=0;f.doc.bufferViews=[];f.doc.accessors=[];
-  f.arrays.forEach((a,i)=>{size=(size+3)&~3;f.doc.bufferViews.push({buffer:0,byteOffset:size,byteLength:a.byteLength});const type=i<2?'VEC3':i===4||i===6?'SCALAR':i===5?'MAT4':'VEC4',width={SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[type];f.doc.accessors.push({bufferView:i,type,count:a.length/width,componentType:a instanceof Uint8Array?5121:a instanceof Uint32Array?5125:5126});size+=a.byteLength;});
+  f.arrays.forEach((a,i)=>{size=(size+3)&~3;f.doc.bufferViews.push({buffer:0,byteOffset:size,byteLength:a.byteLength});const type=i<2||i>=9?'VEC3':i===4||i===6?'SCALAR':i===5?'MAT4':'VEC4',width={SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[type];f.doc.accessors.push({bufferView:i,type,count:a.length/width,componentType:a instanceof Uint8Array?5121:a instanceof Uint32Array?5125:5126});size+=a.byteLength;});
   size=(size+3)&~3;f.doc.buffers=[{byteLength:size}];
   const json=new TextEncoder().encode(JSON.stringify(f.doc)),len=(json.length+3)&~3,bytes=new Uint8Array(28+len+size),v=new DataView(bytes.buffer);
   v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,bytes.length,true);v.setUint32(12,len,true);v.setUint32(16,0x4e4f534a,true);bytes.fill(32,20,20+len);bytes.set(json,20);v.setUint32(20+len,size,true);v.setUint32(24+len,0x004e4942,true);
@@ -91,10 +98,72 @@ test('32 joints supported and identical repeated keys accepted',()=>{
   const f=fixture(32);f.arrays[6]=new Float32Array([0,1]);f.arrays[7]=new Float32Array([...f.arrays[7],...f.arrays[7]]);f.arrays[8]=new Float32Array([...f.arrays[8],...f.arrays[8]]);
   assert.equal(importGhostBodyGlb(pack(f)).standardRig.jointNodes.length,32);
 });
+test('dense two-target GLB retains names/deltas and exact base31 skin streams',()=>{
+  const f=morphFixture(),bytes=pack(f),s=importGhostBodyGlb(bytes),base=importGhostBodyGlb(pack(fixture(31)));
+  assert.deepEqual(s.morphTargets.map(t=>t.name),['grip','fist']);assert.equal(s.standardRig.jointNodes.length,31);
+  for(const key of ['positions','normals','indices','joints','weights','bindMatrices','inverseBindMatrices'])assert.deepEqual(s[key],base[key]);
+  assert.deepEqual(s.morphTargets[0].positions,f.arrays[9]);bytes.fill(0);assert.deepEqual(s.morphTargets[1].normals,f.arrays[12]);
+  f.doc.meshes[0].extras.targetNames.reverse();f.doc.meshes[0].primitives[0].targets.reverse();assert.equal(importGhostBodyGlb(pack(f)).morphTargets[0].name,'fist');
+});
+for(const [name,change] of [
+  ['missing names',f=>delete f.doc.meshes[0].extras],['unknown name',f=>f.doc.meshes[0].extras.targetNames[0]='curl'],
+  ['one target',f=>f.doc.meshes[0].primitives[0].targets.pop()],['missing normal delta',f=>delete f.doc.meshes[0].primitives[0].targets[0].NORMAL],
+  ['short delta',f=>f.arrays[9]=new Float32Array(6)],['nonfinite delta',f=>f.arrays[9][0]=NaN],
+  ['zero endpoint normal',f=>f.arrays[10]=new Float32Array([0,0,-1,0,0,-1,0,0,-1])],
+  ['nonzero default weight',f=>f.doc.meshes[0].weights=[1,0]],['nonzero node weight',f=>f.doc.nodes[31].weights=[0,1]],
+])test(`reject morph ${name}`,()=>{const f=morphFixture();change(f);assert.throws(()=>importGhostBodyGlb(pack(f)),/ghost_body_glb_invalid/);});
 const canvas={id:'standard-skin-source',width:100,height:100},app=new pc.AppBase(canvas),options=new pc.AppOptions();options.graphicsDevice=new pc.NullGraphicsDevice(canvas,{});options.componentSystems=[pc.RenderComponentSystem];app.init(options);
 const identityConfig=createEquipmentConfigIdentity({schema:'aerobeat/equipment_config_identity',version:1,algorithm:'sha256',value:'1'.repeat(64)});
 const frame=normalizeGhostFrame({mode:'flow',head:{x:1.5,y:2.95,z:.2},opacity:.6,equipmentPoses:['left_wrist','right_wrist'].map((role,i)=>createResolvedEquipmentPose({role,mode:'flow',anchor:{x:1.5+(i?1:-1)*.6,y:2.1,z:.05},scale:1,orientation:equipmentEulerDegreesToQuaternion({x:15,y:20,z:30}),geometryIdentity:saberCapsuleGeometry.identity,configIdentity:identityConfig}))});
 try{
+test('static morph selection updates both real mesh streams and CPU bounds before the unchanged31-bone skin',()=>{
+  const s=importGhostBodyGlb(pack(morphFixture())),base=s.positions.slice(),root=new pc.Entity('morph-review',app);app.root.addChild(root);
+  const body=new GhostBodyRender(app.graphicsDevice,root,app,s);let uploads=0;
+  for(const mesh of body.meshes){const set=mesh.setPositions.bind(mesh);mesh.setPositions=(...args)=>{uploads++;return set(...args);};}
+  try{
+    assert.equal(body.palette.length,512);assert.deepEqual([...body.morphWeights],[0,0]);assert.equal(body.morphRevision,0);
+    for(const [pose,index,normal] of [['Flow',0,[0,1,0]],['Boxing',1,[Math.SQRT1_2,0,Math.SQRT1_2]],[null,-1,[0,0,1]]]){
+      body.setBodyPose(pose);const revision=body.morphRevision,positions=base.map((v,i)=>v+(index<0?0:s.morphTargets[index].positions[i]));
+      assert.deepEqual([...body.morphWeights],index<0?[0,0]:index===0?[1,0]:[0,1]);
+      for(const mesh of body.meshes){
+        const p=[],n=[],j=[],w=[];mesh.getPositions(p);mesh.getNormals(n);mesh.getVertexStream(pc.SEMANTIC_ATTR8,j);mesh.getVertexStream(pc.SEMANTIC_ATTR9,w);
+        close(p,[...positions]);close(n,[...normal,...normal,...normal]);assert.deepEqual(j,[...s.joints]);assert.deepEqual(w,[...s.weights]);
+      }
+      const palette=standardSkinPalette(s.standardRig,s.inverseBindMatrices,pose).palette;
+      close([...body.palette.subarray(0,palette.length)],[...palette]);assert.equal(body.material.getParameter('uBones[0]').data,body.palette);
+      const transformed=[];for(let i=0;i<positions.length;i+=3)transformed.push(new pc.Mat4().set([...palette.subarray(6*16,7*16)]).transformPoint(new pc.Vec3(...positions.subarray(i,i+3))).toArray());
+      close(body.localBounds.center.toArray(),[0,1,2].map(k=>(Math.min(...transformed.map(p=>p[k]))+Math.max(...transformed.map(p=>p[k])))/2));
+      for(const style of ['mesh','particles','shader']){body.setStyle(style);body.setBodyPose(pose);body.update([],1);assert.equal(body.morphRevision,revision);}
+      assert.deepEqual(s.positions,base);
+    }
+    assert.equal(uploads,6);assert.equal(body.morphRevision,3);const indices=[];body.meshes[0].getIndices(indices);assert.deepEqual(indices,[...s.indices]);
+    assert.throws(()=>body.setHandMode('wrong'),/ghost_hand_mode_invalid/);
+  }finally{body.destroy();root.destroy();}
+});
+test('live mode caches grip/fist, but explicit neutral/Flow/Boxing own shape across frames/recreation and restore exact base streams',()=>{
+  const actor=new GhostActor();try{
+    actor.setBodyGlb(pack(morphFixture()));actor.setFrame(app,app.root,frame);
+    assert.deepEqual([...actor.body.morphWeights],[1,0]);const revision=actor.body.morphRevision;
+    actor.setFrame(app,app.root,frame);actor.setEffectTime(1000);assert.equal(actor.body.morphRevision,revision);
+    const boxing=normalizeGhostFrame({...frame,mode:'boxing',equipmentPoses:frame.equipmentPoses.map(p=>createResolvedEquipmentPose({...p,mode:'boxing',geometryIdentity:gloveObbGeometry.identity}))});
+    actor.setFrame(app,app.root,boxing);assert.deepEqual([...actor.body.morphWeights],[0,1]);assert.equal(actor.bodyPose,null);
+    for(const [pose,weights] of [[null,[0,0]],['Flow',[1,0]],['Boxing',[0,1]],[null,[0,0]]]){
+      actor.setBodyPose(pose);
+      for(const inspectionFrame of [frame,boxing,frame]){
+        actor.setFrame(app,app.root,inspectionFrame);actor.setEffectTime(1016);
+        assert.equal(actor.bodyPose,pose);assert.deepEqual([...actor.body.morphWeights],weights);
+        if(pose===null)for(const mesh of actor.body.meshes){
+          const positions=[],normals=[];mesh.getPositions(positions);mesh.getNormals(normals);
+          assert.deepEqual(new Float32Array(positions),actor.surface.positions);assert.deepEqual(new Float32Array(normals),actor.surface.normals);
+        }
+      }
+    }
+    // Explicit neutral survives replacement/recreation even with a Flow frame.
+    actor.setBodyGlb(pack(morphFixture()));assert.deepEqual([...actor.body.morphWeights],[0,0]);
+    app.graphicsDevice.fire('devicelost');actor.setFrame(app,app.root,frame);assert.deepEqual([...actor.body.morphWeights],[0,0]);
+    actor.setBodyGlb(null);assert.equal(actor.body.morphWeights.length,0);assert.equal(actor.authoredBodyPose,false);
+  }finally{actor.destroy();}
+});
 test('direct production body API selects static pose and applies whole-character grounding once',()=>{
   const f=fixture();f.doc.animations[0].extras={rootTranslation:[0,-.3,0]};f.doc.animations[1].extras={rootTranslation:[0,-.6,0]};
   const s=importGhostBodyGlb(pack(f)),root=new pc.Entity('direct-review-root',app);app.root.addChild(root);root.setLocalPosition(3,4,5);

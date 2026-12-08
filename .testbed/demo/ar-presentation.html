@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,"><title>Renderer AR package boundary fixture</title>
+<style>body{margin:0;background:#222;color:white;font:16px sans-serif}canvas{width:960px;height:600px}nav{position:fixed;top:0;z-index:2}button{padding:12px}</style>
+<nav><button id="ar">Enter AR</button><button id="end">End XR</button><button id="vr">Enter VR</button><span id="status">Loading built renderer…</span></nav>
+<canvas id="view" width="960" height="600"></canvas>
+<script type="module">
+import {createAeroPlayCanvasRenderer, createArThemeAperture} from '@aerobeat/web-renderer';
+// This is a SYNTHETIC NATIVE FIXTURE, not the composed AeroBeat host, Pro UI,
+// physical passthrough, hand tracking, comfort or device-performance acceptance.
+const renderer=createAeroPlayCanvasRenderer(), pc=renderer.playcanvas;
+const canvas=document.querySelector('#view'), status=document.querySelector('#status');
+const app=new pc.Application(canvas,{graphicsDeviceOptions:{alpha:true,antialias:false,preserveDrawingBuffer:true}});
+app.setCanvasFillMode(pc.FILLMODE_NONE,960,600);app.setCanvasResolution(pc.RESOLUTION_FIXED,960,600);
+const rig=new pc.Entity('fixture-host-rig',app);app.root.addChild(rig);
+const camera=new pc.Entity('fixture-host-camera',app);rig.addChild(camera);
+camera.addComponent('camera',{clearColor:new pc.Color(0,0,0,0),nearClip:.05,farClip:200});
+const themeLayer=new pc.Layer({name:'Synthetic theme only'});
+app.scene.layers.insertOpaque(themeLayer,0);
+const foregroundLayer=new pc.Layer({name:'Synthetic foreground only'});
+app.scene.layers.pushOpaque(foregroundLayer);
+camera.camera.layers=[...camera.camera.layers,themeLayer.id,foregroundLayer.id];
+function box(name,position,scale,color,layer){
+ const material=new pc.StandardMaterial();material.useLighting=false;material.diffuse=new pc.Color(0,0,0);material.emissive=new pc.Color(...color);material.update();
+ const e=new pc.Entity(name,app);e.addComponent('render',{type:'box',material,layers:[layer.id]});e.setPosition(...position);e.setLocalScale(...scale);app.root.addChild(e);return e;
+}
+// Theme is deliberately closer than the foreground: without clearing theme depth,
+// the magenta foreground is hidden even in the fully opaque circle interior.
+box('synthetic-theme-wall',[0,1.6,-1],[100,100,.02],[.1,.7,.8],themeLayer);
+const foreground=[box('synthetic-foreground-inside',[0,1.6,-3],[.18,.18,.1],[1,0,1],foregroundLayer),box('synthetic-foreground-outside',[1.25,1.6,-3],[.22,.22,.1],[1,0,1],foregroundLayer)];
+foreground.forEach(e=>e.enabled=false);
+renderer.attachHosted({app,camera,parent:rig});
+await renderer.gameplayAssetLoadPromise;
+if(renderer.describe().gameplayAssets.state!=='ready')throw new Error('actual_renderer_assets_not_ready');
+// Insert after theme and before ALL renderer foreground layers, not after World.
+const aperture=createArThemeAperture({app,camera,layerIndex:app.scene.layers.layerList.indexOf(themeLayer)+1});
+const windowSpec={centerM:{x:0,y:1.6,z:-2},right:{x:1,y:0,z:0},up:{x:0,y:1,z:0},radiusM:.6,featherM:.18};
+let referenceSpace=null,views=[],pending=null;
+const previousPixels=new Map();
+const state={ready:false,entered:null,error:null,ends:0,frames:0,blend:null};
+const rigSpec={position:{x:0,y:0,z:1.5},yawDegrees:0,scale:1.6666666667,hitPlaneDistanceM:.9};
+app.xr.on('update',frame=>{
+ state.frames++;
+ if(referenceSpace){const pose=frame.getViewerPose(referenceSpace);views=pose?Array.from(pose.views):[];}
+});
+// Host-owned startup guard for PlayCanvas 2.21.4. Empty XR views otherwise skip
+// the forward UBO bind while still drawing against a stale shadow buffer.
+let restoreStartupRender=null;
+app.on('update',()=>{
+ if(!restoreStartupRender)return;
+ if(app.xr.active&&app.xr.views.list.length)restoreStartupRender();
+ else app.renderNextFrame=false;
+});
+app.xr.on('end',()=>{restoreStartupRender?.();state.ends++;state.entered=null;referenceSpace=null;});
+function start(mode){
+ state.error=null;
+ const priorAuto=app.autoRender,priorNext=app.renderNextFrame;let expired=false;
+ app.autoRender=false;app.renderNextFrame=false;
+ const timer=setTimeout(()=>{expired=true;state.error='xr_first_view_timeout';restoreStartupRender?.();if(app.xr.active)app.xr.end();},15000);
+ restoreStartupRender=()=>{clearTimeout(timer);app.autoRender=priorAuto;app.renderNextFrame=priorNext;restoreStartupRender=null;};
+ // The button handler calls the real host camera request directly under activation.
+ // No navigator.xr/requestSession/session-property mocks are used.
+ try{camera.camera.startXr(mode==='ar'?pc.XRTYPE_AR:pc.XRTYPE_VR,pc.XRSPACE_LOCALFLOOR,{callback:async error=>{
+  try{
+   if(expired){if(app.xr.active)app.xr.end();return;}
+   if(error)throw error;
+   await renderer.startXrPresentation({mode,rig:rigSpec,onFrame:()=>{}});
+   referenceSpace=await app.xr.session.requestReferenceSpace('local-floor');
+   state.blend=app.xr.session.environmentBlendMode;state.entered=mode;status.textContent=`${mode}: ${state.blend}`;
+  }catch(e){restoreStartupRender?.();state.error=String(e);status.textContent=state.error;}
+ }});}catch(e){restoreStartupRender?.();state.error=String(e);status.textContent=state.error;}
+}
+document.querySelector('#ar').onclick=()=>start('ar');
+document.querySelector('#vr').onclick=()=>start('vr');
+document.querySelector('#end').onclick=()=>{if(app.xr.active)app.xr.end(error=>{if(error)state.error=String(error);});};
+// Read the actual session base layer during the SAME render task. Do not replace
+// its framebuffer or re-render into a non-XR target to manufacture alpha evidence.
+app.on('postrender',()=>{
+ if(!pending||!views.length)return;
+ const request=pending;pending=null;
+ try{
+  const layer=app.xr.session.renderState.baseLayer;
+  if(!layer)throw new Error('xr_base_layer_readback_unavailable');
+  const gl=app.graphicsDevice.gl,old=gl.getParameter(gl.FRAMEBUFFER_BINDING);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);
+  const captures=views.map(view=>{
+   const v=layer.getViewport(view),rgba=new Uint8Array(v.width*v.height*4);
+   gl.readPixels(v.x,v.y,v.width,v.height,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+   const error=gl.getError();if(error!==gl.NO_ERROR)throw new Error(`xr_readPixels_GL_${error}`);
+   const previous=previousPixels.get(view.eye);let changedPixels=0;
+   if(previous?.length===rgba.length)for(let i=0;i<rgba.length;i+=4)if(Math.max(...[0,1,2,3].map(k=>Math.abs(rgba[i+k]-previous[i+k])))>20)changedPixels++;
+   previousPixels.set(view.eye,rgba);
+   const image=new ImageData(v.width,v.height);
+   for(let y=0;y<v.height;y++)image.data.set(rgba.subarray(y*v.width*4,(y+1)*v.width*4),(v.height-1-y)*v.width*4);
+   const c=document.createElement('canvas');c.width=v.width;c.height=v.height;c.getContext('2d').putImageData(image,0,0);
+   // Project known world-metre probes through each ACTUAL XRView matrix. This is
+   // an expected-pixel oracle, never a substitute shader or session implementation.
+   const vp=new pc.Mat4().set(view.projectionMatrix).mul(new pc.Mat4().set(view.transform.inverse.matrix));
+   function sample(point){
+    const p=vp.transformVec4(new pc.Vec4(...point,1)),x=Math.round((p.x/p.w*.5+.5)*v.width),y=Math.round((p.y/p.w*.5+.5)*v.height);
+    if(x<2||y<2||x>=v.width-2||y>=v.height-2)throw new Error('probe_outside_actual_eye_view');
+    const mean=[0,0,0,0];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(let k=0;k<4;k++)mean[k]+=rgba[((y+dy)*v.width+x+dx)*4+k]/9;
+    return {xy:[x,y],rgba:mean};
+   }
+   return {eye:view.eye,width:v.width,height:v.height,changedPixels,projection:Array.from(view.projectionMatrix),eyePosition:[view.transform.position.x,view.transform.position.y,view.transform.position.z],png:c.toDataURL(),probes:{inside:sample([0,1.6,-2]),outside:sample([.8,1.6,-2]),feather:sample([.51,1.6,-2]),foregroundInside:sample([0,1.6,-2.95]),foregroundOutside:sample([1.25,1.6,-2.95])}};
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER,old);request.resolve({captures,state:{...state},renderer:renderer.describe(),layerEnabled:app.scene.layers.getLayerById(aperture.layerId).enabled});
+ }catch(error){request.reject(error);}
+});
+const fixture={state,available:mode=>renderer.isXrAvailable(mode),capture:()=>new Promise((resolve,reject)=>{if(pending)throw new Error('capture_already_pending');pending={resolve,reject};}),
+ setWindow:enabled=>aperture.setWindow(enabled?windowSpec:null),
+ foreground:enabled=>foreground.forEach(e=>e.enabled=enabled),
+ native:enabled=>{if(!enabled){renderer.clear();renderer.setXrHud(null);return;}renderer.setXrFloor({radius:1.5,topHeight:.012,trackJoin:{bearing:0,width:2.52}});renderer.setXrHud({lines:['NATIVE RENDERER HUD','Synthetic fixture']});const staged=renderer.renderGameplayFrame({presentation:'flow',nowMs:1000,timingWindowBeforeMs:180,timingWindowAfterMs:180,targets:[{id:'native-left',kind:'flow',hand:'left',family:'flow',cell:5,cells:[],lane:null,beatCenterMs:1400,direction:'up'},{id:'native-right',kind:'flow',hand:'right',family:'flow',cell:6,cells:[],lane:null,beatCenterMs:1600,direction:null}]});return {status:staged.status,noteCount:staged.model.objects.filter(o=>o.kind==='icon').length,trackCount:staged.model.objects.filter(o=>o.kind==='track').length};},
+ heading:degrees=>{const q=new pc.Quat().setFromEulerAngles(0,degrees,0);globalThis.__IWER_DEVICE__.quaternion.set(q.x,q.y,q.z,q.w);globalThis.__IWER_DEVICE__.position.set(.12,1.6,.08);},
+ layerEnabled:()=>app.scene.layers.getLayerById(aperture.layerId).enabled,
+ destroy:()=>{aperture.destroy();renderer.destroy();app.destroy();}};
+app.start();state.ready=true;status.textContent='Synthetic native fixture ready';globalThis.__AR_FIXTURE__=fixture;
+</script></html>

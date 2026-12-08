@@ -215,7 +215,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
 // aerobeat-web-assembly-m5ix.4: in-world VR HUD input contract (no XR session in node).
 {
   const renderer=createAeroPlayCanvasRenderer();
-  assert.deepEqual(renderer.describe().xr,{presenting:false,space:null,floor:null,trackJoin:null,hud:{visible:false,lines:[]},devPanel:{visible:false,lines:[]}},"flat mode exposes a hidden, empty HUD and dev panel, and no track join");
+  assert.deepEqual(renderer.describe().xr,{presenting:false,requestedMode:null,effectiveMode:null,environmentBlendMode:null,cameraClearAlpha:null,space:null,floor:null,trackJoin:null,hud:{visible:false,lines:[]},devPanel:{visible:false,lines:[]}},"flat mode exposes a hidden, empty HUD and dev panel, and no track join");
   renderer.setXrHud(null);
   renderer.setXrHud({lines:["3"],emphasis:"countdown"});
   assert.deepEqual(renderer.describe().xr.hud,{visible:false,lines:["3"]},"a HUD request outside VR is retained but never shown");

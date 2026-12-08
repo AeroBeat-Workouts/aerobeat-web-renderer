@@ -30,6 +30,8 @@ const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1
  *  feedback glyph and its four tier textures are built when the GLBs are ready, and their programs linked offscreen. This is
  *  per type, never per note: the pools still grow lazily to the live count and are reused for the rest of the song. */
 const gameplayPoolPrewarm=Object.freeze({live:Object.freeze(["any-note/outlined-circle-v1","directional-arrow/rounded-outline-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-strike/grabber-v1","knee-strike/target-v1","knee-strike/trail-v1"]),aftermath:Object.freeze(["guard/outlined-shield-v1","wall/red-glass-v1","bomb/urchin-v1"]),feedbackTexts:Object.freeze(["Great","Good","Almost","Miss"])});
+/** A timer is a real host task: promise-only checkpoints would still block XR updates. */
+const yieldGameplayWarmup=()=>new Promise((resolve)=>setTimeout(resolve,0));
 const shaderStableColorProps=Object.freeze(["ambient","diffuse","specular","emissive","sheen","attenuation"]);
 /** @type {WeakSet<object>} */
 const shaderStableMaterials=new WeakSet();
@@ -184,9 +186,11 @@ export class AeroPlayCanvasRenderer {
     this.debugKeyboardIntents=new Set();this.debugDomIntents=new Set();this.debugShiftActive=false;this.debugGuiSpeedMode="normal";this.debugCaptureMode="none";this.debugTouchToggle=null;this.debugTouchDrag=null;
     this.debugCaptureCursor=null;this.debugCaptureReleasePending=null;this.debugPointerLockRequest=null;this.debugReleaseListener=null;this.debugReleaseWaiters=[];
     this.gameplayAssetLoader=options.gameplayAssetLoader??new PlayCanvasGameplayAssetPreloader({fetch:options.fetch,baseUrl:options.gameplayAssetBaseUrl});this.gameplayAssetLoadPromise=null;
+    /** @type {{app:pc.AppBase,generation:number,pending:boolean,promise:Promise<boolean>|null}|null} */
+    this.gameplayPoolPrewarmTask=null;this.gameplayPoolPrewarmGeneration=-1;this.gameplayPoolPrewarmError=null;this.pooledProgramWarmupCount=0;
     this.environmentOwner=options.environmentOwner??new PlayCanvasEnvironmentAssetOwner({fetch:options.fetch,decodeImage:options.environmentDecodeImage,createSphere:options.environmentCreateSphere,locationHref:options.locationHref});this.environmentLoadPromise=null;
     this.onContextLost=(event)=>{event.preventDefault();this.resetProductionCameraParallax();this.contextLost=true;projectionReadyRenderers.delete(this);this.state="context_lost";this.atlasRestorePending=Boolean(this.iconAtlasData);this.disposeTransitionSign();this.iconTexture?.destroy();this.iconTexture=null;this.destroyInstantiatedPools();this.environmentOwner.handleContextLost();this.gameplayAssetLoader.handleContextLost();};
-    this.onContextRestored=()=>{if(this.destroyed||!this.app)return;this.resetProductionCameraParallax();this.contextLost=false;projectionReadyRenderers.delete(this);this.contextRestoreCount+=1;this.state="ready";this.gameplayAssetLoadPromise=this.gameplayAssetLoader.preload(this.app).then((result)=>{this.warmFlowSlicePrograms();this.prewarmGameplayPools();return result;});this.environmentLoadPromise=this.environmentOwner.restore(this.app);};
+    this.onContextRestored=()=>{if(this.destroyed||!this.app)return;this.resetProductionCameraParallax();this.contextLost=false;projectionReadyRenderers.delete(this);this.contextRestoreCount+=1;this.state="ready";this.gameplayAssetLoadPromise=this.gameplayAssetLoader.preload(this.app).then(async(result)=>{if(result.state!=="ready")return result;await this.prewarmGameplayPools();return this.describeGameplayAssets();});this.environmentLoadPromise=this.environmentOwner.restore(this.app);};
   }
   /** Parent of every gameplay entity: app.root, or (hosted) the world root under the host's XR rig. @returns {import("playcanvas").Entity} */
   /** The PlayCanvas module this renderer draws with. A host scene for attachHosted must be created with it. */
@@ -218,7 +222,7 @@ export class AeroPlayCanvasRenderer {
       this.app.root.addChild(this.cameraEntity);this.createGameplayLayers();try{this.createShadowLight();}catch(e){console.warn("shadow light disabled:",String(e));}this.resetDebugCamera();
       if(this.iconAtlasData)this.createAtlasTexture();
       this.app.requestAnimationFrame=()=>{};
-      this.gameplayAssetLoadPromise=this.gameplayAssetLoader.preload(this.app).then((result)=>{this.warmFlowSlicePrograms();this.prewarmGameplayPools();return result;});this.environmentLoadPromise=this.environmentOwner.attach(this.app);
+      this.gameplayAssetLoadPromise=this.gameplayAssetLoader.preload(this.app).then(async(result)=>{if(result.state!=="ready")return result;await this.prewarmGameplayPools();return this.describeGameplayAssets();});this.environmentLoadPromise=this.environmentOwner.attach(this.app);
       this.state="ready";this.errorMessage=null;
       if(this.widthCssPx||this.heightCssPx)this.applySize();
     }catch(error){this.fail(error);}
@@ -256,7 +260,7 @@ export class AeroPlayCanvasRenderer {
       const root=new pc.Entity("aero-gameplay-world",app);rig.addChild(root);this.hostedWorldRoot=root;
       this.createGameplayLayers();try{this.createShadowLight();}catch(e){console.warn("shadow light disabled:",String(e));}
       if(this.iconAtlasData)this.createAtlasTexture();
-      this.gameplayAssetLoadPromise=this.gameplayAssetLoader.preload(app).then((result)=>{this.warmFlowSlicePrograms();this.prewarmGameplayPools();return result;});this.environmentLoadPromise=Promise.resolve(this.environmentOwner.describe());
+      this.gameplayAssetLoadPromise=this.gameplayAssetLoader.preload(app).then(async(result)=>{if(result.state!=="ready")return result;await this.prewarmGameplayPools();return this.describeGameplayAssets();});this.environmentLoadPromise=Promise.resolve(this.environmentOwner.describe());
       this.state="ready";this.errorMessage=null;
     }catch(error){this.fail(error);}
     return this.describe();
@@ -1099,13 +1103,13 @@ export class AeroPlayCanvasRenderer {
     // A new asset generation invalidates both pooled mesh ownership and material
     // shader keys. Establish the new generation before creating any warm entity.
     if(this.assetPoolGeneration!==generation){this.destroyInstantiatedPools();this.assetPoolGeneration=generation;}
-    const app=this.app,device=app.graphicsDevice;
+    const app=this.app,device=app.graphicsDevice,renderTarget=device.getRenderTarget();
     if(device.contextLost)return;
     // Refuse to prewarm over an already-active scored corpse; that first-cut
     // deadline has passed and swapping its material would corrupt the frame.
     if(flowSliceWarmupAssets.some((assetId)=>(this.aftermathAssetPools.get(assetId)??[]).some((entity)=>entity.enabled)))return;
     let texture=null,target=null,cameraEntity=null,layer=null;
-    const warmed=[],expectedVariants=[],expectedMeshes=[];
+    const warmed=[],expectedVariants=[],expectedMeshes=[],transforms=[];
     try{
       // These are retained corpse slots, not disposable shader probes. The
       // scored Flow burst can show two Any cuts at once (four signed halves).
@@ -1117,7 +1121,7 @@ export class AeroPlayCanvasRenderer {
           const entity=halves[index],sign=index%2===0?-1:1;
           this.applyAftermathAppearance({assetId,role:"left",alpha:1,aftermath:{sliceSign:sign}},entity);
           for(const record of this.assetMaterials.get(entity)){expectedVariants.push(record.meshInstance.material);expectedMeshes.push(record.meshInstance);}
-          warmed.push(entity);
+          warmed.push(entity);transforms.push({position:entity.getLocalPosition().clone(),rotation:entity.getLocalRotation().clone(),scale:entity.getLocalScale().clone()});
         }
       }
       texture=new pc.Texture(device,{name:"aero-flow-slice-warmup",width:64,height:64,format:pc.PIXELFORMAT_RGBA8,mipmaps:false,minFilter:pc.FILTER_NEAREST,magFilter:pc.FILTER_NEAREST});
@@ -1156,7 +1160,7 @@ export class AeroPlayCanvasRenderer {
     }catch{
       this.flowSliceWarmupFailedGeneration=generation;
     }finally{
-      for(const entity of warmed)entity.enabled=false;
+      warmed.forEach((entity,index)=>{entity.enabled=false;entity.setLocalPosition(transforms[index].position);entity.setLocalRotation(transforms[index].rotation);entity.setLocalScale(transforms[index].scale);});
       if(layer){
         layer.removeMeshInstances(expectedMeshes,true);
         if(cameraEntity?.camera)layer.removeCamera(cameraEntity.camera);
@@ -1167,68 +1171,117 @@ export class AeroPlayCanvasRenderer {
       target?.destroy();texture?.destroy();
       // The caller's next manual tick owns the production canvas; restore the
       // graphics device target without submitting a gameplay frame here.
-      device.setRenderTarget(null);
+      device.setRenderTarget(renderTarget);
       // Neither the temporary camera nor its framebuffer remains attached to the canvas.
     }
   }
   /** Once per GLB generation (aerobeat-web-assembly-m5ix.10): one entity per distinct live/corpse asset, one feedback glyph
    *  and the four tier textures, then link their programs offscreen so a first Boxing punch, guard, wall or corpse never
    *  compiles mid-song. Pool sizes stay lazy (grow to the live count, then reuse). */
-  prewarmGameplayPools(){
-    const loader=this.gameplayAssetLoader.describe(),generation=loader.generation;
-    if(loader.state!=="ready"||!this.app||!this.cameraEntity||this.contextLost||this.destroyed)return;
-    if(this.gameplayPoolPrewarmGeneration===generation&&this.assetPoolGeneration===generation)return;
+  async prewarmGameplayPools(){
+    const loader=this.gameplayAssetLoader.describe(),generation=loader.generation,app=this.app;
+    if(loader.state!=="ready"||!app||!this.cameraEntity||this.contextLost||this.destroyed)return false;
+    if(this.gameplayPoolPrewarmGeneration===generation&&this.assetPoolGeneration===generation)return true;
+    const previous=this.gameplayPoolPrewarmTask;
+    if(previous?.app===app&&previous.generation===generation&&previous.pending)return previous.promise;
     if(this.assetPoolGeneration!==generation){this.destroyInstantiatedPools();this.assetPoolGeneration=generation;}
-    this.gameplayPoolPrewarmGeneration=generation;
-    for(const assetId of gameplayPoolPrewarm.live)this.acquireAssetEntity(assetId,0);
-    for(const assetId of gameplayPoolPrewarm.aftermath)this.acquireAftermathAssetEntity(assetId,0);
-    if(!this.feedbackPool.length)this.feedbackPool.push(this.createFeedbackGlyph());
-    const glyph=gameplayPoolPrewarm.feedbackTexts.map((text)=>this.feedbackTextureFor(text))[0];
-    // Feedback quads always draw with a glyph texture; bind one now so first use keeps the linked map-sampling program.
-    for(const entry of this.feedbackPool){const material=this.entityMaterials.get(entry.quad);if(material instanceof pc.StandardMaterial&&!material.diffuseMap){material.diffuseMap=glyph;material.emissiveMap=glyph;material.opacityMap=glyph;material.opacityMapChannel="a";material.update();}}
-    this.warmPooledPrograms();
+    const task={app,generation,pending:true,promise:/** @type {Promise<boolean>|null} */(null)};
+    this.gameplayPoolPrewarmTask=task;this.gameplayPoolPrewarmError=null;
+    const current=()=>this.gameplayPoolPrewarmTask===task&&this.app===app&&!this.destroyed&&!this.contextLost&&!app.graphicsDevice?.contextLost&&this.assetPoolGeneration===generation&&this.gameplayAssetLoader.describe().generation===generation&&this.gameplayAssetLoader.describe().state==="ready";
+    task.promise=(async()=>{
+      try{
+        // Each allocation and texture upload has its own task opportunity. Never
+        // leave a temporarily enabled entity/material state across that boundary.
+        for(const assetId of gameplayPoolPrewarm.live){await yieldGameplayWarmup();if(!current())return false;if(!this.acquireAssetEntity(assetId,0))throw new Error(`Gameplay warmup asset unavailable: ${assetId}`);}
+        for(const assetId of gameplayPoolPrewarm.aftermath){await yieldGameplayWarmup();if(!current())return false;if(!this.acquireAftermathAssetEntity(assetId,0))throw new Error(`Gameplay warmup aftermath unavailable: ${assetId}`);}
+        await yieldGameplayWarmup();if(!current())return false;
+        if(!this.feedbackPool.length)this.feedbackPool.push(this.createFeedbackGlyph());
+        let glyph;
+        for(const text of gameplayPoolPrewarm.feedbackTexts){await yieldGameplayWarmup();if(!current())return false;const texture=this.feedbackTextureFor(text);glyph??=texture;}
+        // Feedback always uses a glyph; preserve its mapped shader variant.
+        for(const entry of this.feedbackPool){const material=this.entityMaterials.get(entry.quad);if(material instanceof pc.StandardMaterial&&!material.diffuseMap){material.diffuseMap=glyph;material.emissiveMap=glyph;material.opacityMap=glyph;material.opacityMapChannel="a";material.update();}}
+        await yieldGameplayWarmup();if(!current())return false;
+        this.warmFlowSlicePrograms();
+        if(this.flowSliceWarmupFailedGeneration===generation)throw new Error("Flow slice GPU programs did not link");
+        if(!await this.warmPooledPrograms()){if(current())throw new Error(this.gameplayPoolPrewarmError??"Gameplay pool GPU programs did not warm");return false;}
+        if(!current())return false;
+        this.gameplayPoolPrewarmGeneration=generation;
+        return true;
+      }catch(error){if(current())this.gameplayPoolPrewarmError=error instanceof Error?error.message:String(error);return false;}
+      finally{task.pending=false;}
+    })();
+    return task.promise;
   }
-  /** Draw every idle pooled mesh once into a private 64x64 target (same light set as production) so its shader variant and
-   *  GL program exist before first use. Re-run when the XR performance mode toggles the shadow light, which changes the
-   *  variant key. Never touches the canvas; entities in use are skipped. @returns {boolean} */
-  warmPooledPrograms(){
-    const app=this.app,device=app?.graphicsDevice;
-    if(!app||!device||device.contextLost||this.contextLost||this.destroyed||this.gameplayAssetLoader.describe().state!=="ready")return false;
+  /** Loader readiness includes the mandatory cooperative GPU preparation. */
+  describeGameplayAssets(){
+    const assets=this.gameplayAssetLoader.describe();
+    if(assets.state!=="ready")return assets;
+    if(this.gameplayPoolPrewarmError)return Object.freeze({...assets,state:"error",ready:false,terminal:true,errorMessage:this.gameplayPoolPrewarmError});
+    if((this.gameplayPoolPrewarmTask&&(this.gameplayPoolPrewarmTask.pending||this.gameplayPoolPrewarmGeneration!==assets.generation))||this.pooledProgramWarmupCount>0)return Object.freeze({...assets,state:"loading",ready:false,terminal:false});
+    return assets;
+  }
+  /** Warm idle pooled meshes offscreen, one entity/state per real host task.
+   * A single native shader link remains atomic; never batch every pool's links
+   * together, and never yield with production entities/materials mutated.
+   * Re-run for standalone XR shadow-mode changes. @returns {Promise<boolean>} */
+  async warmPooledPrograms(){
+    const app=this.app,device=app?.graphicsDevice,generation=this.gameplayAssetLoader.describe().generation,poolGeneration=this.assetPoolGeneration;
+    const current=()=>this.app===app&&!this.destroyed&&!this.contextLost&&!device?.contextLost&&this.assetPoolGeneration===poolGeneration&&this.gameplayAssetLoader.describe().generation===generation&&this.gameplayAssetLoader.describe().state==="ready";
+    if(!app||!device||!current())return false;
     const entities=[...[...this.assetPools.values()].flat(),...[...this.aftermathAssetPools.values()].flat(),...this.feedbackPool.map((entry)=>entry.root)].filter((entity)=>!entity.enabled);
-    const meshes=entities.flatMap((entity)=>entity.findComponents("render").flatMap((component)=>component.meshInstances));
-    if(!meshes.length)return false;
+    if(!entities.length)return false;
+    this.pooledProgramWarmupCount++;
     let texture=null,target=null,cameraEntity=null,layer=null;
+    const light=this.shadowLightEntity?.light;
     try{
       texture=new pc.Texture(device,{name:"aero-pool-warmup",width:64,height:64,format:pc.PIXELFORMAT_RGBA8,mipmaps:false,minFilter:pc.FILTER_NEAREST,magFilter:pc.FILTER_NEAREST});
       target=new pc.RenderTarget({colorBuffer:texture,depth:true,samples:1,name:"aero-pool-warmup"});
       layer=new pc.Layer({name:"Aero Pool Warmup",clearColorBuffer:true,clearDepthBuffer:true,clearStencilBuffer:false});
-      const light=this.shadowLightEntity?.light;if(light)layer.addLight(light);
+      if(light)layer.addLight(light);
       cameraEntity=new pc.Entity("aero-pool-warmup-camera",app);
       cameraEntity.addComponent("camera",{layers:[layer.id],renderTarget:target,priority:-100,clearColorBuffer:true,clearDepthBuffer:true,clearStencilBuffer:false,fov:48,nearClip:.1,farClip:10});
-      cameraEntity.setPosition(0,0,3);app.root.addChild(cameraEntity);layer.addCamera(cameraEntity.camera);
-      for(const entity of entities){entity.setPosition(0,0,0);entity.setLocalScale(1,1,1);entity.setEulerAngles(0,0,0);entity.enabled=true;}
-      layer.addMeshInstances(meshes,true);app.root.syncHierarchy();
+      cameraEntity.setPosition(0,0,3);app.root.addChild(cameraEntity);layer.addCamera(cameraEntity.camera);cameraEntity.enabled=false;
       const isolated=new pc.LayerComposition("Aero Pool Warmup Only");isolated.pushOpaque(layer);isolated.pushTransparent(layer);
-      // Live and corpse GLB parts are drawn with their current material (Flow slots hold slice variants) and their base
-      // clone (whole corpses restore it); each lit and unlit (corpses draw unlit), opaque and faded (alpha < 1 switches to
-      // BLEND_NORMAL without depth write). Every state is a separate program; update() makes PlayCanvas see the change.
-      const records=entities.flatMap((entity)=>this.assetMaterials.get(entity)??[]),current=records.map((record)=>record.meshInstance.material);
-      const draw=(materials,state)=>{const saved=materials.map((material)=>({material,blendType:material.blendType,depthWrite:material.depthWrite,useLighting:material.useLighting}));try{for(const material of materials){if(state.faded){material.blendType=pc.BLEND_NORMAL;material.depthWrite=false;}if(state.unlit)material.useLighting=false;material.update();}app.renderComposition(isolated);}finally{for(const {material,blendType,depthWrite,useLighting} of saved){material.blendType=blendType;material.depthWrite=depthWrite;material.useLighting=useLighting;material.update();}}};
+      // Everything modified by this draw is restored synchronously, even on a
+      // render/link error. The host may update/render XR immediately afterwards.
+      const draw=(entity,base,state)=>{
+        if(entity.enabled)return;
+        const meshes=entity.findComponents("render").flatMap((component)=>component.meshInstances);
+        if(!meshes.length)return;
+        const records=this.assetMaterials.get(entity)??[],materialsBefore=records.map((record)=>record.meshInstance.material);
+        const transform={position:entity.getLocalPosition().clone(),rotation:entity.getLocalRotation().clone(),scale:entity.getLocalScale().clone()},renderTarget=device.getRenderTarget();
+        const saved=[];
+        try{
+          if(base)for(const record of records)record.meshInstance.material=record.material;
+          const materials=[...new Set(meshes.map((mesh)=>mesh.material))];
+          for(const material of materials){saved.push({material,blendType:material.blendType,depthWrite:material.depthWrite,useLighting:material.useLighting});if(state){if(state.faded){material.blendType=pc.BLEND_NORMAL;material.depthWrite=false;}if(state.unlit)material.useLighting=false;material.update();}}
+          entity.setPosition(0,0,0);entity.setLocalScale(1,1,1);entity.setEulerAngles(0,0,0);entity.enabled=true;cameraEntity.enabled=true;
+          layer.addMeshInstances(meshes,true);app.root.syncHierarchy();app.renderComposition(isolated);
+        }finally{
+          for(const {material,blendType,depthWrite,useLighting} of saved){if(material.blendType!==blendType||material.depthWrite!==depthWrite||material.useLighting!==useLighting){material.blendType=blendType;material.depthWrite=depthWrite;material.useLighting=useLighting;material.update();}}
+          records.forEach((record,index)=>{record.meshInstance.material=materialsBefore[index];});
+          entity.enabled=false;entity.setLocalPosition(transform.position);entity.setLocalRotation(transform.rotation);entity.setLocalScale(transform.scale);cameraEntity.enabled=false;
+          layer.removeMeshInstances(meshes,true);device.setRenderTarget(renderTarget);
+        }
+      };
       const passes=[{faded:false,unlit:false},{faded:true,unlit:false},{faded:false,unlit:true},{faded:true,unlit:true}];
-      const pass=()=>{const materials=[...new Set(records.map((record)=>record.meshInstance.material))];for(const state of passes)draw(materials,state);};
-      try{pass();for(const record of records)if(record.meshInstance.material!==record.material)record.meshInstance.material=record.material;pass();}
-      finally{records.forEach((record,index)=>{if(record.meshInstance.material!==current[index])record.meshInstance.material=current[index];});}
-      // Rebuild the restored current variants here (program cache hits) rather than on the first gameplay frame.
-      app.renderComposition(isolated);
-      // The hazard vignette quad is clip-space and idle until the first wall contact; link its program now at zero intensity.
-      const glow=this.hazardGlowEntity,glowMeshes=glow&&!glow.enabled?[...(glow.render?.meshInstances??[])]:[];
-      if(glowMeshes.length){glow.enabled=true;layer.addMeshInstances(glowMeshes,true);try{app.renderComposition(isolated);}finally{layer.removeMeshInstances(glowMeshes,true);glow.enabled=false;}}
+      for(const entity of entities){
+        // Both the current signed-slice and the whole-corpse/base material need
+        // all lit/unlit + opaque/faded variants. Keep the original complete set.
+        for(const base of [false,true])for(const state of passes){await yieldGameplayWarmup();if(!current())return false;draw(entity,base,state);}
+        await yieldGameplayWarmup();if(!current())return false;
+        // Rebuild restored-current variants from cache before first gameplay use.
+        draw(entity,false,null);
+      }
+      // Clip-space hazard glow has a distinct shader and must also submit.
+      await yieldGameplayWarmup();if(!current())return false;
+      if(this.hazardGlowEntity&&!this.hazardGlowEntity.enabled)draw(this.hazardGlowEntity,false,null);
       return true;
-    }catch{return false;}
+    }catch(error){if(current())this.gameplayPoolPrewarmError=error instanceof Error?error.message:String(error);return false;}
     finally{
-      for(const entity of entities)entity.enabled=false;
-      if(layer){layer.removeMeshInstances(meshes,true);if(cameraEntity?.camera)layer.removeCamera(cameraEntity.camera);const light=this.shadowLightEntity?.light;if(light)layer.removeLight(light);}
-      cameraEntity?.destroy();target?.destroy();texture?.destroy();device.setRenderTarget(null);
+      this.pooledProgramWarmupCount--;
+      if(layer){if(cameraEntity?.camera)layer.removeCamera(cameraEntity.camera);if(light)layer.removeLight(light);}
+      cameraEntity?.destroy();target?.destroy();texture?.destroy();
     }
   }
   acquirePrimitiveEntity(index){while(this.pool.length<=index)this.pool.push(this.makeEntity(`pooled-${this.pool.length}`,"box"));return this.pool[index];}
@@ -1625,7 +1678,7 @@ export class AeroPlayCanvasRenderer {
   destroyPrimitiveEntity(entity){const material=this.entityMaterials.get(entity);if(material&&this.ownedMaterials.delete(material))material.destroy();entity.destroy();}
   destroyMarkerPool(){for(const entity of this.markerPool){const records=this.assetMaterials.get(entity)??[];for(const record of records)if(record.materialOwned)record.material.destroy();if(records.length)entity.destroy();else this.destroyPrimitiveEntity(entity);}this.markerPool=[];this.markerPoolMode="none";}
   destroyEquipmentPools(){for(const entries of this.equipmentPools.values())for(const entity of entries.slice(1)){for(const record of this.assetMaterials.get(entity)??[])if(record.materialOwned)record.material.destroy();const material=this.entityMaterials.get(entity);if(material&&this.ownedMaterials.delete(material))material.destroy();}for(const root of this.equipmentPoseRoots.values())root.destroy();this.equipmentPools.clear();this.equipmentPoseRoots.clear();this.equipmentGlbEntities.clear();this.equipmentPrimitiveChildren.clear();}
-  destroyInstantiatedPools(){this.feedbackTextFrame=[];for(const entries of this.assetPools.values())for(const entity of entries){for(const record of this.assetMaterials.get(entity)??[])if(record.materialOwned)record.material.destroy();entity.destroy();}this.assetPools.clear();for(const entries of this.aftermathAssetPools.values())for(const entity of entries){for(const record of this.assetMaterials.get(entity)??[])if(record.materialOwned)record.material.destroy();entity.destroy();}this.aftermathAssetPools.clear();this.destroyEquipmentPools();this.destroyMarkerPool();for(const entry of this.feedbackPool){this.destroyPrimitiveEntity(entry.quad);entry.root.destroy();}this.feedbackPool=[];for(const texture of this.feedbackTextures.values())texture.destroy();this.feedbackTextures.clear();this.assetPoolGeneration=-1;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;for(const variant of this.sliceVariantMaterials.values())if(this.ownedMaterials.delete(variant))variant.destroy();this.sliceVariantMaterials.clear();this.materialStates=new WeakMap();this.destroyColliderOverlayPools();}
+  destroyInstantiatedPools(){this.gameplayPoolPrewarmTask=null;this.gameplayPoolPrewarmError=null;this.gameplayPoolPrewarmGeneration=-1;this.feedbackTextFrame=[];for(const entries of this.assetPools.values())for(const entity of entries){for(const record of this.assetMaterials.get(entity)??[])if(record.materialOwned)record.material.destroy();entity.destroy();}this.assetPools.clear();for(const entries of this.aftermathAssetPools.values())for(const entity of entries){for(const record of this.assetMaterials.get(entity)??[])if(record.materialOwned)record.material.destroy();entity.destroy();}this.aftermathAssetPools.clear();this.destroyEquipmentPools();this.destroyMarkerPool();for(const entry of this.feedbackPool){this.destroyPrimitiveEntity(entry.quad);entry.root.destroy();}this.feedbackPool=[];for(const texture of this.feedbackTextures.values())texture.destroy();this.feedbackTextures.clear();this.assetPoolGeneration=-1;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;for(const variant of this.sliceVariantMaterials.values())if(this.ownedMaterials.delete(variant))variant.destroy();this.sliceVariantMaterials.clear();this.materialStates=new WeakMap();this.destroyColliderOverlayPools();}
   /** 0.0.53 W2: destroy the collider-overlay entity pools (primitives + cone meshes). Cone meshes are owned and destroyed alongside their materials. */
   destroyColliderOverlayPools(){
     for(const entity of this.colliderOverlayPrimitivePool??[]){const material=this.entityMaterials.get(entity);if(material&&this.ownedMaterials.delete(material))material.destroy();entity.destroy();}
@@ -1657,8 +1710,8 @@ export class AeroPlayCanvasRenderer {
   clearOverlayEntities(){for(const entity of this.overlayEntities)this.destroyPrimitiveEntity(entity);this.overlayEntities=[];for(const entity of this.markerPool)entity.enabled=false;for(const entries of this.equipmentPools.values())for(const entity of entries)entity.enabled=false;this.cursorDiagnostics=Object.freeze({instanceCount:0,assetId:"athlete-marker/sphere-v1",roles:Object.freeze([]),depthTest:true,depthWrite:true});this.equipmentDiagnostics=Object.freeze({instanceCount:0,roles:Object.freeze([]),modes:Object.freeze([]),depthTest:true,depthWrite:false,assetMode:"none"});}
   manualTick(){if(!this.app)return;this.syncEnvironmentAnchor();if(this.atlasRestorePending&&this.iconAtlasData){this.createAtlasTexture();this.atlasRestorePending=false;}if(this.xr?.presenting||this.hosted){this.app.renderNextFrame=true;projectionReadyRenderers.add(this);return;}const now=globalThis.performance?.now?.()??Date.now();if(!this.appStarted){this.app.renderNextFrame=true;this.app.tick(now);this.app.start();this.appStarted=true;this.app.renderNextFrame=true;this.app.tick(now);}this.app.renderNextFrame=true;this.app.tick(now);projectionReadyRenderers.add(this);}
   applyClearColor(){if(this.hosted)return;if(this.xr?.presenting&&this.xr.effectiveMode==="ar"){this.cameraEntity.camera.clearColor=new pc.Color(0,0,0,0);return;}const rgba=colorTokenToRgba(this.background.colors[0],[0,0,0,0]);this.cameraEntity.camera.clearColor=new pc.Color(rgba[0],rgba[1],rgba[2],this.xr?.presenting?1:this.background.kind==="solid"?rgba[3]:0);}
-  getCapabilities(){const degradations=[];if(!this.app)degradations.push("playcanvas_unavailable");const assets=this.gameplayAssetLoader.describe();if(assets.state==="fallback")degradations.push(`gameplay_assets_fallback:${assets.fallbackReason??"unknown"}`);if(assets.state==="error")degradations.push("gameplay_assets_error");return Object.freeze({serviceId:aeroPlayCanvasRendererServiceId,playcanvas:Boolean(this.app),engineVersion:"2.21.4",exactContainerResize:true,dprAware:true,contextLossRecovery:true,alphaMaskIcons:Boolean(this.iconTexture),canonicalGameplayAssets:assets.state==="ready",manualRendering:true,secondAnimationFrame:false,liveTuning:true,maxDevicePixelRatio:this.tuning.dprCap,degradations:Object.freeze(degradations)});}
-  describe(){const activeIntentCount=new Set([...this.debugKeyboardIntents,...this.debugDomIntents]).size;return Object.freeze({serviceId:aeroPlayCanvasRendererServiceId,state:this.state,supported:Boolean(this.app),attached:Boolean(this.canvas&&this.app),contextLost:this.contextLost,destroyed:this.destroyed,frameCount:this.frameCount,drawCount:this.drawCount,contextRestoreCount:this.contextRestoreCount,feedbackTextVisible:this.feedbackTextVisible,viewportWidth:this.canvas?.width??0,viewportHeight:this.canvas?.height??0,widthCssPx:this.widthCssPx,heightCssPx:this.heightCssPx,devicePixelRatio:this.devicePixelRatio,renderScale:this.renderScale,themeId:this.themeId,themeVersion:this.themeVersion,themeHash:this.themeHash,gameplayTheme:this.gameplayTheme,tuningId:this.tuning.id,tuningVersion:this.tuning.version,tuningHash:this.tuning.hash,tuningRequiresRegeneration:false,visualProfile:this.visualProfile,visualProfileIdentity:this.visualProfile.identity,visualProfileSettings:this.visualProfile.settings,visualScalesId:[this.tuning.noteScaleFactor,this.tuning.obstacleScaleFactor,this.tuning.bombScaleFactor,this.tuning.markerScaleFactor].map((v)=>String(v)).join("|"),experimental:true,gameplayAssets:this.gameplayAssetLoader.describe(),environment:this.environmentOwner.describe(),sceneVisuals:this.sceneDiagnostics,cursors:this.cursorDiagnostics,equipment:this.equipmentDiagnostics,iconAtlasReady:Boolean(this.iconTexture),iconAtlasError:this.iconAtlasError,errorMessage:this.errorMessage,debugCameraEnabled:this.debugEnabled,debugListenerCount:this.debugListeners.length,debugCaptureMode:this.debugCaptureMode,debugCameraSpeedMode:this.debugGuiSpeedMode,debugCameraBoostActive:this.debugShiftActive||this.debugGuiSpeedMode==="boost",debugActiveIntentCount:activeIntentCount,pointerLockActive:Boolean(this.canvas&&typeof document!=="undefined"&&document.pointerLockElement===this.canvas),pooledEntityCount:this.pool.length,activeEntityCount:this.activeCount,engine:"playcanvas",engineVersion:"2.21.4",manualRendering:!this.xr?.presenting,hosted:Object.freeze({active:Boolean(this.hosted&&!this.hosted.parked),parked:Boolean(this.hosted?.parked),flat:Boolean(this.hosted?.flat),worldBuilds:this.hostedWorldBuilds,worldReuses:this.hostedWorldReuses}),applicationsCreated:this.applicationsCreated,xr:Object.freeze({presenting:Boolean(this.xr?.presenting),requestedMode:this.xr?.requestedMode??null,effectiveMode:this.xr?.presenting?this.xr.effectiveMode??null:null,environmentBlendMode:this.xr?.presenting?this.xr.environmentBlendMode??null:null,cameraClearAlpha:this.cameraEntity?.camera?.clearColor?.a??null,space:this.xr?.space??null,floor:this.xrFloor,trackJoin:this.currentXrTrackJoin(),hud:Object.freeze({visible:Boolean(this.xr?.presenting&&this.xrHud?.entity.enabled),lines:Object.freeze([...(this.xrHudRequest?.lines??[])])}),devPanel:Object.freeze({visible:Boolean(this.xr?.presenting&&this.xrDevPanel?.entity.enabled),lines:Object.freeze([...(this.xrDevPanelRequest?.lines??[])])})})});}
+  getCapabilities(){const degradations=[];if(!this.app)degradations.push("playcanvas_unavailable");const assets=this.describeGameplayAssets();if(assets.state==="fallback")degradations.push(`gameplay_assets_fallback:${assets.fallbackReason??"unknown"}`);if(assets.state==="error")degradations.push("gameplay_assets_error");return Object.freeze({serviceId:aeroPlayCanvasRendererServiceId,playcanvas:Boolean(this.app),engineVersion:"2.21.4",exactContainerResize:true,dprAware:true,contextLossRecovery:true,alphaMaskIcons:Boolean(this.iconTexture),canonicalGameplayAssets:assets.state==="ready",manualRendering:true,secondAnimationFrame:false,liveTuning:true,maxDevicePixelRatio:this.tuning.dprCap,degradations:Object.freeze(degradations)});}
+  describe(){const activeIntentCount=new Set([...this.debugKeyboardIntents,...this.debugDomIntents]).size;return Object.freeze({serviceId:aeroPlayCanvasRendererServiceId,state:this.state,supported:Boolean(this.app),attached:Boolean(this.canvas&&this.app),contextLost:this.contextLost,destroyed:this.destroyed,frameCount:this.frameCount,drawCount:this.drawCount,contextRestoreCount:this.contextRestoreCount,feedbackTextVisible:this.feedbackTextVisible,viewportWidth:this.canvas?.width??0,viewportHeight:this.canvas?.height??0,widthCssPx:this.widthCssPx,heightCssPx:this.heightCssPx,devicePixelRatio:this.devicePixelRatio,renderScale:this.renderScale,themeId:this.themeId,themeVersion:this.themeVersion,themeHash:this.themeHash,gameplayTheme:this.gameplayTheme,tuningId:this.tuning.id,tuningVersion:this.tuning.version,tuningHash:this.tuning.hash,tuningRequiresRegeneration:false,visualProfile:this.visualProfile,visualProfileIdentity:this.visualProfile.identity,visualProfileSettings:this.visualProfile.settings,visualScalesId:[this.tuning.noteScaleFactor,this.tuning.obstacleScaleFactor,this.tuning.bombScaleFactor,this.tuning.markerScaleFactor].map((v)=>String(v)).join("|"),experimental:true,gameplayAssets:this.describeGameplayAssets(),environment:this.environmentOwner.describe(),sceneVisuals:this.sceneDiagnostics,cursors:this.cursorDiagnostics,equipment:this.equipmentDiagnostics,iconAtlasReady:Boolean(this.iconTexture),iconAtlasError:this.iconAtlasError,errorMessage:this.errorMessage,debugCameraEnabled:this.debugEnabled,debugListenerCount:this.debugListeners.length,debugCaptureMode:this.debugCaptureMode,debugCameraSpeedMode:this.debugGuiSpeedMode,debugCameraBoostActive:this.debugShiftActive||this.debugGuiSpeedMode==="boost",debugActiveIntentCount:activeIntentCount,pointerLockActive:Boolean(this.canvas&&typeof document!=="undefined"&&document.pointerLockElement===this.canvas),pooledEntityCount:this.pool.length,activeEntityCount:this.activeCount,engine:"playcanvas",engineVersion:"2.21.4",manualRendering:!this.xr?.presenting,hosted:Object.freeze({active:Boolean(this.hosted&&!this.hosted.parked),parked:Boolean(this.hosted?.parked),flat:Boolean(this.hosted?.flat),worldBuilds:this.hostedWorldBuilds,worldReuses:this.hostedWorldReuses}),applicationsCreated:this.applicationsCreated,xr:Object.freeze({presenting:Boolean(this.xr?.presenting),requestedMode:this.xr?.requestedMode??null,effectiveMode:this.xr?.presenting?this.xr.effectiveMode??null:null,environmentBlendMode:this.xr?.presenting?this.xr.environmentBlendMode??null:null,cameraClearAlpha:this.cameraEntity?.camera?.clearColor?.a??null,space:this.xr?.space??null,floor:this.xrFloor,trackJoin:this.currentXrTrackJoin(),hud:Object.freeze({visible:Boolean(this.xr?.presenting&&this.xrHud?.entity.enabled),lines:Object.freeze([...(this.xrHudRequest?.lines??[])])}),devPanel:Object.freeze({visible:Boolean(this.xr?.presenting&&this.xrDevPanel?.entity.enabled),lines:Object.freeze([...(this.xrDevPanelRequest?.lines??[])])})})});}
   destroy(){if(this.destroyed)return this.describe();this.destroyed=true;this.detach();this.iconEntries.clear();this.iconAtlasData=null;this.state="destroyed";return this.describe();}
   fail(error){this.state="error";this.errorMessage=error instanceof Error?error.message:"Renderer operation failed";}
 }

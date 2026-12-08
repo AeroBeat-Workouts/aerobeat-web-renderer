@@ -1,0 +1,241 @@
+// Source-only regression: actual facade methods and native PlayCanvas entities/materials.
+// NullGraphicsDevice + intercepted renderComposition do NOT prove GPU compilation or performance.
+import assert from 'node:assert/strict';
+import * as pc from 'playcanvas';
+import {createAeroPlayCanvasRenderer} from '../src/index.js';
+
+let fixtureId=0;
+const hostTask=()=>new Promise(resolve=>setTimeout(resolve,0));
+const pose=entity=>({position:entity.getLocalPosition().clone(),rotation:entity.getLocalRotation().clone(),scale:entity.getLocalScale().clone()});
+const materialState=material=>({blendType:material.blendType,depthWrite:material.depthWrite,useLighting:material.useLighting});
+function fixture(){
+  const canvas={id:`prewarm-${++fixtureId}`,width:64,height:64,style:{},addEventListener(){},removeEventListener(){}};
+  const device=new pc.NullGraphicsDevice(canvas);
+  const app=new pc.AppBase(canvas);
+  app.init({graphicsDevice:device,componentSystems:[pc.RenderComponentSystem,pc.CameraComponentSystem,pc.LightComponentSystem],resourceHandlers:[]});
+  app.tick=()=>assert.fail('warmup must never tick production');
+  const camera=new pc.Entity('production-camera',app);camera.addComponent('camera');app.root.addChild(camera);
+  let generation=1,state='ready';
+  const acquisitions=[],draws=[],entities=[],saved=new Map();
+  const loader={describe:()=>({state,generation,loadedIds:[],errors:[]}),preload:async()=>{state='ready';return loader.describe();},dispose(){generation++;state='disposed';},handleContextLost(){generation++;state='idle';},resourceFor(assetId){return{instantiateRenderEntity(){
+    acquisitions.push(assetId);
+    const entity=new pc.Entity(assetId,app);entity.addComponent('render',{type:'box'});
+    entity.setLocalPosition(4,5,6);entity.setLocalEulerAngles(10,20,30);entity.setLocalScale(2,3,4);
+    entities.push(entity);return entity;
+  }};}};
+  const renderer=createAeroPlayCanvasRenderer({gameplayAssetLoader:loader});
+  renderer.app=app;renderer.canvas=canvas;renderer.cameraEntity=camera;
+  // Existing signed-Flow shader linking needs real WebGL (covered by its browser
+  // validator). Treat that independent prerequisite as already complete here.
+  renderer.assetPoolGeneration=1;renderer.flowSliceWarmupGeneration=1;
+  // Observe the real acquisition methods AFTER they have cloned/authored materials.
+  for(const name of ['acquireAssetEntity','acquireAftermathAssetEntity']){
+    const original=renderer[name].bind(renderer);
+    renderer[name]=(...args)=>{const entity=original(...args);if(entity&&!saved.has(entity))saved.set(entity,{pose:pose(entity),enabled:entity.enabled,records:renderer.assetMaterials.get(entity).map(record=>({record,current:record.meshInstance.material,state:materialState(record.meshInstance.material)}))});return entity;};
+  }
+  const createGlyph=renderer.createFeedbackGlyph.bind(renderer);
+  renderer.createFeedbackGlyph=()=>{const entry=createGlyph();saved.set(entry.root,{pose:pose(entry.root),enabled:false,records:entry.quad.render.meshInstances.map(meshInstance=>({record:{meshInstance},current:meshInstance.material,state:materialState(meshInstance.material)}))});return entry;};
+  const target=new pc.RenderTarget({colorBuffer:new pc.Texture(device,{width:2,height:2}),depth:true});
+  device.setRenderTarget(target);
+  let throwRender=false;
+  app.renderComposition=composition=>{
+    assert.notEqual(composition,app.scene.layers,'never render the production scene composition');
+    assert.ok(composition.layerList.length>0);
+    assert.ok(composition.layerList.every(layer=>layer.name==='Aero Pool Warmup'));
+    const active=entities.filter(entity=>entity.enabled);
+    draws.push({submitted:[...new Set(composition.layerList.flatMap(layer=>layer.meshInstances))],active:[...active],states:active.flatMap(entity=>(renderer.assetMaterials.get(entity)??[]).map(record=>({entity,material:record.meshInstance.material,...materialState(record.meshInstance.material)}))),feedback:renderer.feedbackPool.some(entry=>entry.root.enabled),glow:renderer.hazardGlowEntity?.enabled===true});
+    // Model the device-side target change made by the real renderer.
+    device.setRenderTarget(composition.layerList[0].cameras[0].renderTarget);
+    if(throwRender)throw new Error('injected offscreen render failure');
+  };
+  function restored(){
+    assert.ok(device.renderTarget===target,'restore previous device target before yielding');
+    for(const [entity,before] of saved){
+      assert.equal(entity.enabled,before.enabled,`${entity.name}: enabled restored`);
+      assert.deepEqual(pose(entity),before.pose,`${entity.name}: transform restored`);
+      for(const {record,current,state:beforeState} of before.records){assert.ok(record.meshInstance.material===current,'material binding restored');assert.deepEqual(materialState(current),beforeState,'material state restored');}
+    }
+    for(const entry of renderer.feedbackPool)assert.equal(entry.root.enabled,false,'feedback idle at host-task boundary');
+    if(renderer.hazardGlowEntity)assert.equal(renderer.hazardGlowEntity.enabled,false,'glow idle at host-task boundary');
+  }
+  return{renderer,app,device,camera,loader,entities,saved,acquisitions,draws,restored,target,setGeneration(value){generation=value;},setState(value){state=value;},throwOnRender(){throwRender=true;},cleanup(){renderer.destroyInstantiatedPools();renderer.app=null;renderer.canvas=null;app.root?.destroy();target.colorBuffer.destroy();target.destroy();device.destroy();}};
+}
+
+// Real recurring timer observes idle state BETWEEN acquisitions and isolated draws.
+async function observe(f,operation,onBoundary=()=>{}){
+  let done=false,boundaries=0,error;
+  const samples=[];
+  const observer=(async()=>{while(!done){await hostTask();if(done)break;try{f.restored();samples.push({acquisitions:f.acquisitions.length,draws:f.draws.length});onBoundary(++boundaries);}catch(caught){error=caught;break;}}})();
+  try{return{result:await operation(),samples};}finally{done=true;await observer;if(error)throw error;}
+}
+
+{
+  const f=fixture();
+  try{
+    const {samples}=await observe(f,()=>f.renderer.prewarmGameplayPools());
+    f.restored();
+    assert.ok(samples.some(sample=>sample.acquisitions>0&&sample.acquisitions<11),'real timer must interleave pool acquisition, not just microtasks');
+    assert.ok(samples.some(sample=>sample.draws>0&&sample.draws<f.draws.length),'real timer must interleave offscreen draw passes');
+    assert.equal(f.renderer.gameplayPoolPrewarmGeneration,1);
+    assert.equal(f.acquisitions.length,11,'all eight live and three aftermath assets acquired');
+    assert.deepEqual([...f.renderer.feedbackTextures.keys()],['Great','Good','Almost','Miss']);
+    for(const entity of f.entities){
+      const passes=f.draws.flatMap(draw=>draw.states.filter(state=>state.entity===entity));
+      assert.ok(passes.length>=4,`${entity.name}: all material-state passes drawn`);
+      for(const [faded,unlit] of [[false,false],[true,false],[false,true],[true,true]])assert.ok(passes.some(state=>(state.blendType===pc.BLEND_NORMAL)===faded&&state.depthWrite===!faded&&state.useLighting===!unlit),`${entity.name}: faded=${faded}, unlit=${unlit}`);
+    }
+    assert.ok(f.draws.some(draw=>draw.feedback),'feedback quad warmed');
+    const count=f.draws.length;await f.renderer.prewarmGameplayPools();assert.equal(f.draws.length,count,'same completed generation not warmed again');
+    console.log(`PASS pool acquisition/task interleave, ${f.draws.length} isolated passes, idle restoration and generation reuse`);
+  }finally{f.cleanup();}
+}
+
+// Direct warmPooledPrograms: signed/current AND base materials, active entity
+// exclusion, feedback and hazard glow, plus restoration after a thrown draw.
+for(const throws of [false,true]){
+  const f=fixture();
+  try{
+    const idle=f.renderer.acquireAftermathAssetEntity('guard/outlined-shield-v1',0);
+    const active=f.renderer.acquireAssetEntity('wall/red-glass-v1',0);active.enabled=true;
+    f.saved.get(active).enabled=true;
+    const record=f.renderer.assetMaterials.get(idle)[0],variant=record.material.clone();
+    record.meshInstance.material=variant;
+    f.saved.get(idle).records[0].current=variant;
+    f.saved.get(idle).records[0].state=materialState(variant);
+    f.renderer.feedbackPool.push(f.renderer.createFeedbackGlyph());
+    const glow=new pc.Entity('idle-hazard-glow',f.app);glow.addComponent('render',{type:'plane'});glow.enabled=false;f.app.root.addChild(glow);f.renderer.hazardGlowEntity=glow;
+    f.saved.set(glow,{pose:pose(glow),enabled:false,records:glow.render.meshInstances.map(meshInstance=>({record:{meshInstance},current:meshInstance.material,state:materialState(meshInstance.material)}))});
+    if(throws)f.throwOnRender();
+    const {result,samples}=await observe(f,()=>f.renderer.warmPooledPrograms(),()=>{
+      assert.equal(f.renderer.pooledProgramWarmupCount,1,'direct rewarm counted while pending');
+      assert.equal(f.renderer.describe().gameplayAssets.state,'loading','direct XR-style rewarm gates readiness');
+      assert.equal(f.renderer.getCapabilities().canonicalGameplayAssets,false);
+    });
+    assert.equal(result,!throws,'render errors retain false result');f.restored();
+    assert.equal(f.renderer.pooledProgramWarmupCount,0,'normal/error rewarm drains its counter');
+    assert.equal(f.renderer.describe().gameplayAssets.state,throws?'error':'ready');
+    assert.ok(f.draws.every(draw=>!draw.submitted.includes(active.render.meshInstances[0])),'in-use production entity is never submitted');
+    assert.ok(f.draws.every(draw=>draw.submitted.length===1),'each isolated pass submits only one entity mesh in this single-mesh fixture');
+    if(!throws){
+      const states=f.draws.flatMap(draw=>draw.states.filter(state=>state.entity===idle));
+      for(const material of [variant,record.material])for(const [faded,unlit] of [[false,false],[true,false],[false,true],[true,true]])assert.ok(states.some(state=>state.material===material&&(state.blendType===pc.BLEND_NORMAL)===faded&&state.depthWrite===!faded&&state.useLighting===!unlit),'current/base lit/unlit opaque/faded passes');
+      assert.ok(f.draws.some(draw=>draw.glow),'idle hazard glow warmed');
+      assert.ok(samples.some(sample=>sample.draws>0&&sample.draws<f.draws.length),'host tasks run between direct draw passes');
+    }
+    variant.destroy();glow.destroy();f.renderer.hazardGlowEntity=null;
+    console.log(`PASS direct pool draws and ${throws?'thrown-render':'normal'} restoration`);
+  }finally{f.cleanup();}
+}
+
+// A SINGLE entity must yield between every material-state pass, not merely
+// between outer entity iterations. This detects an otherwise synchronous inner
+// eight-pass loop even when the many-pool interleave checks would still pass.
+{
+  const f=fixture();
+  try{
+    f.renderer.acquireAssetEntity('guard/outlined-shield-v1',0);
+    const {result,samples}=await observe(f,()=>f.renderer.warmPooledPrograms());
+    assert.equal(result,true);assert.equal(f.draws.length,9,'eight current/base states plus restored-current pass');
+    const observed=new Set(samples.map(sample=>sample.draws));
+    for(let pass=1;pass<9;pass++)assert.ok(observed.has(pass),`real timer must run after single-entity pass ${pass}, before the next pass`);
+    f.restored();
+    console.log('PASS single-entity host-task interleave between every material-state pass');
+  }finally{f.cleanup();}
+}
+
+// Cancel a running generation at an actual host-task boundary. No further pool
+// acquisition/draw or completed-generation publication may escape the stale job.
+for(const kind of ['generation','context-loss','detach']){
+  const f=fixture();
+  try{
+    const pending=f.renderer.prewarmGameplayPools();
+    await hostTask();await hostTask();
+    f.restored();
+    const count=f.acquisitions.length,draws=f.draws.length;
+    assert.ok(count>0&&count<11,'cancel during partially acquired pool');
+    if(kind==='generation')f.setGeneration(2);
+    else if(kind==='context-loss')f.renderer.onContextLost({preventDefault(){}});
+    else f.renderer.detach();
+    assert.equal(await pending,false,'stale warmup returns false');
+    assert.equal(f.acquisitions.length,count,'cancel stops stale acquisition');
+    assert.equal(f.draws.length,draws,'cancel stops stale draws');
+    assert.notEqual(f.renderer.gameplayPoolPrewarmGeneration,1,'cancel cannot publish completed generation');
+    if(kind!=='generation')assert.notEqual(f.renderer.describe().gameplayAssets.state,'ready','lifecycle cancellation never publishes ready');
+    console.log(`PASS ${kind} cancellation without stale completion`);
+  }finally{f.cleanup();}
+}
+
+// Exercise an actual asset-load entry point: context restoration starts preload
+// and its public promise must cover the entire asynchronous pool preparation.
+for(const throws of [false,true]){
+  const f=fixture();
+  try{
+    if(throws)f.throwOnRender();
+    let settled=false;
+    f.renderer.onContextRestored();
+    const pending=f.renderer.gameplayAssetLoadPromise;
+    pending.then(()=>{settled=true;});
+    const {result,samples}=await observe(f,()=>pending,()=>{
+      assert.equal(settled,false,'asset-load promise stays pending during warmup');
+      assert.equal(f.renderer.describe().gameplayAssets.state,'loading','never publish ready between warmup tasks');
+      assert.equal(f.renderer.getCapabilities().canonicalGameplayAssets,false);
+    });
+    assert.ok(samples.length>0,'readiness checked during real host tasks');
+    assert.equal(result.state,throws?'error':'ready');
+    assert.equal(f.renderer.describe().gameplayAssets.state,throws?'error':'ready');
+    if(!throws)assert.equal(f.renderer.gameplayPoolPrewarmGeneration,1);
+    else assert.notEqual(f.renderer.gameplayPoolPrewarmGeneration,1);
+    f.restored();
+    console.log(`PASS actual asset-load promise and ${throws?'error':'ready'} publication`);
+  }finally{f.cleanup();}
+}
+
+// Cancellation must also interrupt a partially drawn pool, not only allocation.
+{
+  const f=fixture();
+  try{
+    const entity=f.renderer.acquireAssetEntity('guard/outlined-shield-v1',0);
+    let canceled=false,drawCount;
+    const {result}=await observe(f,()=>f.renderer.warmPooledPrograms(),()=>{
+      if(!canceled&&f.draws.length){canceled=true;drawCount=f.draws.length;f.setGeneration(2);}
+    });
+    assert.equal(canceled,true);assert.equal(result,false);
+    assert.equal(f.draws.length,drawCount,'generation cancellation stops remaining material passes');
+    f.restored();assert.equal(entity.enabled,false);
+    console.log('PASS generation cancellation during material passes');
+  }finally{f.cleanup();}
+}
+
+{
+  const f=fixture();
+  try{
+    f.renderer.onContextRestored();
+    const pending=f.renderer.gameplayAssetLoadPromise;
+    await hostTask();await hostTask();f.setGeneration(2);
+    const result=await pending;
+    assert.notEqual(result.state,'ready','stale asset-load completion cannot publish an unwarmed replacement generation ready');
+    assert.notEqual(f.renderer.describe().gameplayAssets.state,'ready','replacement generation needs its own completed warmup');
+    console.log('PASS no stale asset-load ready publication after generation change');
+  }finally{f.cleanup();}
+}
+
+for(const kind of ['detach','context-loss']){
+  const f=fixture();
+  try{
+    f.renderer.acquireAssetEntity('guard/outlined-shield-v1',0);
+    const first=f.renderer.warmPooledPrograms(),second=f.renderer.warmPooledPrograms();
+    assert.equal(f.renderer.pooledProgramWarmupCount,2,'overlapping rewarms both counted');
+    await hostTask();f.restored();
+    assert.equal(f.renderer.describe().gameplayAssets.state,'loading');
+    const draws=f.draws.length;
+    if(kind==='detach')f.renderer.detach();else f.renderer.onContextLost({preventDefault(){}});
+    assert.deepEqual(await Promise.all([first,second]),[false,false]);
+    assert.equal(f.draws.length,draws,'lifecycle cancellation stops both rewarms');
+    assert.equal(f.renderer.pooledProgramWarmupCount,0,'canceled overlapping rewarms drain exactly once');
+    assert.equal(f.renderer.gameplayPoolPrewarmError,null,'cancellation creates no stale error');
+    assert.notEqual(f.renderer.describe().gameplayAssets.state,'ready');
+    console.log(`PASS overlapping direct rewarm counters and ${kind} cancellation`);
+  }finally{f.cleanup();}
+}
+
+console.log('Gameplay prewarm source regression passed (no GPU/installed/performance claim).');

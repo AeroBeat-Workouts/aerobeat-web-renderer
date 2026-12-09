@@ -1643,6 +1643,9 @@ export class AeroPlayCanvasRenderer {
       group.enabled=side===hand;
       // Authored +/- .5 are composition slots, not a second gameplay offset.
       group.setLocalPosition(0,0,0);
+      // Negative X tips the strike face upward and toward the athlete (+Z).
+      // Preserve the authored child-node Z spin; reset every pooled reuse.
+      group.setLocalEulerAngles((object.kneeTiltXRad??0)*180/Math.PI,0,0);
       if(side!==hand||!object.kneeTrailPoints)continue;
       let sources=this.kneeTrailSources.get(group);
       if(!sources){

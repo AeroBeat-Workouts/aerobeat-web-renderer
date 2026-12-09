@@ -302,10 +302,11 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   assert.equal(renderer.describe().xr.floor?.radius,1,"the floor survives detach");
   // eybf4: keep real mode calibration, but ground the full-width substrate beneath the platform centre.
   const rigFor=(cell,hit,shoulder)=>({position:{x:0,y:1-shoulder/cell,z:hit/cell},yawDegrees:0,scale:1/cell,hitPlaneDistanceM:hit});
-  for(const topHeight of[0,.012])for(const shoulder of[1.08,1.45,1.8])for(const [mode,cell,hit] of[["flow",.6,.9],["boxing_spatial_grid",1.7/4,.875*(1.7/2-.18)]]){
+  const receiver=new pc.Entity("track-width-receiver");receiver.setLocalScale(4.2,.02,72);receiver.setLocalPosition(0,-.88,-32);renderer.shadowFloorEntity=receiver;
+  for(const topHeight of[0,.012])for(const shoulder of[1.08,1.45,1.8])for(const [mode,cell,hit] of[["flow",.6,.9],["boxing_spatial_grid",1.7/4,.875*(1.7/2-.18)],["boxing_collider",.4,.875*(1.6/2-.18)],["boxing_lanes",.7,.875*(2.8/2-.18)]]){
     const floor={radius:1.5,topHeight,trackJoin:{bearing:0,width:2.52}},rig=rigFor(cell,hit,shoulder),join=xrTrackJoinGeometry(floor,rig);
     assert.ok(join,`${mode} join exists`);
-    const s=1/cell,floorTopY=rig.position.y+topHeight*s;
+    const s=1/cell,floorTopY=rig.position.y+topHeight*s,widthWU=Math.max(4.2,2.52*s),widthM=widthWU/s;
     approximate(join.floorTopY,floorTopY,`${mode} preserves true floor top`);
     const glassRealY=Math.min(.001,topHeight-.001);
     approximate(join.trackY,rig.position.y+glassRealY*s,`${mode} glass clears reference-floor sea and stays below cap`);
@@ -313,19 +314,32 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     if(topHeight>.002)assert.ok(glassRealY>0&&glassRealY<topHeight,"glass cannot go underwater outside the platform");
     approximate(join.edgeZ/s-hit,-1.5,`${mode} front tangent remains truthful`);
     approximate(join.nearZ/s-hit,0,`${mode} endpoint is underneath body/platform centre`);
-    approximate(join.joinWidthWU,2.52*s,`${mode} physical width converted using genuine mode calibration`);
-    approximate(join.joinWidthM,2.52,`${mode} full physical track width`);
+    approximate(join.joinWidthWU,widthWU,`${mode} genuine mode scale preserves at least native4.2WU`);
+    approximate(join.joinWidthM,widthM,`${mode} full physical track width`);
+    assert.ok(widthM>=2.52-1e-9);assert.ok(widthWU>=4.2);
     assert.equal(join.rampRunWU,0);assert.equal(join.rampDropWU,0);
-    approximate(xrTrackJoinGeometry({...floor,trackJoin:{bearing:0,width:1.2}},rig).joinWidthWU,2.52*s,"old narrow descriptor cannot taper the physical track");
-    const frame={presentation:mode,nowMs:1000,targets:[pendingNote("height-control","left",undefined)],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:[1000,1250,1500]};
+    approximate(xrTrackJoinGeometry({...floor,trackJoin:{bearing:0,width:1.2}},rig).joinWidthWU,widthWU,"old narrow descriptor cannot taper the physical track");
+    const frame={presentation:mode,nowMs:1000,...(mode==="boxing_lanes"?{timingWindowBeforeMs:120,timingWindowAfterMs:240}:{}),targets:[pendingNote("height-control","left",undefined)],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:[1000,1250,1500]};
     const model=buildGameplaySceneModel({...frame,xrTrackJoin:{nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,trackY:join.trackY,joinWidth:join.joinWidthWU}});
     const track=model.objects.find((object)=>object.kind==="track");assert.ok(track);
     approximate(track.position.y,join.trackY,`${mode} real scene uses floor-aligned surface`);
     approximate(track.position.z+36,join.nearZ,`${mode} whole GLB extends under centre`);
-    approximate(track.scale.x,2.52*s/4.2,`${mode} only track X compensates native mode scale`);
+    approximate(track.scale.x,widthWU/4.2,`${mode} only track X compensates native mode scale`);
+    assert.ok(track.scale.x>=1,"never shrink authored track for large calibration");
     assert.equal(track.scale.y,1);assert.equal(track.scale.z,1);
-    approximate(4.2*track.scale.x/s,2.52,`${mode} actual staged track width is2.52m`);
+    approximate(4.2*track.scale.x/s,widthM,`${mode} actual staged track width meets physical minimum`);
     if(mode==="boxing_spatial_grid")approximate(4.2/s,1.785,"pre-fix unscaled Boxing track was1.785m at actual1.7m arm span");
+    if(mode==="boxing_collider")approximate(4.2/s,1.68,"pre-fix default Boxing track was1.68m");
+    renderer.syncShadowReceiverToTrack(model.objects);
+    approximate(receiver.getLocalScale().x,widthWU,"actual native receiver width matches track");
+    approximate(receiver.getLocalScale().y,.02,"receiver thickness unchanged");
+    approximate(receiver.getLocalScale().z,72,"receiver depth unchanged");
+    approximate(receiver.getLocalPosition().y,-.88,"receiver height unchanged");
+    approximate(receiver.getLocalPosition().z,track.position.z,"receiver centre follows track depth");
+    renderer.syncShadowReceiverToTrack([{...track,scale:{...track.scale,x:track.scale.x*1.1}}]);
+    approximate(receiver.getLocalScale().x,widthWU*1.1,"width-only change must not hit stale depth-only early return");
+    renderer.syncShadowReceiverToTrack(model.objects);
+    approximate(receiver.getLocalScale().x,widthWU,"receiver width restores after width-only change");
     assert.equal(model.objects.some((object)=>object.kind==="track_ramp"),false,"no elevated/narrowing ramp");
     const marks=model.objects.filter((object)=>object.kind==="timing"||object.kind==="guidance_band");
     assert.ok(marks.some((object)=>object.kind==="timing")&&marks.some((object)=>object.kind==="guidance_band"),"ground checks are non-vacuous");
@@ -335,8 +349,11 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     const actors=(objects)=>objects.filter((object)=>!["track","timing","guidance_band"].includes(object.kind));
     const control=actors(buildGameplaySceneModel(frame).objects);assert.ok(control.some((object)=>object.kind==="icon"));
     assert.deepEqual(actors(model.objects),control,"target positions, scales and appearance are unchanged");
-    assert.ok(2.52/2<1.47,"full physical-width centre endpoint fits the agreed flat platform cap");
+    if(cell<=.6)assert.ok(widthM/2<1.47,"normal full physical-width centre endpoint fits the agreed flat platform cap");
   }
+  renderer.syncShadowReceiverToTrack(buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[]}).objects);
+  approximate(receiver.getLocalScale().x,4.2,"flat/native receiver width restores after XR expansion");
+  renderer.shadowFloorEntity=null;receiver.destroy();
   // Even an elevated reference floor uses the same flat, inset substrate, never a ramp.
   const high=xrTrackJoinGeometry({radius:1.5,topHeight:0,trackJoin:{bearing:0,width:1}},{position:{x:0,y:0,z:1.5},yawDegrees:0,scale:1/.6,hitPlaneDistanceM:.9});
   assert.equal(high?.rampRunWU,0);approximate(high?.nearZ??NaN,1.5,"track ends under centre, not tangent");

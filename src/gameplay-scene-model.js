@@ -114,7 +114,7 @@ export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
  * Floor-relative VR substrate. Presentation space (WU) puts the body/platform centre at x = 0,
  * z = hitPlaneDistanceM × scale. The unchanged full-width track ends underneath that centre, not at the
  * circle's front tangent. Its glass and ground bands sit just below the true theme floor top, independent
- * of shoulder height or mode cell scale. The track alone scales in X to remain physically 2.52m wide;
+ * of shoulder height or mode cell scale. The track alone expands in X to at least 2.52m, never below its native width;
  * targets keep their genuine calibrated geometry. No ramp or theme-join width changes the track. Legacy ramp
  * diagnostic fields remain zero; edgeZ still reports the physical front tangent. Returns null without a
  * floor or a rig hit-plane distance.
@@ -125,7 +125,8 @@ export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
 export function xrTrackJoinGeometry(floor,rig){
   if(!floor||!rig||typeof rig.hitPlaneDistanceM!=="number"||!Number.isFinite(rig.hitPlaneDistanceM))return null;
   const s=rig.scale,edgeZ=(rig.hitPlaneDistanceM-floor.radius)*s,floorTopY=rig.position.y+floor.topHeight*s,trackY=Math.min(rig.position.y+XR_TRACK_REFERENCE_CLEARANCE_M*s,floorTopY-XR_TRACK_REFERENCE_CLEARANCE_M*s);
-  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:2.52*s,joinWidthM:2.52,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
+  const widthWU=Math.max(TRACK_WIDTH_WU,2.52*s);
+  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:widthWU,joinWidthM:widthWU/s,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
 }
 /** Legacy pure equipment-projection math only: active rendering uses the native directional
  *   shadow catcher, and neither equipment nor beats emit fake ground-shadow objects. */

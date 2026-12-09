@@ -1058,16 +1058,17 @@ export class AeroPlayCanvasRenderer {
   /** Keep the visual-only receiver flush with the single authored 72-WU GLB. */
   syncShadowReceiverToTrack(objects){
     const floor=this.shadowFloorEntity;if(!floor)return;
-    let minZ=Infinity,maxZ=-Infinity,segments=0;
+    let minZ=Infinity,maxZ=-Infinity,width=0,segments=0;
     for(const object of objects)if(object.kind==="track"){
       minZ=Math.min(minZ,object.position.z-36);
       maxZ=Math.max(maxZ,object.position.z+36);
+      width=4.2*object.scale.x;
       segments++;
     }
     if(segments!==1||!(maxZ>minZ))throw new Error("Shadow receiver requires one authored 72-WU track");
-    const {x:width,y:height,z:currentLength}=floor.getLocalScale(),{x,y,z:currentCenter}=floor.getLocalPosition();
+    const {x:currentWidth,y:height,z:currentLength}=floor.getLocalScale(),{x,y,z:currentCenter}=floor.getLocalPosition();
     const length=maxZ-minZ,center=(minZ+maxZ)/2;
-    if(currentLength===length&&currentCenter===center)return;
+    if(currentWidth===width&&currentLength===length&&currentCenter===center)return;
     floor.setLocalScale(width,height,length);
     floor.setLocalPosition(x,y,center);
   }

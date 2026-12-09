@@ -114,7 +114,8 @@ export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
  * Floor-relative VR substrate. Presentation space (WU) puts the body/platform centre at x = 0,
  * z = hitPlaneDistanceM × scale. The unchanged full-width track ends underneath that centre, not at the
  * circle's front tangent. Its glass and ground bands sit just below the true theme floor top, independent
- * of shoulder height or mode cell scale. No ramp or theme-join width changes the track. Legacy ramp
+ * of shoulder height or mode cell scale. The track alone scales in X to remain physically 2.52m wide;
+ * targets keep their genuine calibrated geometry. No ramp or theme-join width changes the track. Legacy ramp
  * diagnostic fields remain zero; edgeZ still reports the physical front tangent. Returns null without a
  * floor or a rig hit-plane distance.
  * @param {Readonly<{radius:number,topHeight:number,trackJoin:Readonly<{bearing:number,width:number}>}>|null} floor Metres.
@@ -124,7 +125,7 @@ export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
 export function xrTrackJoinGeometry(floor,rig){
   if(!floor||!rig||typeof rig.hitPlaneDistanceM!=="number"||!Number.isFinite(rig.hitPlaneDistanceM))return null;
   const s=rig.scale,edgeZ=(rig.hitPlaneDistanceM-floor.radius)*s,floorTopY=rig.position.y+floor.topHeight*s,trackY=Math.min(rig.position.y+XR_TRACK_REFERENCE_CLEARANCE_M*s,floorTopY-XR_TRACK_REFERENCE_CLEARANCE_M*s);
-  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:TRACK_WIDTH_WU,joinWidthM:TRACK_WIDTH_WU/s,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
+  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:2.52*s,joinWidthM:2.52,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
 }
 /** Legacy pure equipment-projection math only: active rendering uses the native directional
  *   shadow catcher, and neither equipment nor beats emit fake ground-shadow objects. */
@@ -204,7 +205,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   /** @type {AeroGameplaySceneObject[]} */ const objects=[];
   /** @type {AeroGameplaySceneObject[]} */ const feedback=[];
   /** @type {string[]} */ const culled=[];
-  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame));
+  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame),frame.xrTrackJoin?.joinWidth??TRACK_WIDTH_WU);
   if(frame.colliderSettings===undefined)addTimingTiles(objects,frame,segments,tuning,presentationConfig,reach);
   const anchors=colliderSettings.colliderVisible||visibleWristObstacleRadius?normalizeEquipmentColliderAnchors(frame.equipmentColliderAnchors):{left:null,right:null};
   const equipmentPoses=normalizeColliderPoses(frame.equipmentColliderPoses,frame.presentation==="flow"?"flow":"boxing");
@@ -303,10 +304,10 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
 function trackSurfaceY(frame){return frame.xrTrackJoin?.trackY??TRACK_SURFACE_Y;}
 /** Ground marks stay above glass where possible, but their tops must stay below the opaque cap. @param {AeroGameplayFrame} frame @param {number} offset @param {number} halfHeight */
 function groundMarkY(frame,offset,halfHeight){const y=trackSurfaceY(frame)+offset;return frame.xrTrackJoin?Math.min(y,frame.xrTrackJoin.floorTopY-SURFACE_BIAS-halfHeight):y;}
-/** Place one native, unscaled 72-WU canonical GLB. @param {AeroGameplaySceneObject[]} objects @param {number} extension @param {number} surfaceY */
-function addTrack(objects,extension,surfaceY){
+/** Place one 72-WU canonical GLB; only its X scale establishes the XR physical width. @param {AeroGameplaySceneObject[]} objects @param {number} extension @param {number} surfaceY @param {number} widthWU */
+function addTrack(objects,extension,surfaceY,widthWU){
   const z=extension-36;
-  objects.push(sceneObject("track-0","track","neutral",null,{x:0,y:surfaceY,z},{x:1,y:1,z:1},null,ASSET.track,0,1,null,false,false,null,null,z,24,null,null,null));
+  objects.push(sceneObject("track-0","track","neutral",null,{x:0,y:surfaceY,z},{x:widthWU/TRACK_WIDTH_WU,y:1,z:1},null,ASSET.track,0,1,null,false,false,null,null,z,24,null,null,null));
 }
 /** @param {unknown} value */
 function isValidXrTrackJoin(value){

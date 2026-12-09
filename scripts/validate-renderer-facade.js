@@ -313,16 +313,19 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     if(topHeight>.002)assert.ok(glassRealY>0&&glassRealY<topHeight,"glass cannot go underwater outside the platform");
     approximate(join.edgeZ/s-hit,-1.5,`${mode} front tangent remains truthful`);
     approximate(join.nearZ/s-hit,0,`${mode} endpoint is underneath body/platform centre`);
-    approximate(join.joinWidthWU,4.2,`${mode} full authored width`);
-    approximate(join.joinWidthM,4.2*cell,`${mode} no extra half-scale`);
+    approximate(join.joinWidthWU,2.52*s,`${mode} physical width converted using genuine mode calibration`);
+    approximate(join.joinWidthM,2.52,`${mode} full physical track width`);
     assert.equal(join.rampRunWU,0);assert.equal(join.rampDropWU,0);
-    assert.equal(xrTrackJoinGeometry({...floor,trackJoin:{bearing:0,width:1.2}},rig).joinWidthWU,4.2,"old narrow descriptor cannot taper the track");
+    approximate(xrTrackJoinGeometry({...floor,trackJoin:{bearing:0,width:1.2}},rig).joinWidthWU,2.52*s,"old narrow descriptor cannot taper the physical track");
     const frame={presentation:mode,nowMs:1000,targets:[pendingNote("height-control","left",undefined)],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:[1000,1250,1500]};
     const model=buildGameplaySceneModel({...frame,xrTrackJoin:{nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,trackY:join.trackY,joinWidth:join.joinWidthWU}});
     const track=model.objects.find((object)=>object.kind==="track");assert.ok(track);
     approximate(track.position.y,join.trackY,`${mode} real scene uses floor-aligned surface`);
     approximate(track.position.z+36,join.nearZ,`${mode} whole GLB extends under centre`);
-    assert.deepEqual(track.scale,{x:1,y:1,z:1},"unchanged canonical GLB scale preserves full width");
+    approximate(track.scale.x,2.52*s/4.2,`${mode} only track X compensates native mode scale`);
+    assert.equal(track.scale.y,1);assert.equal(track.scale.z,1);
+    approximate(4.2*track.scale.x/s,2.52,`${mode} actual staged track width is2.52m`);
+    if(mode==="boxing_spatial_grid")approximate(4.2/s,1.785,"pre-fix unscaled Boxing track was1.785m at actual1.7m arm span");
     assert.equal(model.objects.some((object)=>object.kind==="track_ramp"),false,"no elevated/narrowing ramp");
     const marks=model.objects.filter((object)=>object.kind==="timing"||object.kind==="guidance_band");
     assert.ok(marks.some((object)=>object.kind==="timing")&&marks.some((object)=>object.kind==="guidance_band"),"ground checks are non-vacuous");
@@ -332,7 +335,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     const actors=(objects)=>objects.filter((object)=>!["track","timing","guidance_band"].includes(object.kind));
     const control=actors(buildGameplaySceneModel(frame).objects);assert.ok(control.some((object)=>object.kind==="icon"));
     assert.deepEqual(actors(model.objects),control,"target positions, scales and appearance are unchanged");
-    assert.ok(4.2*cell/2<1.47,"full-width centre endpoint fits the agreed flat platform cap");
+    assert.ok(2.52/2<1.47,"full physical-width centre endpoint fits the agreed flat platform cap");
   }
   // Even an elevated reference floor uses the same flat, inset substrate, never a ramp.
   const high=xrTrackJoinGeometry({radius:1.5,topHeight:0,trackJoin:{bearing:0,width:1}},{position:{x:0,y:0,z:1.5},yawDegrees:0,scale:1/.6,hitPlaneDistanceM:.9});

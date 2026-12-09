@@ -42,6 +42,14 @@ Aqua reads optional `ctx.musicSignal` before its existing surroundings update. I
 
 C19 owns the sampler and Aqua. The assembly integration owner owns the real audio-clock feed and persisted Settings wiring. The Settings mock row has its own owner. The real-chart Aqua harness and recordings demonstrate this package boundary, not installed host Settings behavior or physical Quest performance. Local song audio and derived review videos must not be published or redistributed.
 
+## Quiet Aqua bubble interactions
+
+Aqua also exports `createAquaPopSound({audioContext, destination, getMuted, getVolume})`. The host supplies its existing running context and master sound destination; it owns audio activation and master mute/volume. The frozen result has `play()` (returns whether a voice was scheduled) and `destroy()`. Set `ctx.playThemePop = sound.play` before Aqua build/update. Aqua invokes it only after a successful real registered bubble interaction, not on ambient recycling, silent probes or beats. Sound is independent of the Reactive theme motion toggle.
+
+Each sound is a quiet110ms falling640→150Hz sine, peak gain at most0.035 times current normalized volume, with four simultaneous voices maximum. Missing/suspended context, muted or zero-volume states are silent. The helper does not create/resume/close the host context. Call destroy on replacement/teardown; connect to the existing master destination so active voices also follow master controls immediately. No asset, FFT or frame-loop audio work is added.
+
+The local review harness routes the actual decoded song and pop into one stereo audio recording track. Its native review button invokes an actual registered bubble interaction callback; this does not claim native hand/picking acceptance. It uses50% ordinary media volume because the retained original source has above-unity decoded peaks. Audio bytes, chart alignment and acoustic metadata are unchanged.
+
 ## Checks
 
 - `node scripts/validate-theme-music-signal.js`: canonical timing boundaries, pause/OFF/discontinuity, immutability and real retained 6b55 analysis sections/drops.

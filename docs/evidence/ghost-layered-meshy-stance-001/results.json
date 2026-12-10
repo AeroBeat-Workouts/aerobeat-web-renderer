@@ -1,0 +1,170 @@
+{
+  "setup": {
+    "report": {
+      "triangleCounts": {
+        "body": 3800
+      },
+      "hiddenTriangles": 0,
+      "overBudget": []
+    },
+    "mapsDecoded": 3,
+    "describe": {
+      "visible": true,
+      "mode": "flow",
+      "actorCount": 1,
+      "pooledActorCount": 1,
+      "meshCount": 4,
+      "materialCount": 2,
+      "pooledPartCount": 22,
+      "visiblePartCount": 5,
+      "style": "textured",
+      "bodyDrawCalls": 1,
+      "bodyTriangleCount": 3800,
+      "bodyPointCount": 0,
+      "bodyVertexCount": 4770,
+      "bodyBoneCount": 31,
+      "bodyTextureCount": 3,
+      "bodyLayers": [],
+      "bodyHiddenTriangles": 0,
+      "bodyPose": null,
+      "bodyPoseSource": "recorded-retarget",
+      "presentationOffsetWorldUnits": {
+        "x": -3.3,
+        "y": -0.3,
+        "z": -4.5
+      },
+      "presentationScale": 1
+    }
+  },
+  "flat": {
+    "flow": {
+      "frames": 168,
+      "last": 145466.66667,
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 3800,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 4770,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 3,
+        "bodyLayers": [],
+        "bodyHiddenTriangles": 0,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    },
+    "boxing": {
+      "frames": 365,
+      "last": 146500,
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 3800,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 4770,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 3,
+        "bodyLayers": [],
+        "bodyHiddenTriangles": 0,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    }
+  },
+  "xr": {
+    "flow": {
+      "active": true,
+      "frames": 599,
+      "last": 147566.66667,
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 3800,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 4770,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 3,
+        "bodyLayers": [],
+        "bodyHiddenTriangles": 0,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    },
+    "boxing": {
+      "active": true,
+      "frames": 813,
+      "last": 147100,
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 3800,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 4770,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 3,
+        "bodyLayers": [],
+        "bodyHiddenTriangles": 0,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    }
+  },
+  "errors": []
+}

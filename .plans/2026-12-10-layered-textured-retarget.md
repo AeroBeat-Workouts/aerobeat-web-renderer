@@ -53,3 +53,6 @@ Derrick approved this renderer lane on December 10 at 06:48 ET, in parallel with
   - Derrick (08:17, via C4) said the skeleton is forced into broken poses. The diagnosis is in `docs/decisions/2026-12-10-ghost-retarget-stance-findings.md`: legacy-proportion pelvis and floor give a constant 52° knee, elbow poles flare sideways, and there are no joint limits.
   - A stance fix (rig-proportion body, anatomical poles, joint limits) is IN PROGRESS by worker 26cde8ce. `src/ghost-retarget.js` is uncommitted and partial.
   - **Resume:** collect the worker result, or redo per the findings doc. Then run `node scripts/_diag2.mjs` before/after, check:renderer, and a spark-a video rerun; commit, push and report to C4.
+- 2026-12-10 10:33 — checkpoint before the 10:45 restart. Stance fix, reach mapping and real meshy-remesh-001 sets are all pushed (ef04397).
+  - Evidence: `docs/evidence/ghost-layered-meshy001-*`.
+  - Waiting on the asset fixes listed in the 09:49 message to session-586efecf: shirt leg weights, boxy shorts, male shirt colour, grip/fist morphs, normal maps, measured eye Y. Then rerun the capture with `AEROBEAT_GHOST_FIXTURES`, `AEROBEAT_GHOST_BASE` and `AEROBEAT_GHOST_GARMENTS`.

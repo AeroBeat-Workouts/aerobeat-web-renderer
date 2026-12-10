@@ -1,0 +1,292 @@
+{
+ "blender": "4.0.2",
+ "contract": "aerobeat-r6-full29-v1",
+ "files": {
+  "base": {
+   "animations": {
+    "Boxing": 4,
+    "Flow": 4
+   },
+   "assetExtras": {
+    "aerobeatRig": "standard-v1"
+   },
+   "bytes": 92220,
+   "coverage": {
+    "feet": 360,
+    "hips": 108,
+    "torso": 286
+   },
+   "errors": [],
+   "exporterIbmMaxDelta": 4.492423195667783e-07,
+   "exporterRestTrsMaxDelta": 1.7881393432617188e-07,
+   "jointCount": 31,
+   "jointNames": [
+    "Root",
+    "Hips",
+    "Spine",
+    "Spine1",
+    "Spine2",
+    "Neck",
+    "Head",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftArmTwist",
+    "LeftForeArm",
+    "LeftForeArmTwist",
+    "LeftWrist",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightArmTwist",
+    "RightForeArm",
+    "RightForeArmTwist",
+    "RightWrist",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase",
+    "LeftElbow",
+    "RightElbow"
+   ],
+   "jointOrderMatchesContract": true,
+   "maxInverseBindVsContract": 4.76837158203125e-07,
+   "maxNormalLengthError": 8.915946447807244e-08,
+   "maxRestTrsError": 4.323772317960106e-08,
+   "maxWeightSumError": 4.086177796125412e-08,
+   "reimport": {
+    "actions": [
+     "Boxing_GhostRig",
+     "Flow_GhostRig"
+    ],
+    "armatures": 1,
+    "bones": 31,
+    "images": 3,
+    "meshes": 1,
+    "polygons": 1604
+   },
+   "textures": {
+    "baseColor": [
+     256,
+     256
+    ],
+    "metallicRoughness": [
+     256,
+     256
+    ],
+    "normal": [
+     256,
+     256
+    ]
+   },
+   "triangles": 1604,
+   "usedJoints": 30,
+   "vertices": 1265
+  },
+  "shirt": {
+   "assetExtras": {
+    "aerobeatGarment": {
+     "covers": [
+      "torso"
+     ],
+     "slot": "shirt"
+    },
+    "aerobeatRig": "standard-v1"
+   },
+   "bytes": 24960,
+   "errors": [],
+   "exporterIbmMaxDelta": 3.393227574477464e-07,
+   "exporterRestTrsMaxDelta": 1.7881393432617188e-07,
+   "jointCount": 18,
+   "jointNames": [
+    "RightElbow",
+    "LeftElbow",
+    "RightUpLeg",
+    "LeftUpLeg",
+    "RightWrist",
+    "RightArmTwist",
+    "RightArm",
+    "RightShoulder",
+    "LeftWrist",
+    "LeftArmTwist",
+    "LeftArm",
+    "LeftShoulder",
+    "Head",
+    "Neck",
+    "Spine2",
+    "Spine1",
+    "Spine",
+    "Hips"
+   ],
+   "jointOrderMatchesContract": false,
+   "maxInverseBindVsContract": 3.5762786865234375e-07,
+   "maxNormalLengthError": 8.179569133126563e-08,
+   "maxRestTrsError": 4.323772317960106e-08,
+   "maxWeightSumError": 3.818422555923462e-08,
+   "reimport": {
+    "actions": [],
+    "armatures": 1,
+    "bones": 22,
+    "images": 3,
+    "meshes": 1,
+    "polygons": 336
+   },
+   "textures": {
+    "baseColor": [
+     128,
+     128
+    ],
+    "metallicRoughness": [
+     128,
+     128
+    ],
+    "normal": [
+     128,
+     128
+    ]
+   },
+   "triangles": 336,
+   "usedJoints": 18,
+   "vertices": 285
+  },
+  "shoes": {
+   "assetExtras": {
+    "aerobeatGarment": {
+     "covers": [
+      "feet"
+     ],
+     "slot": "shoes"
+    },
+    "aerobeatRig": "standard-v1"
+   },
+   "bytes": 26244,
+   "errors": [],
+   "exporterIbmMaxDelta": 1.1920929265940572e-07,
+   "exporterRestTrsMaxDelta": 1.7881393432617188e-07,
+   "jointCount": 6,
+   "jointNames": [
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "jointOrderMatchesContract": false,
+   "maxInverseBindVsContract": 1.1920928955078125e-07,
+   "maxNormalLengthError": 9.318010030234802e-08,
+   "maxRestTrsError": 4.323772317960106e-08,
+   "maxWeightSumError": 3.1781382858753204e-08,
+   "reimport": {
+    "actions": [],
+    "armatures": 1,
+    "bones": 8,
+    "images": 3,
+    "meshes": 1,
+    "polygons": 368
+   },
+   "textures": {
+    "baseColor": [
+     128,
+     128
+    ],
+    "metallicRoughness": [
+     128,
+     128
+    ],
+    "normal": [
+     128,
+     128
+    ]
+   },
+   "triangles": 368,
+   "usedJoints": 6,
+   "vertices": 318
+  },
+  "shorts": {
+   "assetExtras": {
+    "aerobeatGarment": {
+     "covers": [
+      "hips"
+     ],
+     "slot": "shorts"
+    },
+    "aerobeatRig": "standard-v1"
+   },
+   "bytes": 14748,
+   "errors": [],
+   "exporterIbmMaxDelta": 4.492423195667783e-07,
+   "exporterRestTrsMaxDelta": 1.7881393432617188e-07,
+   "jointCount": 31,
+   "jointNames": [
+    "Head",
+    "Hips",
+    "LeftArm",
+    "LeftArmTwist",
+    "LeftElbow",
+    "LeftFoot",
+    "LeftForeArm",
+    "LeftForeArmTwist",
+    "LeftHand",
+    "LeftLeg",
+    "LeftShoulder",
+    "LeftToeBase",
+    "LeftUpLeg",
+    "LeftWrist",
+    "Neck",
+    "RightArm",
+    "RightArmTwist",
+    "RightElbow",
+    "RightFoot",
+    "RightForeArm",
+    "RightForeArmTwist",
+    "RightHand",
+    "RightLeg",
+    "RightShoulder",
+    "RightToeBase",
+    "RightUpLeg",
+    "RightWrist",
+    "Root",
+    "Spine",
+    "Spine1",
+    "Spine2"
+   ],
+   "jointOrderMatchesContract": false,
+   "maxInverseBindVsContract": 4.76837158203125e-07,
+   "maxNormalLengthError": 7.893731268637794e-08,
+   "maxRestTrsError": 4.323772317960106e-08,
+   "maxWeightSumError": 2.9685907065868378e-08,
+   "reimport": {
+    "actions": [],
+    "armatures": 1,
+    "bones": 31,
+    "images": 3,
+    "meshes": 1,
+    "polygons": 108
+   },
+   "textures": {
+    "baseColor": [
+     128,
+     128
+    ],
+    "metallicRoughness": [
+     128,
+     128
+    ],
+    "normal": [
+     128,
+     128
+    ]
+   },
+   "triangles": 108,
+   "usedJoints": 7,
+   "vertices": 98
+  }
+ },
+ "ok": true,
+ "totalGlbBytes": 158172
+}

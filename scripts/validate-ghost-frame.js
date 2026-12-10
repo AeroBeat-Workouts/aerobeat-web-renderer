@@ -315,7 +315,7 @@ assert.equal(live.body.entity.render.meshInstances.length,1,"one shared body mes
 assert.equal(live.describe().bodyDrawCalls,1);assert.equal(live.describe().bodyTextureCount,0);assert.ok(live.describe().bodyTriangleCount<6000);
 const sourceState=state(),palette=Array.from(live.body.palette),body=live.body;
 const attributes=body.material.shaderDesc.attributes,slots=Object.values(attributes).map(semantic=>semanticToLocation[semantic]);
-assert.deepEqual(slots,[0,1,8,9],"actual body shader attributes use disjoint hardware locations");
+assert.deepEqual(slots,[0,1,5,8,9],"actual body shader attributes (incl. UV0 for textured layers) use disjoint hardware locations");
 assert.equal(new Set(slots).size,slots.length,"custom skin attributes must never alias position/normal");
 for(const mesh of body.meshes){
   const semantics=mesh.vertexBuffer.format.elements.map(element=>element.name);

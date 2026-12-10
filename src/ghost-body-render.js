@@ -10,6 +10,7 @@ attribute vec3 aPosition;
 attribute vec3 aNormal;
 attribute vec4 aJoints;
 attribute vec4 aWeights;
+attribute vec2 aUv0;
 uniform mat4 matrix_model;
 uniform mat4 matrix_viewProjection;
 uniform mat4 uBones[32];
@@ -18,7 +19,9 @@ varying float vShimmer;
 varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec3 vRest;
+varying vec2 vUv;
 void main(void){
+  vUv=aUv0;
   mat4 skin=uBones[int(aJoints.x)]*aWeights.x+uBones[int(aJoints.y)]*aWeights.y+uBones[int(aJoints.z)]*aWeights.z+uBones[int(aJoints.w)]*aWeights.w;
   vec4 p=matrix_model*skin*vec4(aPosition,1.0);
   mat3 m=mat3(matrix_model*skin);
@@ -36,16 +39,40 @@ uniform float uOpacity;
 uniform float uParticles;
 uniform float uSolidMask;
 uniform float uMesh;
+uniform float uTextured;
+uniform vec4 uBaseColorFactor;
+uniform vec3 uSurface;
+uniform sampler2D uBaseColorMap;
+uniform sampler2D uNormalMap;
+uniform sampler2D uMetallicRoughnessMap;
 uniform vec3 view_position;
 varying float vShimmer;
 varying vec3 vNormal;
 varying vec3 vWorld;
 varying vec3 vRest;
+varying vec2 vUv;
 void main(void){
   // Diagnostic silhouette uses this exact production skin/triangles, not a proxy.
   if(uSolidMask>.5){gl_FragColor=vec4(1.0);return;}
   float coverage=1.0;
   vec3 n=normalize(vNormal),v=normalize(view_position-vWorld);
+  // Textured athlete: glTF base colour (sRGB) x factor, tangent-space normal map
+  // on a derivative frame (no exporter tangents), metallic/roughness from B/G.
+  if(uTextured>.5){
+    vec4 albedo=texture2D(uBaseColorMap,vUv);albedo.rgb=pow(albedo.rgb,vec3(2.2));albedo*=uBaseColorFactor;
+    vec3 dp1=dFdx(vWorld),dp2=dFdy(vWorld);vec2 duv1=dFdx(vUv),duv2=dFdy(vUv);
+    vec3 t=dp1*duv2.y-dp2*duv1.y,b=dp2*duv1.x-dp1*duv2.x;float scale=inversesqrt(max(max(dot(t,t),dot(b,b)),1e-20));
+    vec3 tn=texture2D(uNormalMap,vUv).xyz*2.0-1.0;tn.xy*=uSurface.z;
+    if(!gl_FrontFacing)n=-n;
+    vec3 mapped=normalize(mat3(t*scale,b*scale,n)*tn);if(dot(mapped,mapped)>0.0&&length(duv1)+length(duv2)>0.0)n=mapped;
+    vec2 mr=texture2D(uMetallicRoughnessMap,vUv).bg;float metallic=mr.x*uSurface.x,rough=clamp(mr.y*uSurface.y,.04,1.0);
+    vec3 key=normalize(vec3(.4,.8,.6)),fill=normalize(vec3(-.6,.3,-.5)),h=normalize(key+v);
+    vec3 diffuse=albedo.rgb*(1.0-metallic);
+    float spec=pow(max(dot(n,h),0.0),2.0/(rough*rough*rough*rough+.001))*(1.0-rough)*.5;
+    vec3 f0=mix(vec3(.04),albedo.rgb,metallic);
+    vec3 lit=diffuse*(.28+.85*max(dot(n,key),0.0)+.30*max(dot(n,fill),0.0))+f0*spec*2.0;
+    gl_FragColor=vec4(pow(lit,vec3(1.0/2.2)),uOpacity);return;
+  }
   // Private solid-mesh review: same skin, no contour seams or animated effect.
   if(uMesh>.5){gl_FragColor=vec4(vec3(.12,.85,.92)*(.35+.65*abs(dot(n,normalize(vec3(.4,.7,.6))))),1.0);return;}
   float rim=pow(1.0-abs(dot(n,v)),2.4);
@@ -69,14 +96,18 @@ void main(void){
 /** One pooled body mesh instance; switching styles never draws both bodies. */
 export class GhostBodyRender {
   /** @param {pc.GraphicsDevice} device @param {pc.Entity} root @param {pc.AppBase} app
-   * @param {import('./ghost-body-import.js').GhostSurface} [surface] */
-  constructor(device,root,app,surface=ghostBodySurface){
-    this.surface=surface;
+   * @param {import('./ghost-body-import.js').GhostSurface} [surface]
+   * @param {import('./ghost-layered-body.js').GhostLayeredBody|null} [layered] Optional outfit; its base replaces `surface`. */
+  constructor(device,root,app,surface=ghostBodySurface,layered=null){
+    if(layered)surface=layered.base;
+    this.surface=surface;this.layered=layered;
+    /** @type {{rotations:Record<number,number[]>,rootTranslation:number[],scale:number}|null} */ this.retarget=null;
+    /** @type {pc.Texture[]} */ this.textures=[];this.device=device;this.destroyed=false;
     this.positions=surface.positions;this.normals=surface.normals;
     /** @type {'flow'|'boxing'|null} */ this.handMode=null;
     this.morphWeights=new Float32Array(surface.morphTargets?.length??0);
     this.morphRevision=0;
-    /** @type {'shader'|'particles'|'mesh'} */ this.style="shader";
+    /** @type {'shader'|'particles'|'mesh'|'textured'} */ this.style="shader";
     this.solidMask=false;
     this.palette=new Float32Array(32*16);
     /** @type {string|null} */ this.bodyPose=null;
@@ -84,30 +115,81 @@ export class GhostBodyRender {
     this.inverseBind=Array.from({length:surface.inverseBindMatrices.length/16},(_,i)=>new pc.Mat4().set(Array.from(surface.inverseBindMatrices.subarray(i*16,i*16+16))));
     this.scratch=new pc.Mat4();
     this.localBounds=new pc.BoundingBox();this.boundsValid=false;this.boundsRevision=0;
-    this.meshes=[surface,surface.points].map((surface,index)=>{
-      const mesh=new pc.Mesh(device);mesh.setPositions(surface.positions);mesh.setNormals(surface.normals);
-      mesh.setVertexStream(pc.SEMANTIC_ATTR8,surface.joints,4,surface.joints.length/4,pc.TYPE_UINT8);
-      mesh.setVertexStream(pc.SEMANTIC_ATTR9,surface.weights,4);
-      if(index===0)mesh.setIndices(this.surface.indices);
-      mesh.update(index===0?pc.PRIMITIVE_TRIANGLES:pc.PRIMITIVE_POINTS);return mesh;
-    });
-    this.material=new pc.ShaderMaterial({uniqueName:"aerobeat-ghost-contour-v1",attributes:{aPosition:pc.SEMANTIC_POSITION,aNormal:pc.SEMANTIC_NORMAL,aJoints:pc.SEMANTIC_ATTR8,aWeights:pc.SEMANTIC_ATTR9},vertexGLSL,fragmentGLSL});
+    // Every mesh carries UV0 (zeros for untextured legacy surfaces) so one
+    // program serves every style; garments are extra triangle meshes only.
+    /** @param {{positions:Float32Array,normals:Float32Array,joints:Uint8Array,weights:Float32Array}} data @param {Float32Array|undefined} uvs @param {Uint16Array|Uint32Array|null} indices */
+    const build=(data,uvs,indices)=>{
+      const mesh=new pc.Mesh(device);mesh.setPositions(data.positions);mesh.setNormals(data.normals);
+      mesh.setUvs(0,uvs??new Float32Array(data.positions.length/3*2));
+      mesh.setVertexStream(pc.SEMANTIC_ATTR8,data.joints,4,data.joints.length/4,pc.TYPE_UINT8);
+      mesh.setVertexStream(pc.SEMANTIC_ATTR9,data.weights,4);
+      if(indices)mesh.setIndices(indices);
+      mesh.update(indices?pc.PRIMITIVE_TRIANGLES:pc.PRIMITIVE_POINTS);return mesh;
+    };
+    this.meshes=[build(surface,surface.uvs,layered?layered.bodyIndices:surface.indices),build(surface.points,surface.uvs,null),...(layered?.layers??[]).map(l=>build(l,l.uvs,l.indices))];
+    this.material=new pc.ShaderMaterial({uniqueName:"aerobeat-ghost-contour-v2",attributes:{aPosition:pc.SEMANTIC_POSITION,aNormal:pc.SEMANTIC_NORMAL,aUv0:pc.SEMANTIC_TEXCOORD0,aJoints:pc.SEMANTIC_ATTR8,aWeights:pc.SEMANTIC_ATTR9},vertexGLSL,fragmentGLSL});
     this.material.blendType=pc.BLEND_NORMAL;this.material.depthWrite=false;this.material.depthTest=true;this.material.cull=pc.CULLFACE_NONE;
-    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.material.setParameter("uSolidMask",0);this.material.setParameter("uMesh",0);this.setEffectTime(0);
+    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.material.setParameter("uSolidMask",0);this.material.setParameter("uMesh",0);this.material.setParameter("uTextured",0);this.setEffectTime(0);
+    // Neutral 1x1 maps until embedded images decode: white albedo, flat normal, MR=1.
+    const pixel=(/** @type {number[]} */ rgba)=>{const t=new pc.Texture(device,{width:1,height:1,format:pc.PIXELFORMAT_RGBA8,mipmaps:false});const p=t.lock();if(p)p.set(rgba);t.unlock();this.textures.push(t);return t;};
+    this.defaultMaps={baseColor:pixel([255,255,255,255]),normal:pixel([128,128,255,255]),metallicRoughness:pixel([255,255,255,255])};
+    this.material.setParameter('uBaseColorMap',this.defaultMaps.baseColor);this.material.setParameter('uNormalMap',this.defaultMaps.normal);this.material.setParameter('uMetallicRoughnessMap',this.defaultMaps.metallicRoughness);
+    this.material.setParameter('uBaseColorFactor',[1,1,1,1]);this.material.setParameter('uSurface',[1,1,1]);
     this.instance=new pc.MeshInstance(this.meshes[0],this.material);
-    // Custom local bounds below mirror the GPU skin, not the static bind mesh.
-    this.instance.cull=true;this.instance.castShadow=false;this.instance.receiveShadow=false;
-    this.entity=new pc.Entity("GhostContourBody",app);this.entity.addComponent("render",{meshInstances:[this.instance],castShadows:false,receiveShadows:false});root.addChild(this.entity);
+    // Garments: one extra draw each, same material/program and the SAME palette
+    // uniform; only their own maps/factors are per-instance parameters.
+    this.layerInstances=(layered?.layers??[]).map((_,i)=>new pc.MeshInstance(this.meshes[2+i],this.material));
+    this.instances=[this.instance,...this.layerInstances];
+    [surface,...(layered?.layers??[])].forEach((layer,i)=>{const inst=this.instances[i],m=layer.material;
+      // Custom local bounds below mirror the GPU skin, not the static bind mesh.
+      inst.cull=true;inst.castShadow=false;inst.receiveShadow=false;
+      if(m){inst.setParameter('uBaseColorFactor',m.baseColorFactor);inst.setParameter('uSurface',[m.metallicFactor,m.roughnessFactor,m.normalScale]);}
+    });
+    this.entity=new pc.Entity("GhostContourBody",app);this.entity.addComponent("render",{meshInstances:this.instances,castShadows:false,receiveShadows:false});root.addChild(this.entity);
+    this.mapsReady=this.loadMaps([surface,...(layered?.layers??[])]);
     if(surface.standardRig)this.setBodyPose(null);
   }
-  /** @param {'shader'|'particles'|'mesh'} style */
+  /** Decode embedded maps where the platform can (browser createImageBitmap);
+   * until then, or in Node, the neutral 1x1 defaults remain bound.
+   * @param {import('./ghost-body-import.js').GhostSurface[]} layers @returns {Promise<number>} decoded map count */
+  async loadMaps(layers){
+    if(typeof createImageBitmap!=='function'||typeof Blob!=='function')return 0;
+    let decoded=0;
+    await Promise.all(layers.map(async(layer,i)=>{
+      for(const [key,uniform] of /** @type {const} */([['baseColor','uBaseColorMap'],['normal','uNormalMap'],['metallicRoughness','uMetallicRoughnessMap']])){
+        const map=layer.material?.maps[key];if(!map)continue;
+        const bitmap=await createImageBitmap(new Blob([new Uint8Array(map.bytes)],{type:map.mimeType}),{imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'});
+        if(this.destroyed){bitmap.close();return;}
+        const texture=new pc.Texture(this.device,{name:`ghost-${i}-${key}`,width:bitmap.width,height:bitmap.height,format:pc.PIXELFORMAT_RGBA8,mipmaps:true,minFilter:pc.FILTER_LINEAR_MIPMAP_LINEAR,magFilter:pc.FILTER_LINEAR,addressU:pc.ADDRESS_REPEAT,addressV:pc.ADDRESS_REPEAT,anisotropy:4});
+        texture.setSource(/** @type {HTMLImageElement} */(/** @type {unknown} */(bitmap)));this.textures.push(texture);this.instances[i].setParameter(uniform,texture);decoded++;
+      }
+    }));
+    return decoded;
+  }
+  /** @param {'shader'|'particles'|'mesh'|'textured'} style */
   setStyle(style){
-    if(!['shader','particles','mesh'].includes(style))throw new TypeError('ghost_style_invalid');
-    this.style=style;this.instance.mesh=this.meshes[!this.solidMask&&style==='particles'?1:0];
-    this.material.setParameter('uParticles',!this.solidMask&&style==='particles'?1:0);
+    if(!['shader','particles','mesh','textured'].includes(style))throw new TypeError('ghost_style_invalid');
+    const points=!this.solidMask&&style==='particles',opaque=style==='mesh'||style==='textured';
+    this.style=style;this.instance.mesh=this.meshes[points?1:0];
+    // Particles sample the nude master's vertices only: one point draw.
+    for(const inst of this.layerInstances)inst.visible=!points;
+    this.material.setParameter('uParticles',points?1:0);
     this.material.setParameter('uMesh',style==='mesh'?1:0);
-    this.material.depthWrite=this.solidMask||style==='mesh';
-    this.material.blendType=style==='mesh'?pc.BLEND_NONE:pc.BLEND_NORMAL;
+    this.material.setParameter('uTextured',style==='textured'?1:0);
+    this.material.depthWrite=this.solidMask||opaque;
+    this.material.blendType=opaque?pc.BLEND_NONE:pc.BLEND_NORMAL;
+  }
+  /** Body/clothing mesh submissions per view for the current style. */
+  get drawCount(){return 1+(this.instance.mesh===this.meshes[1]?0:this.layerInstances.length);}
+  /** Live recorded-motion pose for the standard rig, or null for rest/clip.
+   * An explicit authored clip (`setBodyPose`) wins over this retarget.
+   * @param {{rotations:Record<number,number[]>,rootTranslation:number[],scale:number}|null} result */
+  setRetarget(result){
+    this.retarget=result;
+    if(this.bodyPose===null){
+      const t=result?.rootTranslation??[0,0,0],k=result?.scale??1;
+      this.entity.setLocalPosition(t[0],t[1],t[2]);this.entity.setLocalScale(k,k,k);
+    }
   }
   /** White opaque actual triangle skin, never a second draw or proxy. @param {boolean} enabled */
   setSolidMask(enabled){this.solidMask=enabled;this.material.setParameter("uSolidMask",enabled?1:0);this.setStyle(this.style);}
@@ -121,7 +203,8 @@ export class GhostBodyRender {
     this.bodyPose=name;
     this.setHandMode(name===null?null:name==='Flow'?'flow':'boxing');
     const placement=name===null?[0,0,0]:rig.clipRootTranslations[name];
-    this.entity.setLocalPosition(placement[0],placement[1],placement[2]);
+    this.entity.setLocalPosition(placement[0],placement[1],placement[2]);this.entity.setLocalScale(1,1,1);
+    if(name===null&&this.retarget)this.setRetarget(this.retarget);
     this.update([],this.opacity);
   }
   /** Static mesh-space deltas are resolved only on mode changes, BEFORE the
@@ -155,7 +238,8 @@ export class GhostBodyRender {
     this.opacity=opacity;
     let changed=!this.boundsValid;
     const rig=this.surface.standardRig;
-    const authored=rig?standardSkinPalette(rig,this.surface.inverseBindMatrices,this.bodyPose).palette:null;
+    const pose=this.bodyPose??(this.retarget?{rotations:this.retarget.rotations}:null);
+    const authored=rig?standardSkinPalette(rig,this.surface.inverseBindMatrices,pose).palette:null;
     for(let i=0;i<this.inverseBind.length;i++){
       if(!authored)this.scratch.mul2(parts[i].getLocalTransform(),this.inverseBind[i]);
       for(let j=0;j<16;j++){const index=i*16+j,v=authored?authored[index]:this.scratch.data[j];if(this.palette[index]!==v)changed=true;this.palette[index]=v;}
@@ -167,8 +251,9 @@ export class GhostBodyRender {
   // exactly the same palette/weights as GPU triangles and point samples. Cached
   // during paused/unchanged poses; world transform is applied by MeshInstance.
   updateBounds(){
-    const {joints:j,weights:w}=this.surface,p=this.positions,m=this.palette;
+    const m=this.palette;
     let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    for(const [p,j,w] of [[this.positions,this.surface.joints,this.surface.weights],...(this.layered?.layers??[]).map(l=>[l.positions,l.joints,l.weights])])
     for(let i=0;i<p.length/3;i++){
       const x=p[i*3],y=p[i*3+1],z=p[i*3+2];let px=0,py=0,pz=0;
       for(let k=0;k<4;k++){const n=i*4+k,b=j[n]*16,a=w[n];px+=a*(m[b]*x+m[b+4]*y+m[b+8]*z+m[b+12]);py+=a*(m[b+1]*x+m[b+5]*y+m[b+9]*z+m[b+13]);pz+=a*(m[b+2]*x+m[b+6]*y+m[b+10]*z+m[b+14]);}
@@ -177,11 +262,13 @@ export class GhostBodyRender {
     this.localBounds.center.set((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);
     // Small conservative padding includes the soft dot footprint for framing.
     this.localBounds.halfExtents.set((maxX-minX)/2+.04,(maxY-minY)/2+.04,(maxZ-minZ)/2+.04);
-    this.instance.setCustomAabb(this.localBounds);this.boundsValid=true;this.boundsRevision++;
+    for(const inst of this.instances)inst.setCustomAabb(this.localBounds);this.boundsValid=true;this.boundsRevision++;
   }
   destroy(){
     // Drop the instance reference first: entity teardown otherwise destroys its
     // selected mesh implicitly, then our two owned meshes would destroy it twice.
-    this.instance.mesh=null;this.entity.destroy();for(const mesh of this.meshes)mesh.destroy();this.material.destroy();
+    this.destroyed=true;
+    for(const inst of this.instances)inst.mesh=null;this.entity.destroy();for(const mesh of this.meshes)mesh.destroy();this.material.destroy();
+    for(const texture of this.textures)texture.destroy();this.textures=[];
   }
 }

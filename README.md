@@ -193,6 +193,43 @@ Optional static hand shapes use exactly two dense float32 VEC3 `primitive.target
 
 `node scripts/validate-ghost-standard-skin.js` is included in `check:renderer`. It exercises the production importer, palette and actor with synthetic source fixtures; it does not approve the artist's anatomy or GPU output. Parent integration owns the actual high/low GLBs, multiview browser inspection and installed evidence.
 
+## Private layered textured body with recorded-motion retargeting
+
+This is a private review seam. It is not a game default or a published asset. Scope plan: `.plans/2026-12-10-layered-textured-retarget.md`.
+
+- **Import.** `importGhostLayerGlb(bytes)` from `src/ghost-body-import.js` takes a `standard-v1` skin and keeps the same strict checks as the existing importer. It adds:
+  - `TEXCOORD_0`; an optional exporter `TANGENT` is ignored.
+  - One material with embedded PNG/JPEG base-colour, normal and metallic-roughness maps, plus their factors.
+  - Optional Flow/Boxing clips: both or neither.
+  - For a base, optional coverage groups: `mesh.extras.aerobeatCoverage = {group: accessor}`, each a list of base triangle numbers.
+  - For a garment, `asset.extras.aerobeatGarment = {slot: 'shirt'|'shorts'|'shoes', covers: [group…]}`.
+  - The legacy `importGhostBodyGlb` still rejects maps and UVs.
+- **Garments.** `composeGhostLayers` and `importGhostLayeredBody` in `src/ghost-layered-body.js` bind each garment's skin joints **by name** onto the base skeleton. A garment's inverse binds must equal the base's within 1e-4.
+  - There is one skeleton and one 31-joint palette; garments never evaluate their own rig.
+  - Each slot may be worn at most once.
+  - Base triangles in the worn garments' coverage groups are removed from the body index buffer. The nude master streams stay intact. Unknown group names are rejected.
+- **Budgets.** `ghostLayerBudgets` sets the low tier: body 4,000, shirt 800, shorts 600 and shoes 500 triangles, with at most 4 body/clothing draws per view. A composed outfit reports any over-budget layers in `overBudget` and does not reject them, because high review meshes are larger by design.
+- **Rendering.** `GhostBodyRender(device, root, app, surface, layered)` draws the body plus up to three garment mesh instances.
+  - All of them share one program, one material and the same `uBones` palette uniform. Only maps and factors are set per instance.
+  - Every mesh carries UV0.
+  - The new `textured` style is opaque and depth-writing. It applies sRGB base colour, a tangent-space normal map on a screen-derivative frame (exporter tangents are not needed) and metallic/roughness.
+  - The `shader`, `particles` and `mesh` ghost styles are unchanged. Particles still draw only the nude master's points, so they use one draw and hide garments.
+  - Maps decode with `createImageBitmap` where available. Until they decode, and in Node, neutral 1×1 maps stay bound.
+  - Textures are destroyed with the body.
+- **Motion.** `src/ghost-retarget.js`'s `retargetStandardRig` poses a standard rig every frame from the actor's existing solve.
+  - Inputs are the raw recorded head position and rotation, and the recorded wrist grip targets and equipment quaternions. Torso, legs and floor are the existing cosmetic inference.
+  - Limbs are found by joint name. Arms and legs use fixed-length two-bone IK from the rig's own bone lengths. Unreachable targets leave a truthful gap; bones never stretch.
+  - Uniform scale (pelvis→head versus rest, clamped to 0.5–2) and root placement apply once on the body entity, not in the palette.
+  - The hand follows the recorded quaternion. Boxing maps the glove's local −Z to the knuckles. Flow maps the saber's local +X to the thumb side.
+  - Contract-005 rests `Left*` at +X facing −Z. So the recorded `left_wrist` (at −X in presentation) drives the −X chain.
+  - An explicit `setBodyPose('Flow'|'Boxing')` authored clip still wins. `null` returns to live retargeting.
+  - Diagnostics report `bodyPoseSource: 'recorded-retarget'`, `bodyLayers` and `bodyHiddenTriangles`, plus `bodyDrawCalls`, `bodyTriangleCount` and `bodyTextureCount` for the layered set.
+- **Actor.** `actor.setLayeredBody(baseBytes, garmentBytes[])` finishes parsing before it changes anything. It returns the triangle counts, hidden-triangle count and over-budget list. `null` restores the default body. The frame clock, graphics context and teardown paths are unchanged.
+- **Checks.** `node scripts/validate-ghost-layered.js` and `node scripts/validate-ghost-retarget.js` (both in `check:renderer`) run on NullGraphicsDevice.
+  - The synthetic Blender fixture is in `test/fixtures/ghost-layered/`. `scripts/blender/build-ghost-layered-fixture.py` builds it on a Spark.
+  - Recorded frames come from `scripts/export-ghost-recording-frames.mjs`.
+  - `scripts/review-ghost-layered-browser.js` is the real Chromium plus IWER Quest 2 capture. Its renderer-owner evidence is in `docs/evidence/ghost-layered-001/`. This is not Play, art or physical-headset acceptance.
+
 ## License
 
 The code is [MIT](LICENSE), Copyright (c) 2026 Gambit Games LLC.

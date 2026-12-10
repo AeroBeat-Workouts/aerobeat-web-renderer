@@ -2,8 +2,12 @@
 import { ghostBodySurface } from './ghost-body.js';
 import { standardRig, standardSkinPalette } from './ghost-standard-skin.js';
 
-/** Private review surface; optional static authored rotations, no texture/container ownership.
- * @typedef {Pick<typeof ghostBodySurface,'positions'|'normals'|'joints'|'weights'|'bindMatrices'|'inverseBindMatrices'|'points'> & {indices:Uint16Array|Uint32Array,standardRig?:import('./ghost-standard-skin.js').StandardRig,morphTargets?:{name:string,positions:Float32Array,normals:Float32Array}[]}} GhostSurface
+/** Private review surface; optional static authored rotations. Layered imports
+ * additionally carry UV0, embedded PBR map bytes, coverage groups and garment slot.
+ * @typedef {{bytes:Uint8Array,mimeType:string}} GhostImage
+ * @typedef {{baseColorFactor:number[],metallicFactor:number,roughnessFactor:number,normalScale:number,maps:{baseColor?:GhostImage,normal?:GhostImage,metallicRoughness?:GhostImage}}} GhostMaterial
+ * @typedef {{slot:'shirt'|'shorts'|'shoes',covers:string[]}} GhostGarment
+ * @typedef {Pick<typeof ghostBodySurface,'positions'|'normals'|'joints'|'weights'|'bindMatrices'|'inverseBindMatrices'|'points'> & {indices:Uint16Array|Uint32Array,standardRig?:import('./ghost-standard-skin.js').StandardRig,morphTargets?:{name:string,positions:Float32Array,normals:Float32Array}[],uvs?:Float32Array,material?:GhostMaterial,coverage?:Record<string,Uint32Array>,garment?:GhostGarment}} GhostSurface
  * @typedef {{bufferView:number,byteOffset?:number,componentType:number,count:number,type:string,normalized?:boolean,sparse?:object}} Accessor
  * @typedef {{buffer:number,byteOffset?:number,byteLength:number,byteStride?:number}} BufferView
  * @typedef {{name?:string,matrix?:number[],translation?:number[],rotation?:number[],scale?:number[],children?:number[],mesh?:number,skin?:number,weights?:number[]}} Node
@@ -26,10 +30,19 @@ function matrix(node){
  * Input is copied into owned streams.
  * @param {ArrayBuffer|Uint8Array} bytes @returns {GhostSurface} */
 export function importGhostBodyGlb(bytes){
-  try{return parse(bytes);}catch{throw invalid();}
+  try{return parse(bytes,false);}catch{throw invalid();}
 }
-/** @param {ArrayBuffer|Uint8Array} input @returns {GhostSurface} */
-function parse(input){
+/** Layered standard-v1 body or garment: the same strict skin contract plus UV0,
+ * embedded PNG/JPEG base-colour/normal/metallic-roughness maps, optional base
+ * coverage groups (`mesh.extras.aerobeatCoverage`) or a garment slot
+ * (`asset.extras.aerobeatGarment`). Flow/Boxing clips are optional here (both or
+ * neither); garments carry none. Invalid input throws `ghost_body_glb_invalid`.
+ * @param {ArrayBuffer|Uint8Array} bytes @returns {GhostSurface} */
+export function importGhostLayerGlb(bytes){
+  try{return parse(bytes,true);}catch{throw invalid();}
+}
+/** @param {ArrayBuffer|Uint8Array} input @param {boolean} layer @returns {GhostSurface} */
+function parse(input,layer){
   if(!(input instanceof ArrayBuffer)&&!(input instanceof Uint8Array))throw invalid();
   const bytes=input instanceof Uint8Array?input:new Uint8Array(input),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   if(bytes.length<28||view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==bytes.length)throw invalid();
@@ -37,12 +50,16 @@ function parse(input){
   if(jsonLength%4||binHeader+8>bytes.length||view.getUint32(16,true)!==0x4e4f534a||view.getUint32(binHeader+4,true)!==0x004e4942)throw invalid();
   const binLength=view.getUint32(binHeader,true),binStart=binHeader+8;
   if(binLength%4||binStart+binLength!==bytes.length)throw invalid();
-  /** @type {{asset:{version:string,extras?:{aerobeatRig?:string}},buffers:{byteLength:number,uri?:string}[],bufferViews:BufferView[],accessors:Accessor[],nodes:Node[],skins:{joints:number[],inverseBindMatrices:number}[],meshes:{weights?:number[],extras?:{targetNames?:string[]},primitives:{mode?:number,indices:number,attributes:Record<string,number>,extensions?:object,targets?:Record<string,number>[]}[]}[],scenes:{nodes:number[]}[],scene?:number,animations?:{name?:string,extras?:{rootTranslation?:number[]},samplers:{input:number,output:number,interpolation?:string}[],channels:{sampler:number,target:{node:number,path:string}}[]}[],images?:object[],textures?:object[],extensionsRequired?:string[]}} */
+  /** @type {{asset:{version:string,extras?:{aerobeatRig?:string,aerobeatGarment?:{slot?:unknown,covers?:unknown}}},buffers:{byteLength:number,uri?:string}[],bufferViews:BufferView[],accessors:Accessor[],nodes:Node[],skins:{joints:number[],inverseBindMatrices:number}[],meshes:{weights?:number[],extras?:{targetNames?:string[],aerobeatCoverage?:Record<string,number>},primitives:{mode?:number,indices:number,material?:number,attributes:Record<string,number>,extensions?:object,targets?:Record<string,number>[]}[]}[],materials?:{pbrMetallicRoughness?:{baseColorFactor?:number[],metallicFactor?:number,roughnessFactor?:number,baseColorTexture?:{index:number,texCoord?:number},metallicRoughnessTexture?:{index:number,texCoord?:number}},normalTexture?:{index:number,texCoord?:number,scale?:number}}[],scenes:{nodes:number[]}[],scene?:number,animations?:{name?:string,extras?:{rootTranslation?:number[]},samplers:{input:number,output:number,interpolation?:string}[],channels:{sampler:number,target:{node:number,path:string}}[]}[],images?:{bufferView?:number,mimeType?:string,uri?:string}[],textures?:{source?:number}[],extensionsRequired?:string[]}} */
   const doc=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(20,binHeader)));
   const standard=doc.asset.extras?.aerobeatRig==='standard-v1';
-  if(doc.asset.version!=='2.0'||doc.buffers.length!==1||doc.buffers[0].uri||doc.buffers[0].byteLength>binLength||binLength-doc.buffers[0].byteLength>3||doc.meshes.length!==1||doc.meshes[0].primitives.length!==1||doc.skins.length!==1||(!standard&&doc.animations?.length)||doc.images?.length||doc.textures?.length||doc.extensionsRequired?.some(v=>v!=='KHR_materials_unlit'))throw invalid();
+  if(layer&&!standard)throw invalid();
+  if(doc.asset.version!=='2.0'||doc.buffers.length!==1||doc.buffers[0].uri||doc.buffers[0].byteLength>binLength||binLength-doc.buffers[0].byteLength>3||doc.meshes.length!==1||doc.meshes[0].primitives.length!==1||doc.skins.length!==1||(!standard&&doc.animations?.length)||(!layer&&(doc.images?.length||doc.textures?.length))||doc.extensionsRequired?.some(v=>v!=='KHR_materials_unlit'))throw invalid();
   const primitive=doc.meshes[0].primitives[0],skin=doc.skins[0];
-  if((primitive.mode??4)!==4||primitive.extensions||(!standard&&primitive.targets)||(standard?(skin.joints.length<1||skin.joints.length>32):skin.joints.length!==16)||new Set(skin.joints).size!==skin.joints.length||Object.keys(primitive.attributes).sort().join(',')!=='JOINTS_0,NORMAL,POSITION,WEIGHTS_0')throw invalid();
+  // Layered layers add UV0 and may carry an exporter tangent, which is ignored
+  // (normal maps use a derivative tangent frame in the shader).
+  const attributeKeys=Object.keys(primitive.attributes).filter(k=>!(layer&&k==='TANGENT')).sort().join(',');
+  if((primitive.mode??4)!==4||primitive.extensions||(!standard&&primitive.targets)||(standard?(skin.joints.length<1||skin.joints.length>32):skin.joints.length!==16)||new Set(skin.joints).size!==skin.joints.length||attributeKeys!==(layer?'JOINTS_0,NORMAL,POSITION,TEXCOORD_0,WEIGHTS_0':'JOINTS_0,NORMAL,POSITION,WEIGHTS_0'))throw invalid();
   // Exact flat hierarchy: mesh plus 16 sibling joints, no hidden parent transforms.
   const roots=doc.scenes[doc.scene??0]?.nodes;
   if(!roots||(!standard&&(doc.nodes.length!==17||roots.length!==17||new Set(roots).size!==17||roots.some(i=>!Number.isInteger(i)||i<0||i>=17)||doc.nodes.some(n=>n.children?.length))))throw invalid();
@@ -52,7 +69,7 @@ function parse(input){
   /** Read packed or interleaved accessors, never reinterpret across a view boundary.
    * @param {number} id @param {string} type @param {number[]} allowed */
   function read(id,type,allowed){
-    const a=doc.accessors[id],v=doc.bufferViews[a?.bufferView],size=type==='MAT4'?16:type==='VEC4'?4:type==='VEC3'?3:1;
+    const a=doc.accessors[id],v=doc.bufferViews[a?.bufferView],size=type==='MAT4'?16:type==='VEC4'?4:type==='VEC3'?3:type==='VEC2'?2:1;
     if(!a||!v||a.type!==type||!allowed.includes(a.componentType)||a.normalized||a.sparse||!Number.isSafeInteger(a.count)||a.count<1||v.buffer!==0)throw invalid();
     const width=a.componentType===5126||a.componentType===5125?4:a.componentType===5123?2:1,offset=a.byteOffset??0,base=v.byteOffset??0,stride=v.byteStride??size*width;
     if(![offset,base,v.byteLength,stride].every(Number.isSafeInteger)||offset<0||base<0||v.byteLength<0||stride<size*width||stride%width||offset%width||base%width||base+v.byteLength>doc.buffers[0].byteLength||offset+(a.count-1)*stride+size*width>v.byteLength)throw invalid();
@@ -107,7 +124,7 @@ function parse(input){
       rig.clipRootTranslations[clip.name]=placement.slice();
       rig.clips[clip.name]=rotations;
     }
-    if(!rig.clips.Flow||!rig.clips.Boxing)throw invalid();
+    if(layer?Boolean(rig.clips.Flow)!==Boolean(rig.clips.Boxing):(!rig.clips.Flow||!rig.clips.Boxing))throw invalid();
   }
   const attr=primitive.attributes,positions=new Float32Array(read(attr.POSITION,'VEC3',[5126])),normals=new Float32Array(read(attr.NORMAL,'VEC3',[5126])),rawJoints=read(attr.JOINTS_0,'VEC4',[5121,5123]),weights=new Float32Array(read(attr.WEIGHTS_0,'VEC4',[5126])),count=positions.length/3;
   if(normals.length!==positions.length||rawJoints.length!==count*4||weights.length!==count*4)throw invalid();
@@ -137,5 +154,45 @@ function parse(input){
   if(rawIndices.length%3)throw invalid();
   for(const index of rawIndices){if(index>=count)throw invalid();max=Math.max(max,index);}
   const indices=max>=65536?new Uint32Array(rawIndices):new Uint16Array(rawIndices);
-  return {positions,normals,joints,weights,indices,bindMatrices,inverseBindMatrices,...(rig?{standardRig:rig}:{}),...(morphTargets?{morphTargets}:{}),points:{positions:positions.slice(),normals:normals.slice(),joints:joints.slice(),weights:weights.slice()}};
+  /** @type {Partial<GhostSurface>} */ const extra={};
+  if(layer){
+    const uvs=new Float32Array(read(attr.TEXCOORD_0,'VEC2',[5126]));
+    if(uvs.length!==count*2)throw invalid();
+    extra.uvs=uvs;extra.material=material();
+    const garment=doc.asset.extras?.aerobeatGarment,groups=doc.meshes[0].extras?.aerobeatCoverage;
+    if(garment!==undefined){
+      if(groups!==undefined||!['shirt','shorts','shoes'].includes(/** @type {string} */(garment?.slot))||!Array.isArray(garment.covers)||!garment.covers.every(v=>typeof v==='string'&&v)||new Set(garment.covers).size!==garment.covers.length)throw invalid();
+      extra.garment={slot:/** @type {'shirt'|'shorts'|'shoes'} */(garment.slot),covers:garment.covers.slice()};
+    }else{
+      /** @type {Record<string,Uint32Array>} */ const coverage={};
+      for(const [name,id] of Object.entries(groups??{})){
+        const triangles=read(id,'SCALAR',[5121,5123,5125]);
+        if(!name||triangles.some(t=>t>=rawIndices.length/3)||new Set(triangles).size!==triangles.length)throw invalid();
+        coverage[name]=new Uint32Array(triangles).sort();
+      }
+      extra.coverage=coverage;
+    }
+  }
+  return {positions,normals,joints,weights,indices,bindMatrices,inverseBindMatrices,...(rig?{standardRig:rig}:{}),...(morphTargets?{morphTargets}:{}),...extra,points:{positions:positions.slice(),normals:normals.slice(),joints:joints.slice(),weights:weights.slice()}};
+  /** One optional PBR material; textures must be embedded PNG/JPEG on UV0. @returns {GhostMaterial} */
+  function material(){
+    const id=primitive.material,m=id===undefined?{}:doc.materials?.[id];
+    if(!m)throw invalid();
+    const pbr=m.pbrMetallicRoughness??{},factor=pbr.baseColorFactor??[1,1,1,1];
+    const metallic=pbr.metallicFactor??1,roughness=pbr.roughnessFactor??1,scale=m.normalTexture?.scale??1;
+    if(factor.length!==4||![...factor,metallic,roughness,scale].every(Number.isFinite)||[...factor,metallic,roughness].some(v=>v<0||v>1))throw invalid();
+    /** @param {{index:number,texCoord?:number}|undefined} ref @returns {GhostImage|undefined} */
+    const image=ref=>{
+      if(!ref)return undefined;
+      const source=doc.textures?.[ref.index]?.source,img=source===undefined?undefined:doc.images?.[source],view=img?.bufferView===undefined?undefined:doc.bufferViews[img.bufferView];
+      if((ref.texCoord??0)!==0||!img||img.uri||!view||view.buffer!==0||!['image/png','image/jpeg'].includes(img.mimeType??''))throw invalid();
+      const start=view.byteOffset??0;
+      if(!Number.isSafeInteger(start)||start<0||start+view.byteLength>doc.buffers[0].byteLength)throw invalid();
+      return {bytes:bytes.slice(binStart+start,binStart+start+view.byteLength),mimeType:/** @type {string} */(img.mimeType)};
+    };
+    /** @type {GhostMaterial['maps']} */ const maps={};
+    const baseColor=image(pbr.baseColorTexture),normal=image(m.normalTexture),metallicRoughness=image(pbr.metallicRoughnessTexture);
+    if(baseColor)maps.baseColor=baseColor;if(normal)maps.normal=normal;if(metallicRoughness)maps.metallicRoughness=metallicRoughness;
+    return {baseColorFactor:factor.slice(),metallicFactor:metallic,roughnessFactor:roughness,normalScale:scale,maps};
+  }
 }

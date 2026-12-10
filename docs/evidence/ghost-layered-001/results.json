@@ -1,0 +1,193 @@
+{
+  "setup": {
+    "report": {
+      "triangleCounts": {
+        "body": 1604,
+        "shirt": 336,
+        "shorts": 108,
+        "shoes": 368
+      },
+      "hiddenTriangles": 754,
+      "overBudget": []
+    },
+    "mapsDecoded": 12,
+    "describe": {
+      "visible": true,
+      "mode": "flow",
+      "actorCount": 1,
+      "pooledActorCount": 1,
+      "meshCount": 7,
+      "materialCount": 2,
+      "pooledPartCount": 22,
+      "visiblePartCount": 5,
+      "style": "textured",
+      "bodyDrawCalls": 4,
+      "bodyTriangleCount": 1662,
+      "bodyPointCount": 0,
+      "bodyVertexCount": 1265,
+      "bodyBoneCount": 31,
+      "bodyTextureCount": 12,
+      "bodyLayers": [
+        "shirt",
+        "shorts",
+        "shoes"
+      ],
+      "bodyHiddenTriangles": 754,
+      "bodyPose": null,
+      "bodyPoseSource": "recorded-retarget",
+      "presentationOffsetWorldUnits": {
+        "x": -3.3,
+        "y": -0.3,
+        "z": -4.5
+      },
+      "presentationScale": 1
+    }
+  },
+  "flat": {
+    "flow": {
+      "frames": 264,
+      "last": 148666.66667,
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 7,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 4,
+        "bodyTriangleCount": 1662,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 1265,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 12,
+        "bodyLayers": [
+          "shirt",
+          "shorts",
+          "shoes"
+        ],
+        "bodyHiddenTriangles": 754,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    },
+    "boxing": {
+      "frames": 555,
+      "last": 149633.33333,
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 7,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 4,
+        "bodyTriangleCount": 1662,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 1265,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 12,
+        "bodyLayers": [
+          "shirt",
+          "shorts",
+          "shoes"
+        ],
+        "bodyHiddenTriangles": 754,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    }
+  },
+  "xr": {
+    "flow": {
+      "active": true,
+      "frames": 883,
+      "last": 150733.33333,
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 7,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 4,
+        "bodyTriangleCount": 1662,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 1265,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 12,
+        "bodyLayers": [
+          "shirt",
+          "shorts",
+          "shoes"
+        ],
+        "bodyHiddenTriangles": 754,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    },
+    "boxing": {
+      "active": true,
+      "frames": 1200,
+      "last": 150533.33333,
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 7,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 4,
+        "bodyTriangleCount": 1662,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 1265,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 12,
+        "bodyLayers": [
+          "shirt",
+          "shorts",
+          "shoes"
+        ],
+        "bodyHiddenTriangles": 754,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    }
+  },
+  "errors": []
+}

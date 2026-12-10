@@ -4,7 +4,9 @@ import { solveGhostArm, solveGhostLeg } from "./ghost-pose.js";
 import { stepGhostSpring } from "./ghost-spring.js";
 import { GhostBodyRender } from "./ghost-body-render.js";
 import { importGhostBodyGlb } from "./ghost-body-import.js";
+import { importGhostLayeredBody } from "./ghost-layered-body.js";
 import { standardSkinPalette } from './ghost-standard-skin.js';
+import { retargetStandardRig } from './ghost-retarget.js';
 import { ghostBodySurface, generateGhostBodySurface, normalizeGhostBodyProfile } from "./ghost-body.js";
 import { judgeToPresentationPoint } from "@aerobeat/web-contracts/equipment-contracts";
 import { isResolvedEquipmentPose, isNormalizedEquipmentQuaternion } from "@aerobeat/web-contracts/equipment-pose-contracts";
@@ -52,7 +54,8 @@ export class GhostActor {
     /** @type {pc.Entity[]} */ this.wrists=[];
     /** @type {'flow'|'boxing'|null} */ this.mode=null;
     this.visible=false;
-    /** @type {'shader'|'particles'|'mesh'} */ this.style="shader";
+    /** @type {'shader'|'particles'|'mesh'|'textured'} */ this.style="shader";
+    /** @type {import('./ghost-layered-body.js').GhostLayeredBody|null} */ this.layered=null;
     /** @type {GhostBodyRender|null} */ this.body=null;
     this.effectTimeMs=0;
     /** @type {import('./ghost-body-import.js').GhostSurface} */ this.surface=ghostBodySurface;
@@ -63,6 +66,7 @@ export class GhostActor {
     /** @type {pc.AppBase|null} */ this.app=null;
     /** @type {pc.Entity|null} */ this.worldRoot=null;
     /** @type {GhostFrame|null} */ this.currentFrame=null;
+    /** Last root-local retarget targets from the inferred solve (diagnostics). @type {object|null} */ this.solvedTargets=null;
     /** @type {ReturnType<typeof stepGhostSpring>|null} */ this.bodyFollow=null;
     /** @type {number[]|null} */ this.followTarget=null;
     /** @type {number|null} */ this.floorY=null;
@@ -86,7 +90,7 @@ export class GhostActor {
     // Same verified pose nodes, now bones only. No old visible mannequin in parallel.
     const names=["head","neck","torso","hips","left-thigh","left-shin","left-foot","right-thigh","right-shin","right-foot","left-upper-arm","left-forearm","left-hand","right-upper-arm","right-forearm","right-hand"];
     for(const name of names){const bone=new pc.Entity(`ghost-${name}`,app);root.addChild(bone);this.parts.push(bone);}
-    this.body=new GhostBodyRender(device,root,app,this.surface);if(this.surface.standardRig)this.body.setBodyPose(this.bodyPose);this.body.setStyle(this.style);this.body.setSolidMask(this.solidMask);this.body.setEffectTime(this.effectTimeMs);
+    this.body=new GhostBodyRender(device,root,app,this.surface,this.layered);if(this.surface.standardRig)this.body.setBodyPose(this.bodyPose);this.body.setStyle(this.style);this.body.setSolidMask(this.solidMask);this.body.setEffectTime(this.effectTimeMs);
     for(const role of ["left","right"]){const wrist=new pc.Entity(`ghost-${role}-equipment`,app);root.addChild(wrist);this.wrists.push(wrist);part(`ghost-${role}-hilt`,wrist,cylinder);part(`ghost-${role}-blade`,wrist,cylinder);part(`ghost-${role}-glove`,wrist,sphere);}
     // Thin held equipment needs a readable cyan core at assembly's 0.65 opacity cap.
     // Tools share one material/program; the skinned body has its own program.
@@ -147,6 +151,10 @@ export class GhostActor {
     // The floor is cosmetic inference from the first calibrated pose, not tracked
     // feet. Hold its Y during playback so lowering the head bends legs, not lifts feet.
     if(this.floorY===null)this.floorY=y-rig.eyeHeight;
+    // Root-local joint targets from this same solve; the standard rig retargets onto them.
+    /** Contract-005 rests Left* at +X facing -Z, so recorded left_wrist (-X) drives the -X chain.
+     * @type {{mode:'flow'|'boxing',pelvis:number[],yaw:number,chest:number[],neckBase:number[],head:number[],headRotation:number[],left:Record<string,number[]|null>,right:Record<string,number[]|null>}} */
+    const rigTargets={mode:frame.mode,pelvis,yaw,chest,neckBase:headBase,head:[x,y,z],headRotation:[headQ.x,headQ.y,headQ.z,headQ.w],left:{},right:{}};
     const lengths={upper:rig.armLength*.58/1.13,lower:rig.armLength*.55/1.13};
     for(let side=0;side<2;side++){
       const sign=side===0?-1:1,stagger=boxing?(sign===lead?-.22:.22)*s:0;
@@ -156,6 +164,7 @@ export class GhostActor {
       const hip=offset(pelvis,...localHip),knee=offset(pelvis,...solved.knee),ankle=offset(pelvis,...solved.ankle);
       this.limb(4+side*3,hip,knee,.25*s*profile.thighRadius);this.limb(5+side*3,knee,ankle,.19*s*profile.calfRadius);this.pose(6+side*3,offset(ankle,0,-.12*s,-.10*s),[.25*s,.20*s,.46*s]);this.parts[6+side*3].setLocalEulerAngles(0,yaw*180/Math.PI,0);
       alignGhostLegFrames(this.parts[4+side*3],this.parts[5+side*3],this.parts[6+side*3]);
+      const limbs=side===0?rigTargets.right:rigTargets.left;limbs.hip=hip;limbs.knee=knee;limbs.ankle=ankle;limbs.toe=offset(ankle,0,-.12*s,-.30*s);
       const p=frame.equipmentPoses.find(p=>p.role===(side===0?"left_wrist":"right_wrist"));if(!p)continue;
       const anchor=judgeToPresentationPoint(p.anchor),shoulder=offset(chest,sign*rig.shoulderWidth/2,-.11*s,0);
       // Only inferred arm joints clamp. Impossible source anatomy may leave a gap;
@@ -164,6 +173,7 @@ export class GhostActor {
       // the grip, not the supplied tool root (XR deliberately offsets that root).
       const gripOffset=frame.mode==="flow"?new pc.Quat(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w).transformVector(new pc.Vec3(.09*p.scale,0,0)):pc.Vec3.ZERO;
       const target=[anchor.x+gripOffset.x,anchor.y+gripOffset.y,p.anchor.z+gripOffset.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
+      Object.assign(side===0?rigTargets.right:rigTargets.left,{shoulder,elbow,hand:target,handRotation:[p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w]});
       // Canonical bind widths already contain armRadius; apply rig scale only.
       const bind=this.surface.standardRig?ghostBodySurface.bindMatrices:this.surface.bindMatrices,upperBind=(10+side*3)*16,lowerBind=upperBind+16;
       this.limb(10+side*3,shoulder,elbow,Math.hypot(bind[upperBind],bind[upperBind+1],bind[upperBind+2])*s);this.limb(11+side*3,elbow,hand,Math.hypot(bind[lowerBind],bind[lowerBind+1],bind[lowerBind+2])*s);this.pose(12+side*3,target,[.18*s*profile.armRadius,.22*s,.18*s*profile.armRadius]);
@@ -175,17 +185,31 @@ export class GhostActor {
       glove.setLocalPosition(0,0,-.05);glove.setLocalScale(.48,.42,.58);
     }
     if(!this.authoredBodyPose)this.body?.setHandMode(frame.mode);
+    this.solvedTargets=rigTargets;
+    // Live recorded motion drives standard rigs unless an authored clip was chosen.
+    if(this.surface.standardRig&&this.body)this.body.setRetarget(this.bodyPose===null?retargetStandardRig(this.surface.standardRig,this.surface.inverseBindMatrices,/** @type {import('./ghost-retarget.js').RetargetTargets} */(rigTargets)):null);
     this.body?.update(this.parts,frame.opacity);
     material.setParameter("u_opacity",frame.opacity);material.setParameter("u_bandSpacing",.58*root.getWorldTransform().getScale(new pc.Vec3()).y);root.enabled=true;this.visible=true;this.mode=frame.mode;
   }
-  /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'|'mesh'} style */
-  setStyle(style){if(!["shader","particles","mesh"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}
+  /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'|'mesh'|'textured'} style */
+  setStyle(style){if(!["shader","particles","mesh","textured"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}
+  /** Private layered outfit: textured standard-v1 base plus up to three garment
+   * GLBs bound by joint name onto its skeleton. Parsing completes before the
+   * actor changes; null restores the default generated body.
+   * @param {ArrayBuffer|Uint8Array|null} baseBytes @param {(ArrayBuffer|Uint8Array)[]} [garmentBytes] */
+  setLayeredBody(baseBytes,garmentBytes=[]){
+    if(baseBytes===null){this.layered=null;this.replaceBodySurface(ghostBodySurface,normalizeGhostBodyProfile({}),false);return null;}
+    const layered=importGhostLayeredBody(baseBytes,garmentBytes);
+    this.layered=layered;this.replaceBodySurface(layered.base,normalizeGhostBodyProfile({}),true);
+    return Object.freeze({triangleCounts:Object.freeze({...layered.triangleCounts}),hiddenTriangles:layered.hiddenTriangles,overBudget:Object.freeze(layered.overBudget.slice())});
+  }
   /** Private review import. Null restores the original default surface, not an adopted model.
    * Parsing completes before mutation; replacement preserves pose history, tools and song time.
    * @param {ArrayBuffer|Uint8Array|null} bytes */
   setBodyGlb(bytes){
     if(bytes===null&&!this.importedBody&&this.surface===ghostBodySurface)return;
     const surface=bytes===null?ghostBodySurface:importGhostBodyGlb(bytes);
+    this.layered=null;
     this.replaceBodySurface(surface,normalizeGhostBodyProfile({}),bytes!==null);
   }
   /** Explicit authored static local rotations; null restores the GLB rest pose.
@@ -201,13 +225,13 @@ export class GhostActor {
     const normalized=normalizeGhostBodyProfile(profile);
     if(!this.importedBody&&JSON.stringify(normalized)===JSON.stringify(this.profile))return;
     const surface=generateGhostBodySurface(normalized);
-    this.resetFollow();this.replaceBodySurface(surface,normalized,false);
+    this.layered=null;this.resetFollow();this.replaceBodySurface(surface,normalized,false);
   }
   /** @private @param {import('./ghost-body-import.js').GhostSurface} surface
    * @param {ReturnType<typeof normalizeGhostBodyProfile>} profile @param {boolean} imported */
   replaceBodySurface(surface,profile,imported){
     if(this.body&&this.root&&this.app){
-      const replacement=new GhostBodyRender(this.app.graphicsDevice,this.root,this.app,surface);
+      const replacement=new GhostBodyRender(this.app.graphicsDevice,this.root,this.app,surface,this.layered&&this.layered.base===surface?this.layered:null);
       replacement.setStyle(this.style);replacement.setSolidMask(this.solidMask);replacement.setEffectTime(this.effectTimeMs);
       this.body.destroy();this.body=replacement;
     }
@@ -246,7 +270,7 @@ export class GhostActor {
    * These are posed fixtures/diagnostics, not anatomical acceptance by themselves. */
   get boneWorldMatrices(){
     if(this.surface.standardRig&&this.root){
-      const rig=this.surface.standardRig,{world}=standardSkinPalette(rig,this.surface.inverseBindMatrices,this.bodyPose);
+      const rig=this.surface.standardRig,retarget=this.bodyPose===null?this.body?.retarget:null,{world}=standardSkinPalette(rig,this.surface.inverseBindMatrices,this.bodyPose??(retarget?{rotations:retarget.rotations}:null));
       return new Float32Array(rig.jointNodes.flatMap(node=>Array.from(new pc.Mat4().mul2((this.body?.entity??this.root).getWorldTransform(),new pc.Mat4().set(Array.from(world.subarray(node*16,node*16+16)))).data)));
     }
     return this.parts.length<16?null:new Float32Array(this.parts.slice(0,16).flatMap(part=>Array.from(part.getWorldTransform().data)));
@@ -263,7 +287,7 @@ export class GhostActor {
     this.body?.setEffectTime(songMs);
   }
   hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";}
-  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?1:0,bodyTriangleCount:this.body&&(this.solidMask||this.style!=="particles")?this.surface.indices.length/3:0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?this.surface.inverseBindMatrices.length/16:0,bodyTextureCount:0,...(this.surface.standardRig?{bodyPose:this.bodyPose,bodyPoseSource:this.bodyPose?'authored-rotation-clip':'gltf-rest'}:{}),presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
+  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?(this.body?.drawCount??1):0,bodyTriangleCount:this.body&&(this.solidMask||this.style!=="particles")?(this.layered?this.layered.bodyIndices.length/3+this.layered.layers.reduce((n,l)=>n+l.indices.length/3,0):this.surface.indices.length/3):0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?this.surface.inverseBindMatrices.length/16:0,bodyTextureCount:this.layered?[this.layered.base,...this.layered.layers].reduce((n,l)=>n+Object.keys(l.material?.maps??{}).length,0):0,...(this.layered?{bodyLayers:Object.freeze(this.layered.layers.map(l=>l.garment?.slot)),bodyHiddenTriangles:this.layered.hiddenTriangles}:{}),...(this.surface.standardRig?{bodyPose:this.bodyPose,bodyPoseSource:this.bodyPose?'authored-rotation-clip':this.body?.retarget?'recorded-retarget':'gltf-rest'}:{}),presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
   destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.body?.destroy();this.body=null;this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];this.app=null;this.worldRoot=null;}
   /** Host has already destroyed its graphics resources. Drop references only. */
   forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.body=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";this.app=null;this.worldRoot=null;}

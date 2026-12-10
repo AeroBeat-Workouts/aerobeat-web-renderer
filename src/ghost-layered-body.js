@@ -1,0 +1,67 @@
+// @ts-check
+// Pure layered-outfit composition: separate garment GLBs bind by canonical joint
+// NAME onto the base body's skeleton. One skeleton and one palette; no garment
+// rig is ever evaluated. Covered base triangles are hidden, never deleted.
+import { importGhostLayerGlb } from './ghost-body-import.js';
+
+/** Low-tier triangle budgets per layer and the body/clothing draw ceiling per view. */
+export const ghostLayerBudgets=Object.freeze({body:4000,shirt:800,shorts:600,shoes:500,maxDraws:4});
+const slots=/** @type {const} */(['shirt','shorts','shoes']);
+const fail=()=>new TypeError('ghost_layers_invalid');
+
+/** @typedef {import('./ghost-body-import.js').GhostSurface} GhostSurface
+ * @typedef {{base:GhostSurface,layers:GhostSurface[],bodyIndices:Uint16Array|Uint32Array,hiddenTriangles:number,triangleCounts:Record<string,number>,overBudget:string[]}} GhostLayeredBody */
+
+/** Base triangles minus every coverage group named by worn garments. Unknown
+ * group names are rejected rather than silently exposing skin.
+ * @param {GhostSurface} base @param {string[]} groups @returns {Uint16Array|Uint32Array} */
+export function visibleBaseIndices(base,groups){
+  const hidden=new Set();
+  for(const group of groups){
+    const triangles=base.coverage?.[group];
+    if(!triangles)throw fail();
+    for(const t of triangles)hidden.add(t);
+  }
+  const source=base.indices,out=new (source.constructor===Uint32Array?Uint32Array:Uint16Array)(source.length-hidden.size*3);
+  let n=0;
+  for(let t=0;t<source.length/3;t++)if(!hidden.has(t)){out[n++]=source[t*3];out[n++]=source[t*3+1];out[n++]=source[t*3+2];}
+  return out;
+}
+
+/** Remap one garment onto the base palette. Its joints are matched by name and
+ * its inverse binds must equal the base's for the same joint (same rest skeleton).
+ * The returned surface shares the base rig and inverse binds.
+ * @param {GhostSurface} base @param {GhostSurface} garment @returns {GhostSurface} */
+export function bindGarmentToBase(base,garment){
+  const baseRig=base.standardRig,rig=garment.standardRig;
+  if(!baseRig||!rig||!garment.garment)throw fail();
+  const remap=rig.names.map((name,i)=>{
+    const target=baseRig.names.indexOf(name);
+    if(!name||target<0)throw fail();
+    for(let k=0;k<16;k++)if(Math.abs(garment.inverseBindMatrices[i*16+k]-base.inverseBindMatrices[target*16+k])>1e-4)throw fail();
+    return target;
+  });
+  const joints=garment.joints.map(j=>remap[j]);
+  return {...garment,joints,standardRig:baseRig,inverseBindMatrices:base.inverseBindMatrices,bindMatrices:base.bindMatrices,
+    points:{...garment.points,joints:joints.slice()}};
+}
+
+/** Compose an outfit: at most one garment per slot. Budgets are reported, not
+ * enforced, because high review meshes legitimately exceed the low tier.
+ * @param {GhostSurface} base @param {GhostSurface[]} garments @returns {GhostLayeredBody} */
+export function composeGhostLayers(base,garments){
+  if(!base.standardRig||base.garment||!Array.isArray(garments)||garments.length>ghostLayerBudgets.maxDraws-1)throw fail();
+  const seen=new Set(),layers=garments.map(g=>{if(!g.garment||seen.has(g.garment.slot))throw fail();seen.add(g.garment.slot);return bindGarmentToBase(base,g);});
+  layers.sort((a,b)=>slots.indexOf(/** @type {GhostSurface['garment'] & {}} */(a.garment).slot)-slots.indexOf(/** @type {GhostSurface['garment'] & {}} */(b.garment).slot));
+  const bodyIndices=visibleBaseIndices(base,layers.flatMap(l=>l.garment?.covers??[]));
+  /** @type {Record<string,number>} */ const triangleCounts={body:base.indices.length/3};
+  for(const l of layers)triangleCounts[/** @type {string} */(l.garment?.slot)]=l.indices.length/3;
+  const overBudget=Object.entries(triangleCounts).filter(([k,v])=>v>ghostLayerBudgets[/** @type {'body'|'shirt'|'shorts'|'shoes'} */(k)]).map(([k])=>k);
+  return {base,layers,bodyIndices,hiddenTriangles:(base.indices.length-bodyIndices.length)/3,triangleCounts,overBudget};
+}
+
+/** Parse base + garment GLB bytes and compose. @param {ArrayBuffer|Uint8Array} baseBytes
+ * @param {(ArrayBuffer|Uint8Array)[]} [garmentBytes] @returns {GhostLayeredBody} */
+export function importGhostLayeredBody(baseBytes,garmentBytes=[]){
+  return composeGhostLayers(importGhostLayerGlb(baseBytes),garmentBytes.map(b=>importGhostLayerGlb(b)));
+}

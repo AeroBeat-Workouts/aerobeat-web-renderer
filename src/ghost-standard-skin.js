@@ -6,11 +6,16 @@ import * as pc from 'playcanvas';
  */
 const fail=()=>new TypeError('ghost_body_glb_invalid');
 /** Actual glTF hierarchy, root-local. Root placement is NOT part of this palette.
- * @param {StandardRig} rig @param {Float32Array} inverse @param {string|null} [pose]
+ * `pose` is a clip name, null (rest), or a per-frame override such as
+ * `retargetStandardRig(...)` output: local quaternions keyed by node index.
+ * @param {StandardRig} rig @param {Float32Array} inverse @param {string|null|{rotations:Record<number,number[]>}} [pose]
  * @returns {{palette:Float32Array,world:Float32Array}} */
 export function standardSkinPalette(rig,inverse,pose=null){
-  if(pose!==null&&!Object.hasOwn(rig.clips,pose))throw new TypeError('ghost_body_pose_invalid');
-  const rotations=pose===null?{}:rig.clips[pose],world=new Float32Array(rig.parents.length*16),done=new Set();
+  if(typeof pose==='string'&&!Object.hasOwn(rig.clips,pose))throw new TypeError('ghost_body_pose_invalid');
+  if(pose!==null&&typeof pose==='object'&&(typeof pose.rotations!=='object'||pose.rotations===null||Object.entries(pose.rotations).some(([k,q])=>!(/^\d+$/.test(k)&&Number(k)<rig.parents.length)||!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite))))throw new TypeError('ghost_body_pose_invalid');
+  if(pose!==null&&typeof pose!=='string'&&typeof pose!=='object')throw new TypeError('ghost_body_pose_invalid');
+  /** @type {Record<number,number[]>} */
+  const rotations=pose===null?{}:typeof pose==='string'?rig.clips[pose]:pose.rotations,world=new Float32Array(rig.parents.length*16),done=new Set();
   /** @param {number} i @returns {pc.Mat4} */
   function visit(i){
     if(done.has(i))return new pc.Mat4().set(Array.from(world.subarray(i*16,i*16+16)));

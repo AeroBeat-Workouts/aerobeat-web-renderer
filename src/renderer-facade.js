@@ -32,33 +32,53 @@ const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1
 const gameplayPoolPrewarm=Object.freeze({live:Object.freeze(["track/blue-glass-v1","any-note/outlined-circle-v1","directional-arrow/rounded-outline-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-strike/grabber-v1","knee-strike/target-v1","knee-strike/trail-v1"]),aftermath:Object.freeze(["guard/outlined-shield-v1","wall/red-glass-v1","bomb/urchin-v1"]),feedbackTexts:Object.freeze(["Great","Good","Almost","Miss"])});
 /** A timer is a real host task: promise-only checkpoints would still block XR updates. */
 const yieldGameplayWarmup=()=>new Promise((resolve)=>setTimeout(resolve,0));
-/** Use the native forward material preparation on the SAME composition/device, but
- * stop before drawing (which synchronously finalizes unfinished links). This small
- * PlayCanvas 2.21 seam is scoped to one synchronous private-composition render;
- * no hook or temporary scene state survives a host-task boundary.
+/** Stock forward AND shadow passes select/link their real programs before device.draw
+ * activates/finalizes them. Collect those selected shaders without submitting draws.
+ * This PlayCanvas 2.21 seam lives only inside one synchronous private composition.
  * @param {pc.AppBase} app @param {pc.LayerComposition} composition
  * @returns {Set<pc.Shader>}
  */
 function prepareWarmupComposition(app,composition){
-  const renderer=app.renderer,original=renderer.renderForwardInternal,shaders=new Set();
-  if(typeof original!=="function")throw new Error("Native forward shader preparation unavailable");
-  renderer.renderForwardInternal=function(camera,calls){for(const instance of calls.shaderInstances)shaders.add(instance.shader);};
-  try{app.renderComposition(composition);}finally{renderer.renderForwardInternal=original;}
+  const device=app.graphicsDevice,original=device.draw,shaders=new Set();
+  const selection=["shader","shaderValid","shaderAsyncCompile"].map(key=>[key,Reflect.get(device,key)]);
+  device.draw=function(){const shader=Reflect.get(device,"shader");if(shader)shaders.add(shader);};
+  try{app.renderComposition(composition);}finally{device.draw=original;for(const [key,value] of selection)Reflect.set(device,key,value);}
   return shaders;
 }
-/** Poll only nonblocking KHR completion before the normal draw reflects/finalizes.
- * Without KHR the following draw may still block: never invent readiness.
+/** Give submitted stock links cooperative completion opportunities before normal
+ * validation/reflection/draw. A WebGL2 queue fence is NOT link-success evidence;
+ * only the later stock draw can establish usable programs. No blocking wait/finish.
  * @param {Set<pc.Shader>} shaders @param {()=>boolean} current
  * @returns {Promise<boolean>}
  */
 async function waitWarmupPrograms(shaders,current){
-  const deadline=performance.now()+15000;
-  for(const shader of shaders){
+  const pending=[...shaders].filter(shader=>!shader.ready),deadline=performance.now()+15000;
+  if(!current())return false;
+  if(pending.some(shader=>shader.failed))throw new Error("Gameplay warmup shader failed");
+  const device=pending[0]?.device;
+  if(device&&!Reflect.get(device,"extParallelShaderCompile")){
+    const gl=/** @type {WebGL2RenderingContext|undefined} */(Reflect.get(device,"gl"));
+    if(gl){
+      if(typeof gl.fenceSync!=="function")throw new Error("Gameplay WebGL2 link fence unavailable");
+      const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(!sync)throw new Error("Gameplay WebGL2 link fence allocation failed");
+      try{
+        gl.flush();
+        while(true){
+          await yieldGameplayWarmup();
+          if(!current()||gl.isContextLost())return false;
+          const status=gl.clientWaitSync(sync,0,0);
+          if(status===gl.ALREADY_SIGNALED||status===gl.CONDITION_SATISFIED)break;
+          if(status!==gl.TIMEOUT_EXPIRED)throw new Error("Gameplay WebGL2 link fence wait failed");
+          if(performance.now()>deadline)throw new Error("Gameplay WebGL2 link fence timed out");
+        }
+      }finally{gl.deleteSync(sync);}
+    }
+  }else for(const shader of pending){
     while(!shader.ready){
       if(!current())return false;
       if(shader.failed)throw new Error("Gameplay warmup shader failed");
-      const device=shader.device;
-      if(!Reflect.get(device,"extParallelShaderCompile")||shader.impl.isLinked(device))break;
+      if(shader.impl.isLinked(shader.device))break;
       if(performance.now()>deadline)throw new Error("Gameplay parallel shader warmup timed out");
       await yieldGameplayWarmup();
     }
@@ -1235,6 +1255,7 @@ export class AeroPlayCanvasRenderer {
         for(const assetId of gameplayPoolPrewarm.live){await yieldGameplayWarmup();if(!current())return false;if(!this.acquireAssetEntity(assetId,0))throw new Error(`Gameplay warmup asset unavailable: ${assetId}`);}
         for(const assetId of gameplayPoolPrewarm.aftermath){await yieldGameplayWarmup();if(!current())return false;if(!this.acquireAftermathAssetEntity(assetId,0))throw new Error(`Gameplay warmup aftermath unavailable: ${assetId}`);}
         await yieldGameplayWarmup();if(!current())return false;
+        if(!this.pool.length){const primitive=this.acquirePrimitiveEntity(0);primitive.enabled=false;}
         if(!this.markerPool.length){const marker=this.acquireMarkerEntity(0);if(!marker)throw new Error("Gameplay warmup marker unavailable");marker.enabled=false;this.applyAssetAppearance(marker,"athlete-marker/sphere-v1",this.effectiveHandColor("left"),1,false);}
         for(const [key,id] of [["flow-saber","flow-saber/flow-saber-v1"],["boxing-glove","boxing-glove/boxing-glove-v1"]]){
           await yieldGameplayWarmup();if(!current())return false;
@@ -1294,16 +1315,25 @@ export class AeroPlayCanvasRenderer {
     const app=this.app,device=app?.graphicsDevice,generation=this.gameplayAssetLoader.describe().generation,poolGeneration=this.assetPoolGeneration;
     const current=()=>!signal?.aborted&&this.app===app&&!this.destroyed&&!this.contextLost&&!device?.contextLost&&this.assetPoolGeneration===poolGeneration&&this.gameplayAssetLoader.describe().generation===generation&&this.gameplayAssetLoader.describe().state==="ready";
     if(!app||!device||!current())return false;
-    const entities=[...[...this.assetPools.values()].flat(),...[...this.aftermathAssetPools.values()].flat(),...this.markerPool,...this.equipmentGlbEntities.values(),...this.feedbackPool.map((entry)=>entry.root),...(this.xrHud?[this.xrHud.entity]:[])].filter((entity)=>!entity.enabled);
+    const entities=[...this.pool,...[...this.assetPools.values()].flat(),...[...this.aftermathAssetPools.values()].flat(),...this.markerPool,...this.equipmentGlbEntities.values(),...this.feedbackPool.map((entry)=>entry.root),...(this.xrHud?[this.xrHud.entity]:[]),...(this.shadowFloorEntity?[this.shadowFloorEntity]:[])].filter((entity)=>!entity.enabled||entity===this.shadowFloorEntity);
     if(!entities.length)return false;
     this.pooledProgramWarmupCount++;
-    let texture=null,target=null,cameraEntity=null,layer=null;
-    const light=this.shadowLightEntity?.light;
+    let texture=null,target=null,cameraEntity=null,layer=null,warmupLightEntity=null,light=null;
+    const sourceLight=this.shadowLightEntity?.light;
     try{
       texture=new pc.Texture(device,{name:"aero-pool-warmup",width:64,height:64,format:pc.PIXELFORMAT_RGBA8,mipmaps:false,minFilter:pc.FILTER_NEAREST,magFilter:pc.FILTER_NEAREST});
       target=new pc.RenderTarget({colorBuffer:texture,depth:true,samples:1,name:"aero-pool-warmup"});
       layer=new pc.Layer({name:"Aero Pool Warmup",clearColorBuffer:true,clearDepthBuffer:true,clearStencilBuffer:false});
-      if(light)layer.addLight(light);
+      if(sourceLight){
+        // Clone the existing native component, not its shader settings by hand.
+        // Its private shadow map/render-data never touches the production light.
+        warmupLightEntity=new pc.Entity("aero-pool-warmup-light",app);warmupLightEntity.enabled=false;
+        app.systems.light.cloneComponent(this.shadowLightEntity,warmupLightEntity);
+        light=warmupLightEntity.light;light.layers=[layer.id];
+        if(light.light.key!==sourceLight.light.key)throw new Error("Gameplay warmup light shader key mismatch");
+        app.root.addChild(warmupLightEntity);warmupLightEntity.setRotation(this.shadowLightEntity.getRotation());
+        layer.addLight(light);
+      }
       cameraEntity=new pc.Entity("aero-pool-warmup-camera",app);
       cameraEntity.addComponent("camera",{layers:[layer.id],renderTarget:target,priority:-100,clearColorBuffer:true,clearDepthBuffer:true,clearStencilBuffer:false,fov:48,nearClip:.1,farClip:10});
       cameraEntity.setPosition(0,0,3);app.root.addChild(cameraEntity);layer.addCamera(cameraEntity.camera);cameraEntity.enabled=false;
@@ -1311,7 +1341,8 @@ export class AeroPlayCanvasRenderer {
       // Everything modified by this draw is restored synchronously, even on a
       // render/link error. The host may update/render XR immediately afterwards.
       const draw=(entity,base,state,prepareOnly=false)=>{
-        if(entity.enabled)return;
+        if(entity.enabled&&entity!==this.shadowFloorEntity)return;
+        const enabled=entity.enabled;
         const meshes=entity.findComponents("render").flatMap((component)=>component.meshInstances);
         if(!meshes.length)return;
         const records=this.assetMaterials.get(entity)??[],materialsBefore=records.map((record)=>record.meshInstance.material);
@@ -1324,15 +1355,17 @@ export class AeroPlayCanvasRenderer {
           const materials=[...new Set(meshes.map((mesh)=>mesh.material))];
           for(const material of materials){saved.push({material,blendType:material.blendType,depthWrite:material.depthWrite,useLighting:material.useLighting});if(state){if(state.faded){material.blendType=pc.BLEND_NORMAL;material.depthWrite=false;}if(state.unlit)material.useLighting=false;material.update();}}
           entity.setPosition(0,0,0);entity.setLocalScale(1,1,1);entity.setEulerAngles(0,0,0);entity.enabled=true;cameraEntity.enabled=true;
-          layer.addMeshInstances(meshes,true);app.root.syncHierarchy();
+          if(warmupLightEntity){warmupLightEntity.enabled=true;layer.markLightsDirty();}
+          layer.addMeshInstances(meshes,state!==null);app.root.syncHierarchy();
           if(prepareOnly)return prepareWarmupComposition(app,isolated);
           app.renderComposition(isolated);
         }finally{
           for(const {material,blendType,depthWrite,useLighting} of saved){if(material.blendType!==blendType||material.depthWrite!==depthWrite||material.useLighting!==useLighting){material.blendType=blendType;material.depthWrite=depthWrite;material.useLighting=useLighting;material.update();}}
           records.forEach((record,index)=>{record.meshInstance.material=materialsBefore[index];});
-          entity.enabled=false;entity.setLocalPosition(transform.position);entity.setLocalRotation(transform.rotation);entity.setLocalScale(transform.scale);cameraEntity.enabled=false;
+          entity.enabled=enabled;entity.setLocalPosition(transform.position);entity.setLocalRotation(transform.rotation);entity.setLocalScale(transform.scale);cameraEntity.enabled=false;
+          if(warmupLightEntity)warmupLightEntity.enabled=false;
           for(const {parent,enabled} of parents)parent.enabled=enabled;
-          layer.removeMeshInstances(meshes,true);device.setRenderTarget(renderTarget);
+          layer.removeMeshInstances(meshes,state!==null);device.setRenderTarget(renderTarget);
         }
       };
       const warmDraw=async(entity,base,state)=>{
@@ -1360,7 +1393,7 @@ export class AeroPlayCanvasRenderer {
     finally{
       this.pooledProgramWarmupCount--;
       if(layer){if(cameraEntity?.camera)layer.removeCamera(cameraEntity.camera);if(light)layer.removeLight(light);}
-      cameraEntity?.destroy();target?.destroy();texture?.destroy();
+      warmupLightEntity?.destroy();cameraEntity?.destroy();target?.destroy();texture?.destroy();
     }
   }
   acquirePrimitiveEntity(index){while(this.pool.length<=index)this.pool.push(this.makeEntity(`pooled-${this.pool.length}`,"box"));return this.pool[index];}

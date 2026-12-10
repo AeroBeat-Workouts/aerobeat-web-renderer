@@ -54,7 +54,7 @@ try {
     const original = { shaderSource: gl.shaderSource, attachShader: gl.attachShader, linkProgram: gl.linkProgram,
       bindFramebuffer: gl.bindFramebuffer, clear: gl.clear, drawElements: gl.drawElements, drawArrays: gl.drawArrays,
       drawElementsInstanced: gl.drawElementsInstanced, drawArraysInstanced: gl.drawArraysInstanced, blitFramebuffer: gl.blitFramebuffer };
-    const source = new WeakMap(), attached = new WeakMap(), links = [];
+    const source = new WeakMap(), attached = new WeakMap(), links = [],allLinks=[];
     const warmupGl = { active: false, backFramebuffer: null, events: [], draws: 0, clears: 0, backbufferWrites: 0 };
     let assetReadyWarmup = null, firstFlowWarmupCalls = 0;
     const tickGl = { active: false, backFramebuffer: null, resolveFramebuffer: null, events: [], draws: 0, clears: 0, backbufferWrites: 0, blits: 0, resolvedBlits: 0 };
@@ -73,14 +73,28 @@ try {
       return { sign: current.sign, vs: { pre: shaderSummary(prior.vertex), cut: shaderSummary(current.vertex), changes: changed(prior.vertex, current.vertex) }, fs: { pre: shaderSummary(prior.fragment), cut: shaderSummary(current.fragment), changes: changed(prior.fragment, current.fragment) } };
     };
     let generation = 0,shaderWarmQueryActive=false,parallelPolls=0,warmFinalizations=0,prematureFinalizations=0;
+    let fencesCreated=0,fencesDeleted=0,zeroWaits=0,prematureNoKhr=0,shadowBatches=0,readyShadowPrograms=0;
+    const linkedPrograms=new Map(),syncs=new Map(),finalizeMs=[];
     const parallel=gl.getExtension("KHR_parallel_shader_compile"),rawProgramParameter=gl.getProgramParameter;
+    const rawFence=gl.fenceSync,rawWait=gl.clientWaitSync,rawDelete=gl.deleteSync;
+    gl.fenceSync=function(condition,flags){const sync=rawFence.call(this,condition,flags);if(sync){fencesCreated++;const records=[...linkedPrograms.values()].filter(record=>!record.fence);for(const record of records)record.fence=sync;syncs.set(sync,records);}return sync;};
+    gl.clientWaitSync=function(sync,flags,timeout){if(flags!==0||timeout!==0)throw new Error("Warmup must use a zero-time native fence poll");zeroWaits++;const status=rawWait.call(this,sync,flags,timeout);if(status===this.ALREADY_SIGNALED||status===this.CONDITION_SATISFIED)for(const record of syncs.get(sync)??[])record.signaled=true;return status;};
+    gl.deleteSync=function(sync){if(syncs.delete(sync))fencesDeleted++;return rawDelete.call(this,sync);};
     gl.getProgramParameter=function(program,parameter){
       if(parallel&&parameter===parallel.COMPLETION_STATUS_KHR)parallelPolls++;
-      if(shaderWarmQueryActive&&parameter===this.LINK_STATUS){warmFinalizations++;if(parallel&&!rawProgramParameter.call(this,program,parallel.COMPLETION_STATUS_KHR))prematureFinalizations++;}
-      return rawProgramParameter.call(this,program,parameter);
+      if(shaderWarmQueryActive&&parameter===this.LINK_STATUS){warmFinalizations++;if(parallel&&!rawProgramParameter.call(this,program,parallel.COMPLETION_STATUS_KHR))prematureFinalizations++;if(!parallel&&linkedPrograms.has(program)&&!linkedPrograms.get(program).signaled)prematureNoKhr++;}
+      const start=performance.now(),value=rawProgramParameter.call(this,program,parameter);
+      if(shaderWarmQueryActive)finalizeMs.push(performance.now()-start);
+      return value;
     };
     const observePreparation=()=>{
-      const app=renderer.app,render=app.renderComposition;
+      const app=renderer.app,render=app.renderComposition,shadow=app.renderer.shadowRenderer,submit=shadow.submitCasters,nativeDraw=app.graphicsDevice.draw;
+      shadow.submitCasters=function(casters,light,camera){
+        const actual=shaderWarmQueryActive&&app.graphicsDevice.draw===nativeDraw;
+        const result=submit.call(this,casters,light,camera);
+        if(actual&&casters.length){shadowBatches++;const pass=this.getShadowPass(light);for(const mesh of casters){const shader=mesh.getShaderInstance(pass,0,app.scene,camera.shaderParams,this.viewUniformFormat).shader;if(!shader.ready||shader.failed)throw new Error("Actual private native shadow draw did not validate its program");readyShadowPrograms++;}}
+        return result;
+      };
       app.renderComposition=function(composition){
         const previous=shaderWarmQueryActive;
         shaderWarmQueryActive=composition.layerList.some(layer=>["Aero Pool Warmup","Aero Flow Slice Warmup"].includes(layer.name));
@@ -93,10 +107,12 @@ try {
     gl.attachShader = function (program, shader) { const shaders = attached.get(program) ?? []; shaders.push(shader); attached.set(program, shaders); return original.attachShader.call(this, program, shader); };
     gl.linkProgram = function (program) {
       const result = original.linkProgram.call(this, program);
+      if(shaderWarmQueryActive)linkedPrograms.set(program,{fence:null,signaled:false});
       const shaders = attached.get(program) ?? [];
       const fragment = shaders.filter((shader) => this.getShaderParameter(shader, this.SHADER_TYPE) === this.FRAGMENT_SHADER).map((shader) => source.get(shader) ?? "").join("\n");
       const vertex = shaders.filter((shader) => this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER).map((shader) => source.get(shader) ?? "").join("\n");
       const sign = signed(fragment);
+      allLinks.push({generation,vertex:shaderSummary(vertex),fragment:shaderSummary(fragment)});
       if (sign !== null) {let linked;links.push({ program, generation, sign, vertex, fragment, get success(){return linked??=Boolean(gl.getProgramParameter(program,gl.LINK_STATUS));} });}
       return result;
     };
@@ -211,6 +227,7 @@ try {
         cameraTargetIsNull: renderer.cameraEntity.camera.renderTarget === null,
         cameraTargetIsBackBuffer: renderer.cameraEntity.camera.renderTarget === renderer.app.graphicsDevice.backBuffer });
       let framegraphBefore = null, framegraphAfterWarmup = null, framegraphAfterTick = null;
+      const beforeActivationLinks=allLinks.length;
       if (firstNoContact) {
         const oldTick = renderer.manualTick, oldWarmup = renderer.warmFlowSlicePrograms;
         renderer.warmFlowSlicePrograms = function (...args) {
@@ -248,6 +265,7 @@ try {
         try { renderer.renderGameplayFrame(idle); }
         finally { renderer.manualTick = oldTick; renderer.warmFlowSlicePrograms = oldWarmup; }
       } else renderer.renderGameplayFrame(idle);
+      const activationPrograms=allLinks.slice(beforeActivationLinks);
       const before = snapshot(), idleModelCount = renderer.lastModel.objects.filter((object) => object.kind === "aftermath").length;
       // Keep the interval result available even when the subsequent canvas
       // capture is invalid; do not fabricate pixels from the offscreen target.
@@ -265,7 +283,7 @@ try {
       const w1cCopy = new OffscreenCanvas(canvas.width, canvas.height), w1cContext = w1cCopy.getContext("2d", { willReadFrequently: true });
       w1cContext.drawImage(canvas, 0, 0);
       const w1cCapturePixels = nonzero(w1cContext.getImageData(0, 0, canvas.width, canvas.height).data);
-      const debug = { width: canvas.width, height: canvas.height, liveBaselinePixels: nonzero(blank), w1cCapturePixels, preTickCanvasPaint, firstFlowWarmupCalls, warmupWrites, tickWrites, framegraphBefore, framegraphAfterWarmup, framegraphAfterTick, framebufferMatchesBackbuffer, backbufferIsNonNull: backFramebuffer !== null, readBuffer, glError: gl.getError() };
+      const debug = { activationPrograms, width: canvas.width, height: canvas.height, liveBaselinePixels: nonzero(blank), w1cCapturePixels, preTickCanvasPaint, firstFlowWarmupCalls, warmupWrites, tickWrites, framegraphBefore, framegraphAfterWarmup, framegraphAfterTick, framebufferMatchesBackbuffer, backbufferIsNonNull: backFramebuffer !== null, readBuffer, glError: gl.getError() };
       // The offscreen warmup must never flush an invisible or stale production scene
       // onto the on-screen canvas; the first no-contact tick must paint this canvas.
       const cutProgramDiffs = [];
@@ -448,13 +466,17 @@ try {
       gl.blitFramebuffer = original.blitFramebuffer;
       canvas.remove();
     }
-    return { first, reattached, restored, scoredFirst, fixtureControl, assetReadyWarmup,previewParticipants,shaderPreparation:{parallelSupported:Boolean(parallel),parallelPolls,warmFinalizations,prematureFinalizations} };
+    return { first, reattached, restored, scoredFirst, fixtureControl, assetReadyWarmup,previewParticipants,shaderPreparation:{parallelSupported:Boolean(parallel),parallelPolls,warmFinalizations,prematureFinalizations,fencesCreated,fencesDeleted,zeroWaits,prematureNoKhr,shadowBatches,readyShadowPrograms,maxProgramQueryMs:Math.max(0,...finalizeMs)} };
   });
   console.log("Native Preview participants",JSON.stringify(evidence.previewParticipants));
   for(const participant of evidence.previewParticipants){assert.equal(participant.visible,false,`${participant.id}: no visible Preview gameplay`);assert.ok(participant.meshes>0);assert.equal(participant.readyMeshes,participant.meshes,`${participant.id}: every actual native mesh owns a linked current variant before gameplay`);}
   console.log("Native shader preparation",JSON.stringify(evidence.shaderPreparation));
   assert.ok(evidence.shaderPreparation.warmFinalizations>0,"normal private draws must finalize real GPU programs");
+  assert.ok(evidence.shaderPreparation.shadowBatches>0&&evidence.shaderPreparation.readyShadowPrograms>0,"actual native shadow draws validate their real pass/material programs");
+  if(!evidence.shaderPreparation.parallelSupported){assert.ok(evidence.shaderPreparation.fencesCreated>0&&evidence.shaderPreparation.zeroWaits>0,"real no-KHR WebGL2 uses native zero-time fence waits");assert.equal(evidence.shaderPreparation.prematureNoKhr,0,"stock link validation waits for queue opportunity; fence is not substituted for validation");assert.equal(evidence.shaderPreparation.fencesCreated,evidence.shaderPreparation.fencesDeleted,"all actual native syncs drained");}
   assert.equal(evidence.shaderPreparation.prematureFinalizations,0,"never query blocking LINK_STATUS on unfinished native parallel links");
+  assert.equal(evidence.first.debug.activationPrograms.length,0,"first normal native activation reuses prepared forward/shadow/procedural program keys");
+  assert.equal(evidence.reattached.debug.activationPrograms.length,0,"reattached first activation reuses prepared native keys");
   if(evidence.shaderPreparation.parallelSupported)assert.ok(evidence.shaderPreparation.parallelPolls>0,"use native KHR completion before finalizing");
   console.log("Asset-ready private warmup GL interval", JSON.stringify(evidence.assetReadyWarmup));
   assert.ok(evidence.assetReadyWarmup?.draws >= 18 && evidence.assetReadyWarmup?.privateDraws >= 18,

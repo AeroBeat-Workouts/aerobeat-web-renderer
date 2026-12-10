@@ -44,3 +44,8 @@ Derrick approved this renderer lane on December 10 at 06:48 ET, in parallel with
   - The full `check:renderer` and `check:types` pass, including new layered (17) and retarget (11) cases.
   - A real Brave/Chromium run with IWER Quest 2 on spark-a (CPUs 0–7) replayed the genuine XR Flow/Boxing captures. It ran flat and in XR, with 4 body/clothing draws, 1,662 visible triangles, 12 decoded maps and `recorded-retarget` pose. It produced a 36.7 s video and stills in `docs/evidence/ghost-layered-001/`.
   - **Remaining:** import the real cleaned assets when the asset Lead (Bead 4s8b4) delivers them; Integration 467 adopts later.
+- 2026-12-10 08:13 — raw Meshy smoke test (6934f61, 1f82e70). Derrick's raw male body was decimated to 3,800 triangles, given 1024² JPEG/PNG maps, auto-weighted onto the contract rig, and run through the same path.
+  - The importer accepted it, and the flat and IWER runs had 0 errors. Evidence: `docs/evidence/ghost-layered-meshy-autofit-001/`.
+  - No renderer defect appeared with real texture formats. The rough elbows, wrists and hand-to-glove offset are fit and weight problems for the asset lane, not renderer bugs.
+  - The fixture GLB writer now labels JPEG maps correctly. The asset lane can reuse its postprocess, which sets the coverage and garment extras.
+  - Still waiting for the cleaned assets from 4s8b4.

@@ -15,11 +15,11 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {"pending"|"active"|"spent"|"hit"|"miss"} AeroSceneTargetState */
 /** @typedef {{x:number,y:number,z:number}} AeroWorldPosition */
 /** @typedef {{x:number,y:number,z:number}} AeroWorldScale */
-/** @typedef {{id:string,kind:"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"|"knee",hand:"left"|"right"|"both"|"neutral",family:"straight"|"hook"|"uppercut"|"knee_left"|"knee_right"|"flow"|"guard"|"squat"|"weave"|"obstacle"|"bomb"|"safe",cell:number|null,cells:readonly number[],gameplayGeometry?:import("@aerobeat/web-contracts/obstacle-contracts").AeroObstacleGameplayGeometry,sourceGeometry?:import("@aerobeat/web-contracts/obstacle-contracts").AeroObstacleSourceGeometry,lane:"left"|"right"|null,beatCenterMs:number,approachLeadMs?:number,endMs?:number,intervalStartMs?:number,intervalEndMs?:number,judgement?:"pending"|"hit"|"miss",tier?:"great"|"good"|"almost"|"miss",feedbackProgress?:number,missCommitMs?:number,contactPulseProgress?:number,direction?:import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection|null,requiresDirection?:boolean,bounceStartMs?:number,ghostStartMs?:number,normalSpawnMs?:number,skyPreludeStartMs?:number,arrivalGroupIdentity?:string,heightWorldY?:number}} AeroRenderableTarget */
+/** @typedef {{id:string,kind:"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"|"knee",hand:"left"|"right"|"both"|"neutral",family:"straight"|"hook"|"uppercut"|"knee_left"|"knee_right"|"flow"|"guard"|"squat"|"weave"|"obstacle"|"bomb"|"safe",cell:number|null,cells:readonly number[],gameplayGeometry?:import("@aerobeat/web-contracts/obstacle-contracts").AeroObstacleGameplayGeometry,sourceGeometry?:import("@aerobeat/web-contracts/obstacle-contracts").AeroObstacleSourceGeometry,lane:"left"|"right"|null,beatCenterMs:number,approachLeadMs?:number,endMs?:number,intervalStartMs?:number,intervalEndMs?:number,judgement?:"pending"|"hit"|"miss",tier?:"great"|"good"|"almost"|"miss",feedbackProgress?:number,missCommitMs?:number,contactPulseProgress?:number,direction?:import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection|null,requiresDirection?:boolean,bounceStartMs?:number,normalSpawnMs?:number,skyPreludeStartMs?:number,arrivalGroupIdentity?:string,heightWorldY?:number}} AeroRenderableTarget */
 /** Caller-owned judge-space position, already resolved by the shared sequence helper. @typedef {{x:number,y:number}} AeroKneeHandPoint */
 /** @typedef {{cuePosition:AeroKneeHandPoint,actualPosition:AeroKneeHandPoint|null,actualProgress:number|null}} AeroKneeHandView */
 /** @typedef {{cuePhase:"inactive"|"prepare"|"hold"|"descent"|"recovery"|"complete",sequencePhase:"prepare"|"hold"|"wait"|"descent"|"recovery"|"complete"|"failed"|"cancelled",active:boolean,expectedProgress:number,hands:Partial<Record<"left"|"right",AeroKneeHandView>>}} AeroKneeHandSequenceView */
-/** Caller supplies authored contact time and the same optional spawn bounds as ordinary notes, including rows before native acquisition opens. @typedef {{eventId:string,beatCenterMs:number,normalSpawnMs?:number,skyPreludeStartMs?:number,trails:Partial<Record<"left"|"right",readonly AeroKneeHandPoint[]>>,view:AeroKneeHandSequenceView}} AeroKneeHandSequence */
+/** Caller supplies authored contact time and the same optional spawn bounds as ordinary notes, including rows before native acquisition opens. @typedef {{eventId:string,beatCenterMs:number,ghostStartMs?:number,normalSpawnMs?:number,skyPreludeStartMs?:number,trails:Partial<Record<"left"|"right",readonly AeroKneeHandPoint[]>>,view:AeroKneeHandSequenceView}} AeroKneeHandSequence */
 /** @typedef {{active:boolean,xDeflection:number,yDeflection:number}} AeroDesiredCameraDeflection */
 /** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,ghostNotes?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,kneeEnabled?:boolean,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
 /** @typedef {"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"} AeroAftermathFamily */
@@ -379,12 +379,6 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   if(frame.nowMs>latest||(trajectoryStart===null?interval.startMs-frame.nowMs>tuning.futureCullMs:frame.nowMs<trajectoryStart))return{objects:[],feedback:[]};
   const state=targetState(target,frame.nowMs,interval,window);
   const role=targetRole(target);
-  const ghostEligible=continuousObstacle||target.kind==="flow"||target.kind==="punch"||target.kind==="guard";
-  const hitMs=interval.startMs;
-  if(target.ghostStartMs!==undefined&&(!Number.isFinite(target.ghostStartMs)||target.ghostStartMs<0||target.ghostStartMs>hitMs))throw new TypeError("Gameplay target ghost start is invalid");
-  const normalSpawnMs=noteSpawnTiming(target,tuning,presentationConfig).normalSpawnMs;
-  const ghostStart=continuousObstacle?(target.ghostStartMs??normalSpawnMs):(target.bounceStartMs??normalSpawnMs);
-  const ghostAlpha=frame.ghostNotes===true&&ghostEligible?ghostNotesAlpha(frame.nowMs,Math.max(normalSpawnMs,ghostStart),hitMs):1;
   if(continuousObstacle){
     if(!isObstacleGameplayGeometry(target.gameplayGeometry)||!isObstacleGridMask(target.cells,target.gameplayGeometry))throw new TypeError("Normalized obstacle gameplay geometry and grid mask are invalid");
     const wallGateMs=obstacleNormalSpawnMs!==null?(presentationConfig.skyMode==="prelude"?obstacleSkyStartMs:obstacleNormalSpawnMs):Math.max(0,interval.startMs-presentationConfig.normalSpawnDistanceWorldUnits/tuning.worldUnitsPerMs);
@@ -401,10 +395,13 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
     const centerX=geometry.x+(geometry.width-1)/2-1.5;
     const centerY=2-geometry.y-(geometry.height-1)/2;
     const scaleX=(geometry.width-.06*obstacleScale)/GAMEPLAY_CELL_SIZE,scaleY=(geometry.height-.06*obstacleScale)/GAMEPLAY_CELL_SIZE;
-    const wall=sceneObject(`${target.id}:wall`,"obstacle",role,target.id,{x:centerX,y:centerY+wallLiftY,z:center},{x:scaleX,y:scaleY,z:depth},null,ASSET.wall,0,ghostAlpha,null,pulse,true,interval.startMs,interval.endMs,center,30,null,null,null);
-    return{objects:ghostAlpha===0?[]:[wall],feedback:[]};
+    const wall=sceneObject(`${target.id}:wall`,"obstacle",role,target.id,{x:centerX,y:centerY+wallLiftY,z:center},{x:scaleX,y:scaleY,z:depth},null,ASSET.wall,0,1,null,pulse,true,interval.startMs,interval.endMs,center,30,null,null,null);
+    return{objects:[wall],feedback:[]};
   }
   const positions=targetPositions(frame,target,presentationConfig,reach);
+  const ghostEligible=target.kind==="flow"||target.kind==="punch"||target.kind==="guard";
+  const normalSpawnMs=noteSpawnTiming(target,tuning,presentationConfig).normalSpawnMs;
+  const ghostAlpha=frame.ghostNotes===true&&ghostEligible?ghostNotesAlpha(frame.nowMs,Math.max(normalSpawnMs,target.bounceStartMs??normalSpawnMs),target.beatCenterMs):1;
   if(target.bounceStartMs!==undefined&&(!Number.isFinite(target.bounceStartMs)||target.bounceStartMs<0||target.bounceStartMs>target.beatCenterMs))throw new TypeError("Gameplay target bounce start is invalid");
   if(target.normalSpawnMs!==undefined&&(!Number.isFinite(target.normalSpawnMs)||target.normalSpawnMs<0||target.normalSpawnMs>target.beatCenterMs))throw new TypeError("Gameplay target normal spawn is invalid");
   if(target.skyPreludeStartMs!==undefined&&(!Number.isFinite(target.skyPreludeStartMs)||target.skyPreludeStartMs<0||target.skyPreludeStartMs>Number(target.normalSpawnMs)))throw new TypeError("Gameplay target sky prelude start is invalid");
@@ -606,10 +603,11 @@ function normalizeKneeHandSequences(frame){
   if(!Array.isArray(sequences)||sequences.length>16)throw new TypeError("Knee hand sequences must be an array of at most 16 events");
   const ids=new Set();
   for(const sequence of sequences){
-    const keys=["eventId","beatCenterMs","trails","view",...["normalSpawnMs","skyPreludeStartMs"].filter(key=>sequence!==null&&typeof sequence==="object"&&Object.hasOwn(sequence,key))];
+    const keys=["eventId","beatCenterMs","trails","view",...["normalSpawnMs","skyPreludeStartMs","ghostStartMs"].filter(key=>sequence!==null&&typeof sequence==="object"&&Object.hasOwn(sequence,key))];
     if(!isKneeHandRecord(sequence,keys)||typeof sequence.eventId!=="string"||sequence.eventId.length<1||sequence.eventId.length>128||ids.has(sequence.eventId)||!Number.isFinite(sequence.beatCenterMs)||sequence.beatCenterMs<0)throw new TypeError("Knee hand sequence event or authored contact time is invalid or duplicated");
     if(Object.hasOwn(sequence,"normalSpawnMs")&&(!Number.isFinite(sequence.normalSpawnMs)||Number(sequence.normalSpawnMs)<0||Number(sequence.normalSpawnMs)>sequence.beatCenterMs))throw new TypeError("Knee hand sequence normal spawn is invalid");
     if(Object.hasOwn(sequence,"skyPreludeStartMs")&&(!Number.isFinite(sequence.skyPreludeStartMs)||Number(sequence.skyPreludeStartMs)<0||!Number.isFinite(sequence.normalSpawnMs)||Number(sequence.skyPreludeStartMs)>Number(sequence.normalSpawnMs)))throw new TypeError("Knee hand sequence sky prelude is invalid");
+    if(Object.hasOwn(sequence,"ghostStartMs")&&(!Number.isFinite(sequence.ghostStartMs)||Number(sequence.ghostStartMs)<0||Number(sequence.ghostStartMs)>sequence.beatCenterMs))throw new TypeError("Knee hand sequence ghost start is invalid");
     ids.add(sequence.eventId);
     const view=sequence.view;
     if(!isKneeHandRecord(view,["cuePhase","sequencePhase","active","expectedProgress","hands"])||typeof view.active!=="boolean"||!isKneeHandProgress(view.expectedProgress)||!["inactive","prepare","hold","descent","recovery","complete"].includes(view.cuePhase)||!["prepare","hold","wait","descent","recovery","complete","failed","cancelled"].includes(view.sequencePhase))throw new TypeError("Knee hand sequence view is invalid");
@@ -649,12 +647,16 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
   const objects=[],noteScale=tuning.noteScaleFactor;
   for(const sequence of sequences){
     const {eventId,trails,view,beatCenterMs}=sequence;
-    if(frame.nowMs<noteSpawnTiming(sequence,tuning,config).spawnMs||["failed","cancelled","complete"].includes(view.sequencePhase)||(!view.active&&view.cuePhase!=="inactive"))continue;
+    const {normalSpawnMs,spawnMs}=noteSpawnTiming(sequence,tuning,config);
+    if(frame.nowMs<spawnMs||["failed","cancelled","complete"].includes(view.sequencePhase)||(!view.active&&view.cuePhase!=="inactive"))continue;
+    const startMs=Math.min(beatCenterMs,Math.max(normalSpawnMs,sequence.ghostStartMs??normalSpawnMs));
+    const alpha=frame.ghostNotes===true?ghostNotesAlpha(frame.nowMs,startMs,beatCenterMs):1;
+    if(alpha===0)continue;
     const z=timestampToWorldZ(beatCenterMs,frame.nowMs,tuning.worldUnitsPerMs);
     for(const hand of /** @type {const} */(["left","right"])){
       const handView=view.hands[hand];if(!handView)continue;
       const id=`knee-hand-${eventId}-${hand}`,points=trails[hand].map(kneeHandPresentationPoint);
-      const icon=(suffix,position,assetId,size)=>Object.freeze({...sceneObject(`${id}-${suffix}`,"icon",hand,eventId,{...position,z},{x:size,y:size,z:size},null,assetId,0,1,null,false,false,null,null,z,10,null,null,null),kneeHand:hand,kneeTiltXRad:assetId==="knee-strike/target-v1"?-Math.PI/4:0});
+      const icon=(suffix,position,assetId,size)=>Object.freeze({...sceneObject(`${id}-${suffix}`,"icon",hand,eventId,{...position,z},{x:size,y:size,z:size},null,assetId,0,alpha,null,false,false,null,null,z,10,null,null,null),kneeHand:hand,kneeTiltXRad:assetId==="knee-strike/target-v1"?-Math.PI/4:0});
       objects.push(icon("cue",kneeHandPresentationPoint(handView.cuePosition),"knee-strike/grabber-v1",noteScale));
       objects.push(icon("endpoint",{...points[points.length-1]},"knee-strike/target-v1",noteScale));
       if(handView.actualPosition!==null&&handView.actualProgress!==null)objects.push(icon("progress",kneeHandPresentationPoint(handView.actualPosition),"knee-strike/grabber-v1",.22*noteScale));

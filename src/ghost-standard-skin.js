@@ -29,16 +29,16 @@ export function standardSkinPalette(rig,inverse,pose=null){
   return {palette,world};
 }
 /** Validate rigid rest nodes and a tree, allowing non-joint hierarchy nodes.
- * @param {RigNode[]} nodes @param {number[]} roots @param {number[]} joints @param {(node:RigNode)=>number[]} matrix
+ * @param {RigNode[]} nodes @param {number[]} roots @param {number[]} joints @param {(node:RigNode)=>number[]} matrix @param {number} [tolerance] float32 rest noise allowance
  * @returns {StandardRig} */
-export function standardRig(nodes,roots,joints,matrix){
+export function standardRig(nodes,roots,joints,matrix,tolerance=2e-6){
   const parents=nodes.map(()=>-1),localMatrices=new Float32Array(nodes.length*16);
   nodes.forEach((node,i)=>{
     const values=matrix(node),m=new pc.Mat4().set(values),scale=m.getScale();
-    if(values.length!==16||!values.every(Number.isFinite)||Math.abs(scale.x-1)>2e-6||Math.abs(scale.y-1)>2e-6||Math.abs(scale.z-1)>2e-6||Math.abs(values[3])+Math.abs(values[7])+Math.abs(values[11])+Math.abs(values[15]-1)>2e-6)throw fail();
+    if(values.length!==16||!values.every(Number.isFinite)||Math.abs(scale.x-1)>tolerance||Math.abs(scale.y-1)>tolerance||Math.abs(scale.z-1)>tolerance||Math.abs(values[3])+Math.abs(values[7])+Math.abs(values[11])+Math.abs(values[15]-1)>tolerance)throw fail();
     // Require a proper rotation, not unit-length sheared/reflected axes.
     const q=new pc.Quat().setFromMat4(m),rebuilt=new pc.Mat4().setTRS(m.getTranslation(),q,pc.Vec3.ONE);
-    if(values.some((v,k)=>Math.abs(v-rebuilt.data[k])>2e-6))throw fail();
+    if(values.some((v,k)=>Math.abs(v-rebuilt.data[k])>tolerance))throw fail();
     localMatrices.set(values,i*16);
     for(const child of node.children??[]){if(!Number.isInteger(child)||child<0||child>=nodes.length||parents[child]!==-1)throw fail();parents[child]=i;}
   });

@@ -16,12 +16,14 @@ const jointNames=['head','neck','torso','hips','left-thigh','left-shin','left-fo
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 function invalid(){return new TypeError('ghost_body_glb_invalid');}
 /** @param {number[]} a @param {ArrayLike<number>} b */
-function same(a,b){return a.length===b.length&&a.every((v,i)=>Number.isFinite(v)&&Math.abs(v-b[i])<=2e-6);}
+/** Legacy/fixture tolerance; layered Blender exports carry float32 rest noise (observed 4.5e-6). */
+let tolerance=2e-6;
+function same(a,b){return a.length===b.length&&a.every((v,i)=>Number.isFinite(v)&&Math.abs(v-b[i])<=tolerance);}
 /** Matrix or glTF TRS, in root-local WU. @param {Node} node */
 function matrix(node){
   if(node.matrix){if(node.translation||node.rotation||node.scale||node.matrix.length!==16)throw invalid();return node.matrix;}
   const t=node.translation??[0,0,0],q=node.rotation??[0,0,0,1],s=node.scale??[1,1,1];
-  if(t.length!==3||q.length!==4||s.length!==3||![...t,...q,...s].every(Number.isFinite)||Math.abs(Math.hypot(...q)-1)>2e-6)throw invalid();
+  if(t.length!==3||q.length!==4||s.length!==3||![...t,...q,...s].every(Number.isFinite)||Math.abs(Math.hypot(...q)-1)>tolerance)throw invalid();
   const [x,y,z,w]=q,[sx,sy,sz]=s;
   return [(1-2*(y*y+z*z))*sx,2*(x*y+z*w)*sx,2*(x*z-y*w)*sx,0,2*(x*y-z*w)*sy,(1-2*(x*x+z*z))*sy,2*(y*z+x*w)*sy,0,2*(x*z+y*w)*sz,2*(y*z-x*w)*sz,(1-2*(x*x+y*y))*sz,0,...t,1];
 }
@@ -30,7 +32,7 @@ function matrix(node){
  * Input is copied into owned streams.
  * @param {ArrayBuffer|Uint8Array} bytes @returns {GhostSurface} */
 export function importGhostBodyGlb(bytes){
-  try{return parse(bytes,false);}catch{throw invalid();}
+  tolerance=2e-6;try{return parse(bytes,false);}catch{throw invalid();}
 }
 /** Layered standard-v1 body or garment: the same strict skin contract plus UV0,
  * embedded PNG/JPEG base-colour/normal/metallic-roughness maps, optional base
@@ -39,7 +41,7 @@ export function importGhostBodyGlb(bytes){
  * neither); garments carry none. Invalid input throws `ghost_body_glb_invalid`.
  * @param {ArrayBuffer|Uint8Array} bytes @returns {GhostSurface} */
 export function importGhostLayerGlb(bytes){
-  try{return parse(bytes,true);}catch{throw invalid();}
+  tolerance=1e-5;try{return parse(bytes,true);}catch{throw invalid();}finally{tolerance=2e-6;}
 }
 /** @param {ArrayBuffer|Uint8Array} input @param {boolean} layer @returns {GhostSurface} */
 function parse(input,layer){
@@ -63,7 +65,7 @@ function parse(input,layer){
   // Exact flat hierarchy: mesh plus 16 sibling joints, no hidden parent transforms.
   const roots=doc.scenes[doc.scene??0]?.nodes;
   if(!roots||(!standard&&(doc.nodes.length!==17||roots.length!==17||new Set(roots).size!==17||roots.some(i=>!Number.isInteger(i)||i<0||i>=17)||doc.nodes.some(n=>n.children?.length))))throw invalid();
-  const rig=standard?standardRig(doc.nodes,roots,skin.joints,matrix):undefined;
+  const rig=standard?standardRig(doc.nodes,roots,skin.joints,matrix,tolerance):undefined;
   const bodies=doc.nodes.filter(n=>n.mesh!==undefined);
   if(bodies.length!==1||bodies[0].mesh!==0||bodies[0].skin!==0||!same(matrix(bodies[0]),identity))throw invalid();
   /** Read packed or interleaved accessors, never reinterpret across a view boundary.
@@ -115,7 +117,7 @@ function parse(input,layer){
         const times=read(sampler.input,'SCALAR',[5126]),values=read(sampler.output,'VEC4',[5126]);
         if(values.length!==times.length*4||times.some((t,i)=>t<0||(i>0&&t<=times[i-1])))throw invalid();
         const q=values.slice(0,4);
-        if(Math.abs(Math.hypot(...q)-1)>2e-6)throw invalid();
+        if(Math.abs(Math.hypot(...q)-1)>tolerance)throw invalid();
         for(let i=0;i<times.length;i++){const v=values.slice(i*4,i*4+4);if(!same(v,q)&&!same(v,q.map(n=>-n)))throw invalid();}
         rotations[node]=q;
       }

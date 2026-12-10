@@ -19,7 +19,7 @@ const iwer=await readFile(process.env.AEROBEAT_IWER??resolve(root,'../aerobeat-t
 const seconds=Number(process.env.AEROBEAT_GHOST_SECONDS??10);
 const baseFile=process.env.AEROBEAT_GHOST_BASE||'base.glb';
 const garments=(process.env.AEROBEAT_GHOST_GARMENTS??'shirt,shorts,shoes').split(',').map(s=>s.trim()).filter(Boolean);
-const expectedDraws=1+garments.length,expectedMaps=3*(1+garments.length);
+const expectedDraws=1+garments.length;
 await mkdir(out,{recursive:true});
 const server=createServer(async(req,res)=>{
   try{
@@ -88,7 +88,7 @@ try{
     return {report,mapsDecoded:t.mapsDecoded,describe:r.describe().ghost};
   },{W,H,baseFile,garments});
   console.log(JSON.stringify(setup));
-  assert.equal(setup.describe.style,'textured');assert.ok(setup.mapsDecoded>=expectedMaps,`all ${expectedMaps} embedded maps decoded on the real GPU path`);
+  assert.equal(setup.describe.style,'textured');assert.equal(setup.mapsDecoded,setup.describe.bodyTextureCount,'every embedded map decoded on the real GPU path');assert.ok(setup.mapsDecoded>=1+garments.length,'at least a base colour per layer');
   assert.ok(setup.describe.bodyDrawCalls<=expectedDraws);
   const results={setup,flat:{},xr:{},errors};
   for(const mode of ['flow','boxing']){

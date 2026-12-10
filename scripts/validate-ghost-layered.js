@@ -53,6 +53,13 @@ test('layered base keeps UV0, embedded maps, factors and coverage groups',()=>{
   assert.equal(s.material.normalScale,.5);assert.deepEqual(s.material.baseColorFactor,[1,.5,.5,1]);
   assert.deepEqual([...s.coverage.torso],[0,1]);assert.equal(s.standardRig.names.length,5);assert.ok(s.standardRig.clips.Flow);
 });
+test('layered import tolerates float32 Blender rest noise (<=1e-5) but rejects real scale',()=>{
+  const near=layer({shift:0}),f=new TextDecoder().decode(near.subarray(20,20+new DataView(near.buffer).getUint32(12,true)));
+  const repack=(scale)=>{const doc=JSON.parse(f);doc.nodes[2].scale=[1,1+scale,1];const json=new TextEncoder().encode(JSON.stringify(doc));const len=(json.length+3)&~3,old=new DataView(near.buffer).getUint32(12,true),bin=near.subarray(20+old),out=new Uint8Array(20+len+bin.length),v=new DataView(out.buffer);
+    v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,out.length,true);v.setUint32(12,len,true);v.setUint32(16,0x4e4f534a,true);out.fill(32,20,20+len);out.set(json,20);out.set(bin,20+len);return out;};
+  assert.ok(importGhostLayerGlb(repack(4e-6)).standardRig);
+  reject(repack(1e-3));
+});
 test('legacy strict importer still rejects UV/maps (unchanged contract)',()=>{
   assert.throws(()=>importGhostBodyGlb(baseBytes),/ghost_body_glb_invalid/);
 });

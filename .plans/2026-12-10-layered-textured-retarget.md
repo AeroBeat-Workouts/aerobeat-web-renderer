@@ -49,3 +49,7 @@ Derrick approved this renderer lane on December 10 at 06:48 ET, in parallel with
   - No renderer defect appeared with real texture formats. The rough elbows, wrists and hand-to-glove offset are fit and weight problems for the asset lane, not renderer bugs.
   - The fixture GLB writer now labels JPEG maps correctly. The asset lane can reuse its postprocess, which sets the coverage and garment extras.
   - Still waiting for the cleaned assets from 4s8b4.
+- 2026-12-10 09:23 — checkpoint before the pico DSH restart.
+  - Derrick (08:17, via C4) said the skeleton is forced into broken poses. The diagnosis is in `docs/decisions/2026-12-10-ghost-retarget-stance-findings.md`: legacy-proportion pelvis and floor give a constant 52° knee, elbow poles flare sideways, and there are no joint limits.
+  - A stance fix (rig-proportion body, anatomical poles, joint limits) is IN PROGRESS by worker 26cde8ce. `src/ghost-retarget.js` is uncommitted and partial.
+  - **Resume:** collect the worker result, or redo per the findings doc. Then run `node scripts/_diag2.mjs` before/after, check:renderer, and a spark-a video rerun; commit, push and report to C4.

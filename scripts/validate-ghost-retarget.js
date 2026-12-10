@@ -58,46 +58,58 @@ const V=a=>new pc.Vec3(...a);
 test('rest-like targets give near-identity rotations, scale 1 and identity palette',()=>{
   const r=retargetStandardRig(base.rig,base.inverse,restTargets());
   assert.ok(Math.abs(r.scale-1)<1e-6);r.rootTranslation.forEach(v=>assert.ok(Math.abs(v)<1e-6));
-  for(const [node,q] of Object.entries(r.rotations)){const rest=new pc.Quat().setFromMat4(new pc.Mat4().set(Array.from(base.rig.localMatrices.subarray(+node*16,+node*16+16))));assert.ok(qdeg(new pc.Quat(...q),rest)<.5,`${base.rig.names[base.rig.jointNodes.indexOf(+node)]} ${qdeg(new pc.Quat(...q),rest)}`);}
+  // Intentional change: straight limbs now roll about their own axis so elbows/knees face the
+  // anatomical pole (elbow down/back/out, knee forward/slightly out); joint positions stay at rest.
+  const armRoll=new Set(['Arm','ArmTwist','ForeArm','ForeArmTwist','Wrist','Hand','Elbow','UpLeg','Leg','Foot','ToeBase'].flatMap(n=>['Left'+n,'Right'+n]));
+  // Intentional change: fully extended targets are held at soft extension (elbow 10°, knee 5° min flex),
+  // so limb joints move a few cm toward their poles; the trunk, shoulders and hips stay exactly at rest.
+  for(const name of CONTRACT.map(r=>r[0]))assert.ok(posed(base,r,name).p.distance(V(restPos(name)))<(armRoll.has(name)?.06:1e-3),`${name} position`);
+  for(const p of ['Left','Right']){assert.ok(posed(base,r,p+'Hand').p.distance(V(restPos(p+'Hand')))<.01);assert.ok(posed(base,r,p+'Foot').p.distance(V(restPos(p+'Foot')))<.005);}
+  for(const [node,q] of Object.entries(r.rotations)){if(armRoll.has(base.rig.names[base.rig.jointNodes.indexOf(+node)]))continue;const rest=new pc.Quat().setFromMat4(new pc.Mat4().set(Array.from(base.rig.localMatrices.subarray(+node*16,+node*16+16))));assert.ok(qdeg(new pc.Quat(...q),rest)<.5,`${base.rig.names[base.rig.jointNodes.indexOf(+node)]} ${qdeg(new pc.Quat(...q),rest)}`);}
   const {palette}=standardSkinPalette(base.rig,base.inverse,r),id=new pc.Mat4().data;
-  for(let i=0;i<palette.length;i++)assert.ok(Math.abs(palette[i]-id[i%16])<1e-2,`palette ${i}`);
+  for(let i=0;i<palette.length;i++)if(!armRoll.has(base.rig.names[i/16|0]))assert.ok(Math.abs(palette[i]-id[i%16])<1e-2,`palette ${i}`);
   assert.equal(Object.keys(r.rotations).length,20);// spine6 + 2×(clavicle,arm,forearm,elbow,thigh,shin,foot); others keep rest local
 });
 test('scaled targets: uniform scale and placement put Hips/Head on target, bones never stretch',()=>{
   const t=restTargets(),s=1.2,off=[.3,-.4,.5],m=p=>p.map((v,i)=>v*s+off[i]);
   const big={...t,pelvis:m(t.pelvis),chest:m(t.chest),neckBase:m(t.neckBase),head:m(t.head),left:Object.fromEntries(Object.entries(t.left).map(([k,v])=>[k,Array.isArray(v)?m(v):v])),right:Object.fromEntries(Object.entries(t.right).map(([k,v])=>[k,Array.isArray(v)?m(v):v]))};
   const r=retargetStandardRig(base.rig,base.inverse,big);assert.ok(Math.abs(r.scale-s)<1e-6);
-  for(const n of ['Hips','Head','LeftHand','RightFoot'])assert.ok(posed(base,r,n).p.distance(V(m(restPos(n))))<2e-3,n);
+  // Intentional change: fully extended hand/foot targets keep the soft-extension gap (≤ 1 cm × scale).
+  for(const [n,tol] of [['Hips',2e-3],['Head',2e-3],['LeftHand',.012],['RightFoot',.006]])assert.ok(posed(base,r,n).p.distance(V(m(restPos(n))))<tol,n);
   // Absurd scale is clamped, not trusted.
   assert.equal(retargetStandardRig(base.rig,base.inverse,{...t,head:[0,30,0]}).scale,2);
 });
 const overhead=(rot=[0,0,0,1],mode='flow')=>{const t=restTargets(),sh=t.left.shoulder;t.mode=mode;t.left.hand=[sh[0]+.15,sh[1]+.9,sh[2]-.1];t.left.elbow=[sh[0]+.3,sh[1]+.45,sh[2]+.1];t.left.handRotation=rot;return t;};
-test('left arm overhead: hand reaches target, direction < 2°, hand world rotation follows handRotation < 2°',()=>{
-  const t=overhead(),r=retargetStandardRig(base.rig,base.inverse,t),hand=posed(base,r,'LeftHand'),arm=posed(base,r,'LeftArm').p;
+// Intentional change: wrist swing/roll limits mean an arbitrary handRotation no longer copies 1:1.
+// Overhead reach now uses a rigid hand (null) for exact reach; following is checked inside the limits.
+test('left arm overhead: hand reaches target, direction < 2°, bones keep length',()=>{
+  const t=overhead(null),r=retargetStandardRig(base.rig,base.inverse,t),hand=posed(base,r,'LeftHand'),arm=posed(base,r,'LeftArm').p;
   assert.ok(deg(hand.p.clone().sub(arm),V(t.left.hand).sub(arm))<2);assert.ok(hand.p.distance(V(t.left.hand))<1e-3,`${hand.p.distance(V(t.left.hand))}`);
-  // Bones keep rest length (no stretch).
   const fore=posed(base,r,'LeftForeArm').p;assert.ok(Math.abs(fore.distance(arm)-.54)<1e-4);
-  const R=new pc.Quat().setFromEulerAngles(35,-50,20),t2=overhead(qa(R)),r2=retargetStandardRig(base.rig,base.inverse,t2),h2=posed(base,r2,'LeftHand');
-  assert.ok(qdeg(h2.q.clone().mul(hand.q.clone().invert()),R)<2,'hand delta equals recorded delta');
-  assert.ok(h2.p.distance(V(t2.left.hand))<1e-3);
-  // Forearm twist carries a share of roll; Wrist equals Hand.
-  assert.ok(qdeg(posed(base,r2,'LeftWrist').q,h2.q)<1e-3);
-  const tw=posed(base,r2,'LeftForeArmTwist').q,fa=posed(base,r2,'LeftForeArm').q;assert.ok(qdeg(tw,fa)>1&&qdeg(tw,h2.q)>1,'twist between forearm and hand');
-  // Elbow helper sits halfway between upper arm and forearm.
-  const up=posed(base,r2,'LeftArmTwist').q,el=posed(base,r2,'LeftElbow').q;assert.ok(Math.abs(qdeg(up,el)-qdeg(el,fa))<1e-3);
+  // Overhead reach points the elbow outward (+X for Left), not forward or inward.
+  assert.ok(fore.x>arm.x+.05,'elbow out on overhead reach');
 });
-test('hand convention: identity glove punches -Z palm down; identity saber hilt +X through the thumb side',()=>{
-  const restHand=restWorld.subarray(base.node('LeftHand')*16,base.node('LeftHand')*16+16),restQ=new pc.Quat().setFromMat4(new pc.Mat4().set(Array.from(restHand)));
-  for(const prefix of ['Left','Right']){
-    const knuckleRest=V(restPos(prefix+'Hand')).sub(V(restPos(prefix+'ForeArm'))).normalize();
-    for(const [mode,expect] of [['boxing',[[knuckleRest,[0,0,-1]],[new pc.Vec3(0,1,0),[0,1,0]]]],['flow',[[new pc.Vec3(0,0,-1),[1,0,0]],[knuckleRest,[0,-1,0]]]]]){
-      const t=restTargets();t.mode=mode;const side=prefix==='Left'?t.left:t.right;side.handRotation=[0,0,0,1];
-      const r=retargetStandardRig(base.rig,base.inverse,t),q=posed(base,r,prefix+'Hand').q,restHq=new pc.Quat().setFromMat4(new pc.Mat4().set(Array.from(restWorld.subarray(base.node(prefix+'Hand')*16,base.node(prefix+'Hand')*16+16))));
-      const d=q.clone().mul(restHq.clone().invert());
-      for(const [from,to] of expect)assert.ok(deg(d.transformVector(from,new pc.Vec3()),V(to))<1e-2,`${prefix} ${mode}`);
-    }
+const punch=(rot,side='left')=>{const t=restTargets();t.mode='boxing';const s=t[side],sh=s.shoulder;s.hand=[sh[0]*.6,sh[1]-.1,sh[2]-1];s.handRotation=rot;return t;};
+test('within limits the hand follows the recorded delta (< 2°) and stays on target; twist/elbow split',()=>{
+  for(const side of ['left','right']){
+    const prefix=side==='left'?'Left':'Right',t0=punch([0,0,0,1],side),r0=retargetStandardRig(base.rig,base.inverse,t0),h0=posed(base,r0,prefix+'Hand');
+    assert.ok(h0.p.distance(V(t0[side].hand))<2e-3,`${prefix} identity glove reaches`);
+    // The identity punch already needs ~76° pronation (elbow-down forearm is palm-in); stay inside the ±100° roll limit.
+    const R=new pc.Quat().setFromEulerAngles(12,-18,side==='left'?-25:25),t2=punch(qa(R),side),r2=retargetStandardRig(base.rig,base.inverse,t2),h2=posed(base,r2,prefix+'Hand');
+    assert.ok(qdeg(h2.q.clone().mul(h0.q.clone().invert()),R)<2,`${prefix} hand delta equals recorded delta`);
+    assert.ok(h2.p.distance(V(t2[side].hand))<2e-3);
+    assert.ok(qdeg(posed(base,r2,prefix+'Wrist').q,h2.q)<1e-3);
+    const tw=posed(base,r2,prefix+'ForeArmTwist').q,fa=posed(base,r2,prefix+'ForeArm').q;assert.ok(qdeg(tw,fa)>1&&qdeg(tw,h2.q)>1,'twist between forearm and hand');
+    const up=posed(base,r2,prefix+'ArmTwist').q,el=posed(base,r2,prefix+'Elbow').q;assert.ok(Math.abs(qdeg(up,el)-qdeg(el,fa))<1e-3);
   }
-  void restQ;
+});
+test('hand convention: identity glove on a forward punch has knuckles -Z, back of hand +Y',()=>{
+  for(const prefix of ['Left','Right']){
+    const side=prefix.toLowerCase(),t=punch([0,0,0,1],side),r=retargetStandardRig(base.rig,base.inverse,t),q=posed(base,r,prefix+'Hand').q;
+    const restHq=new pc.Quat().setFromMat4(new pc.Mat4().set(Array.from(restWorld.subarray(base.node(prefix+'Hand')*16,base.node(prefix+'Hand')*16+16))));
+    const d=q.clone().mul(restHq.clone().invert()),knuckle=V(restPos(prefix+'Hand')).sub(V(restPos(prefix+'ForeArm'))).normalize();
+    assert.ok(deg(d.transformVector(knuckle,new pc.Vec3()),V([0,0,-1]))<1e-2,`${prefix} knuckles`);assert.ok(deg(d.transformVector(V([0,1,0]),new pc.Vec3()),V([0,1,0]))<1e-2,`${prefix} back`);
+  }
 });
 test('head rotation is applied as the Head world rotation',()=>{
   const t=restTargets(),q=new pc.Quat().setFromEulerAngles(-20,40,10);t.headRotation=qa(q);
@@ -108,6 +120,9 @@ test('knee bend moves LeftLeg forward; ankle lands on target; body yaw turns Hip
   const r=retargetStandardRig(base.rig,base.inverse,t),knee=posed(base,r,'LeftLeg').p;
   assert.ok(knee.distance(V(restPos('LeftLeg')))>.1&&knee.z<-.1,'knee forward');assert.ok(posed(base,r,'LeftFoot').p.distance(V(t.left.ankle))<1e-3);
   assert.ok(Math.abs(knee.distance(posed(base,r,'LeftUpLeg').p)-.64)<1e-4);
+  // Knee points forward and slightly out (tracks the toes) even with a misleading legacy knee hint.
+  const odd=restTargets();odd.left.ankle=[.2,.6,.2];odd.left.knee=[-.5,1.1,.5];const k2=posed(base,retargetStandardRig(base.rig,base.inverse,odd),'LeftLeg').p;
+  assert.ok(k2.z<-.1&&k2.x>=.2-1e-3,'anatomical knee pole ignores the legacy knee point');
   const y=restTargets();y.yaw=Math.PI/2;const hips=posed(base,retargetStandardRig(base.rig,base.inverse,y),'Hips').q;
   assert.ok(qdeg(hips,new pc.Quat().setFromEulerAngles(0,90,0))<1e-3);
 });
@@ -121,9 +136,9 @@ test('names, node storage and palette order permuted: identical posed joints by 
 test('missing Twist/Elbow/Toe/Wrist joints are tolerated; hand still reaches and rotates',()=>{
   const drop=['LeftArmTwist','RightArmTwist','LeftForeArmTwist','RightForeArmTwist','LeftElbow','RightElbow','LeftToeBase','RightToeBase','LeftWrist'];
   const p=build({drop});assert.equal(p.rig.jointNodes.length,22);
-  const t=overhead(qa(new pc.Quat().setFromEulerAngles(0,30,0)));t.left.toe=[.2,.1,-.4];
+  const t=punch(qa(new pc.Quat().setFromEulerAngles(0,10,0)));t.left.toe=[.2,.1,-.4];
   const r=retargetStandardRig(p.rig,p.inverse,t),h=posed(p,r,'LeftHand');
-  assert.ok(h.p.distance(V(t.left.hand))<1e-3,`${h.p.distance(V(t.left.hand))}`);
+  assert.ok(h.p.distance(V(t.left.hand))<2e-3,`${h.p.distance(V(t.left.hand))}`);
   const full=retargetStandardRig(base.rig,base.inverse,t);assert.ok(qdeg(h.q,posed(base,full,'LeftHand').q)<1e-3);
   const sparse=build({drop:['Spine1','LeftShoulder','LeftHand']});assert.doesNotThrow(()=>retargetStandardRig(sparse.rig,sparse.inverse,overhead()));
   assert.deepEqual(retargetStandardRig(build({drop:['Head']}).rig,base.inverse,restTargets()),{rotations:{},rootTranslation:[0,0,0],scale:1});
@@ -131,6 +146,56 @@ test('missing Twist/Elbow/Toe/Wrist joints are tolerated; hand still reaches and
 test('malformed targets reject before work',()=>{
   for(const change of [t=>t.yaw=NaN,t=>t.head=[0,1],t=>t.left.hand=[0,NaN,0],t=>t.headRotation=[0,0,0,2],t=>t.mode='rest',t=>delete t.right,t=>t.left.handRotation=[0,0,1]])
     {const t=restTargets();change(t);assert.throws(()=>retargetStandardRig(base.rig,base.inverse,t),/ghost_retarget_targets_invalid/);}
+});
+/** Body-mode targets for the test rig (restEye = 3 + .75×.22 = 3.165, floor 0). */
+function bodyTargets({eye=3.165,drop=0,stance=.3,lean=[0,1,0]}={}){
+  const t=restTargets();t.eyeHeight=eye;t.floorY=0;t.head=[0,eye-drop,0];t.pelvis=[0,1.58-drop,0];t.neckBase=[lean[0],1.58-drop+lean[1]*1.2,lean[2]];
+  for(const [side,o] of [['left',1],['right',-1]])t[side].ankle=[o*stance,.22,0];
+  return t;
+}
+const flex=(r,a,b,c)=>deg(posed(base,r,b).p.clone().sub(posed(base,r,a).p),posed(base,r,c).p.clone().sub(posed(base,r,b).p));
+test('body mode: standing recorded eye height gives near-straight legs (knee 5–20°), feet on floor, head on eye',()=>{
+  const t=bodyTargets(),r=retargetStandardRig(base.rig,base.inverse,t);
+  for(const p of ['Left','Right']){const k=flex(r,p+'UpLeg',p+'Leg',p+'Foot');assert.ok(k>=5&&k<=20,`${p} knee ${k}`);assert.ok(Math.abs(posed(base,r,p+'Foot').p.y-.22*r.scale)<2e-3,`${p} ankle height`);}
+  const head=posed(base,r,'Head');assert.ok(Math.abs(head.p.y+.165*r.scale-3.165)<1e-3,'eye on recorded head');
+  // Rig proportions, not legacy: Hips→Head stays the rest trunk × scale.
+  assert.ok(Math.abs(head.p.distance(posed(base,r,'Hips').p)-1.42*r.scale)<1e-4);
+});
+test('body mode: lowering the head 0.4×scale bends the knees more; lean is limited to 25°',()=>{
+  const r0=retargetStandardRig(base.rig,base.inverse,bodyTargets()),s=r0.scale;
+  const r1=retargetStandardRig(base.rig,base.inverse,bodyTargets({drop:.4*s}));
+  for(const p of ['Left','Right']){const k0=flex(r0,p+'UpLeg',p+'Leg',p+'Foot'),k1=flex(r1,p+'UpLeg',p+'Leg',p+'Foot');assert.ok(k1>k0+15,`${p} ${k0}→${k1}`);assert.ok(Math.abs(posed(base,r1,p+'Foot').p.y-.22*s)<2e-3);}
+  const r2=retargetStandardRig(base.rig,base.inverse,bodyTargets({lean:[0,.2,-1]})),spine=posed(base,r2,'Head').p.clone().sub(posed(base,r2,'Hips').p);
+  assert.ok(Math.abs(deg(spine,V([0,1,0]))-25)<.5&&spine.z<0,'forward lean clamped to 25°');
+  // Legacy mode stays available without eyeHeight/floorY.
+  const legacy=bodyTargets();delete legacy.eyeHeight;delete legacy.floorY;assert.ok(Math.abs(retargetStandardRig(base.rig,base.inverse,legacy).scale-(3.165-1.58)/1.42)<1e-6);
+});
+test('body mode guard (hands near chin): elbows below shoulders and tucked within 0.25×scale of the shoulder line',()=>{
+  const t=bodyTargets();t.mode='boxing';const s0=retargetStandardRig(base.rig,base.inverse,t).scale;
+  for(const [side,o] of [['left',1],['right',-1]]){t[side].hand=[o*.15*s0,3.165-.45*s0,-.35*s0];t[side].handRotation=qa(new pc.Quat().setFromEulerAngles(-70,0,0));}
+  const r=retargetStandardRig(base.rig,base.inverse,t);
+  for(const [p,o] of [['Left',1],['Right',-1]]){
+    const sh=posed(base,r,p+'Arm').p,el=posed(base,r,p+'ForeArm').p;
+    assert.ok(el.y<sh.y-.1*r.scale,`${p} elbow below shoulder`);assert.ok((el.x-sh.x)*o<.25*r.scale,`${p} elbow tucked ${(el.x-sh.x)*o}`);
+    assert.ok(flex(r,p+'Arm',p+'ForeArm',p+'Wrist')<=150.01);
+  }
+});
+test('random hand rotations and targets never exceed wrist swing 60°, forearm roll ±100°, elbow 150°, knee 140°, head 70°',()=>{
+  let seed=11;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647)*2-1;
+  const rq=n=>new pc.Quat().setFromMat4(new pc.Mat4().set(Array.from(restWorld.subarray(base.node(n)*16,base.node(n)*16+16))));
+  for(let k=0;k<300;k++){
+    const t=k%3?bodyTargets({drop:Math.abs(rnd())*1.2}):overhead(null,'flow');t.mode=k%2?'boxing':'flow';
+    t.headRotation=qa(new pc.Quat().setFromEulerAngles(rnd()*180,rnd()*180,rnd()*180));
+    for(const side of [t.left,t.right]){side.handRotation=qa(new pc.Quat().setFromEulerAngles(rnd()*180,rnd()*180,rnd()*180));side.hand=side.shoulder.map((v,i)=>v+rnd()*1.3);}
+    const r=retargetStandardRig(base.rig,base.inverse,t);
+    for(const p of ['Left','Right']){
+      const delta=n=>posed(base,r,n).q.clone().mul(rq(n).invert()),F=delta(p+'ForeArm'),H=delta(p+'Hand'),axis=V(restPos(p+'Wrist')).sub(V(restPos(p+'ForeArm'))).normalize();
+      assert.ok(deg(F.transformVector(axis,new pc.Vec3()),H.transformVector(axis,new pc.Vec3()))<=60.05,'wrist swing');
+      const rel=F.clone().invert().mul(H);let roll=Math.abs(2*Math.atan2(rel.x*axis.x+rel.y*axis.y+rel.z*axis.z,rel.w))*180/Math.PI;if(roll>180)roll=360-roll;assert.ok(roll<=100.05,`roll ${roll}`);
+      assert.ok(flex(r,p+'Arm',p+'ForeArm',p+'Wrist')<=150.05);assert.ok(flex(r,p+'UpLeg',p+'Leg',p+'Foot')<=140.05);
+    }
+    const sp=posed(base,r,'Spine2').q,hd=posed(base,r,'Head').q;assert.ok(qdeg(sp,hd)<=70.05,'head vs chest');
+  }
 });
 test('deterministic 500-pose sweep incl. degenerate/unreachable targets stays finite, unit and unstretched',()=>{
   let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647)*2-1;
@@ -153,4 +218,4 @@ test('standardSkinPalette backward compatible: clip name, null, override object 
   for(const bad of ['flow',{rotations:{999:[0,0,0,1]}},{rotations:{[arm]:[0,0,1]}},{rotations:null},{}])assert.throws(()=>standardSkinPalette(base.rig,base.inverse,bad),/ghost_body_pose_invalid/);
   delete base.rig.clips.Flow;
 });
-console.log(JSON.stringify({result:'PASS',cases,evidenceLevel:'source-only',checks:'R6 contract rest; rest identity; uniform scale/placement; overhead reach+direction; hand-delta follow; twist/elbow split; hand convention; head; knee; yaw; permuted names; missing optional joints; rejects; palette compat'}));
+console.log(JSON.stringify({result:'PASS',cases,evidenceLevel:'source-only',checks:'R6 contract rest; body-mode proportions/standing knee/crouch/lean limit; guard elbows; anatomical poles; joint limits; rest identity; uniform scale/placement; overhead reach+direction; hand-delta follow; twist/elbow split; hand convention; head; knee; yaw; permuted names; missing optional joints; rejects; palette compat'}));

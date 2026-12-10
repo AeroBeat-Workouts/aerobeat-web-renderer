@@ -11,34 +11,41 @@ import * as pc from 'playcanvas';
  * chain rests at +X while the rig faces -Z (the viewer's left), but GhostActor's
  * `left_wrist` side is at -X. The caller chooses the pairing.
  * @typedef {{
- *   shoulder:number[],   // `*Arm` joint (upper-arm root); aims `*Shoulder` (clavicle)
- *   elbow:number[],      // bend hint (pole) for the arm; the elbow uses rig lengths
+ *   shoulder:number[],   // `*Arm` joint (upper-arm root); aims `*Shoulder` (clavicle); unused in body mode
+ *   elbow:number[],      // accepted, unused: the elbow uses an anatomical pole and rig lengths
  *   hand:number[],       // `*Hand` joint target (grip point)
  *   handRotation:number[]|null, // equipment world quaternion [x,y,z,w]; null = hand rigid on forearm
  *   hip:number[],        // informational; the rig hip follows Hips + yaw
- *   knee:number[],       // bend hint (pole) for the leg; the knee uses rig lengths
- *   ankle:number[],      // `*Foot` joint target
- *   toe?:number[]        // optional `*ToeBase` joint target; else the foot keeps rest pitch + body yaw
+ *   knee:number[],       // accepted, unused: the knee uses an anatomical pole and rig lengths
+ *   ankle:number[],      // `*Foot` joint target; body mode keeps only its stance offset from `pelvis`
+ *   toe?:number[]        // optional `*ToeBase` target (legacy mode only); else the foot is flat + body yaw
  * }} RetargetSide
  */
 /**
  * Exact `targets` shape for {@link retargetStandardRig}. All points root-local WU.
  * @typedef {{
  *   mode?:'flow'|'boxing', // hand-quaternion convention; default 'flow'
- *   pelvis:number[],       // `Hips` joint (placement)
+ *   pelvis:number[],       // legacy mode: `Hips` joint (placement). Body mode: stance origin for ankles
  *   yaw:number,            // body yaw, radians about +Y; 0 faces -Z. Twist for Hips/spine/legs/feet
- *   chest:number[],        // `Spine2` joint; aimed at by `Spine`, `Spine1`
- *   neckBase:number[],     // `Neck` joint; aimed at by `Spine2`
- *   head:number[],         // `Head` joint (skull base); aimed at by `Neck`
+ *   chest:number[],        // legacy mode: `Spine2` joint, aimed at by `Spine`, `Spine1`
+ *   neckBase:number[],     // legacy mode: `Neck` joint, aimed at by `Spine2`. Body mode: pelvis→neckBase is the lean hint
+ *   head:number[],         // legacy mode: `Head` joint. Body mode: recorded eye point
  *   headRotation:number[], // head world quaternion [x,y,z,w]; identity = rest
+ *   eyeHeight?:number,     // recorded standing eye height (WU). With floorY selects body mode
+ *   floorY?:number,        // root-local floor height (WU). With eyeHeight selects body mode
  *   left:RetargetSide, right:RetargetSide
  * }} RetargetTargets
  */
 /** @typedef {{rotations:Record<number,number[]>,rootTranslation:number[],scale:number}} RetargetPose */
 
 const UP=new pc.Vec3(0,1,0),FRONT=new pc.Vec3(0,0,-1),BACK=new pc.Vec3(0,0,1),EPS=1e-6;
+const DEG=Math.PI/180;
 // A scale outside this range means a broken solve, not a smaller/larger athlete.
 export const retargetScaleLimits=Object.freeze({min:.5,max:2});
+/** Anatomical limits (degrees). A clamp may leave a truthful gap to a target; bones never stretch.
+ * Min flex keeps an unreachable target from locking a limb straight (soft extension).
+ * standingKnee: knee flex the body-mode scale reserves at recorded standing eye height. */
+export const retargetLimits=Object.freeze({elbowFlex:150,kneeFlex:140,elbowMinFlex:10,kneeMinFlex:5,wristSwing:60,forearmRoll:100,headFromChest:70,trunkLean:25,standingKnee:16});
 
 /** @param {number[]} p */
 const vec=p=>new pc.Vec3(p[0],p[1],p[2]);
@@ -57,15 +64,24 @@ function align(a,b,sa,sb){
   from.normalize();to.normalize();
   return axisAngle(n,Math.atan2(new pc.Vec3().cross(from,to).dot(n),from.dot(to))).mul(q);
 }
-/** Two-bone solve from a toward t with fixed lengths; bend toward pole. Never stretches.
- * @param {pc.Vec3} a @param {pc.Vec3} t @param {pc.Vec3} pole @param {pc.Vec3} fallback @param {number} l1 @param {number} l2 */
-function twoBone(a,t,pole,fallback,l1,l2){
+/** Two-bone solve from a toward t with fixed lengths. The middle joint points along
+ * poleDir (perpendicular part). Reach clamps to [maxFlex fold, minFlex extension]:
+ * never stretches, never locks straight, never folds past maxFlex.
+ * @param {pc.Vec3} a @param {pc.Vec3} t @param {pc.Vec3} poleDir @param {number} l1 @param {number} l2 @param {number} maxFlex radians @param {number} minFlex radians
+ * @returns {{mid:pc.Vec3,end:pc.Vec3,bend:pc.Vec3}} */
+function twoBone(a,t,poleDir,l1,l2,maxFlex,minFlex){
   const d=t.clone().sub(a),dist=d.length(),dir=dist>EPS?d.mulScalar(1/dist):new pc.Vec3(0,-1,0);
-  const reach=Math.min(l1+l2-1e-6,Math.max(Math.abs(l1-l2)+1e-6,dist)),x=(l1*l1-l2*l2+reach*reach)/(2*reach);
-  let bend=perp(pole.clone().sub(a),dir);
-  if(bend.length()<EPS)bend=perp(fallback,dir);
+  const span=(/** @type {number} */f)=>Math.sqrt(Math.max(0,l1*l1+l2*l2+2*l1*l2*Math.cos(f))),fold=span(maxFlex);
+  const reach=Math.min(span(minFlex)-1e-6,Math.max(fold+1e-6,Math.abs(l1-l2)+1e-6,dist)),x=(l1*l1-l2*l2+reach*reach)/(2*reach);
+  let bend=perp(poleDir,dir);
   if(bend.length()<EPS)bend=perp(Math.abs(dir.y)<.9?UP:BACK,dir);
-  return a.clone().add(dir.mulScalar(x)).add(bend.normalize().mulScalar(Math.sqrt(Math.max(0,l1*l1-x*x))));
+  bend.normalize();
+  return {mid:a.clone().add(dir.clone().mulScalar(x)).add(bend.clone().mulScalar(Math.sqrt(Math.max(0,l1*l1-x*x)))),end:a.clone().add(dir.clone().mulScalar(reach)),bend};
+}
+/** Same rotation with its angle limited to max radians (shortest form). @param {pc.Quat} q @param {number} max */
+function limitAngle(q,max){
+  const r=q.w<0?new pc.Quat(-q.x,-q.y,-q.z,-q.w):q.clone(),angle=2*Math.acos(Math.min(1,r.w));
+  return angle>max?new pc.Quat().slerp(new pc.Quat(),r,max/angle):r;
 }
 
 /** @typedef {{byName:Map<string,number>,lt:pc.Vec3[],lr:pc.Quat[],rp:pc.Vec3[],rq:pc.Quat[]}} Rest */
@@ -113,16 +129,32 @@ const unit=q=>{const r=new pc.Quat(q[0],q[1],q[2],q[3]);if(Math.abs(r.length()-1
  * placement: root-local point = rootTranslation + scale × palette-space point.
  * Apply placement once on the body entity (local position + uniform scale),
  * never inside the palette. Joints are found by name; missing optional joints
- * (Shoulder, Spine1/2, twists, Elbow helpers, Wrist, ToeBase) are tolerated.
+ * (Shoulder, Spine1/2, Neck, twists, Elbow helpers, Wrist, ToeBase) are tolerated.
  * Rigs without `Hips` or `Head` return the unplaced rest pose (empty rotations).
- * Method: scale = |pelvis→head| / rest |Hips→Head| (clamped). Top-down, every
- * mapped bone's world rotation swings its rest bone direction onto the target
- * direction. Twist references: body yaw (Hips, spine, neck, clavicles, thighs,
- * feet); the bend plane (upper arm/thigh, rest bend front/back); the parent
- * (forearm/shin hinge). Head = headRotation. Wrist/Hand = handRotation ×
- * correction; ForeArmTwist takes half of the forearm→hand roll; Elbow helpers
- * take half the elbow bend. Arms/legs use a fixed-length two-bone solve
- * toward the hand/ankle with the supplied elbow/knee as bend hint.
+ *
+ * Body mode (both `eyeHeight` and `floorY` given) uses the rig's own proportions:
+ * - restEye = rest Head joint Y + half the head (estimated as 0.75 × rest
+ *   Neck→Head joint distance; R6: 0.165 vs its authored 0.34 head bone). The rest
+ *   floor is Y = 0 (contract floorY).
+ * - scale = eyeHeight / standing eye (rest units), clamped. Standing eye = rest
+ *   ankle height + the hip rise of a leg bent `standingKnee` at the inferred stance
+ *   width/stagger + the leaned rigid trunk + the eye offset. A recorded standing eye
+ *   height therefore yields a light athletic knee bend; a lower head bends further.
+ * - The trunk (Hips..Head) is rigid at rest shape, tilted by the pelvis→neckBase
+ *   lean hint (≤ trunkLean) and body yaw. Head joint = recorded eye point minus the
+ *   head-rotated eye offset; pelvis follows from the rigid trunk.
+ * - Ankle targets: floorY + scale × rest ankle height, at the inferred stance offset
+ *   (side.ankle − pelvis, horizontal) from the placed pelvis. Feet stay flat + yaw.
+ * Without them (legacy mode): scale = |pelvis→head| / rest |Hips→Head|, Hips at
+ * pelvis, spine/neck/clavicles aim at chest/neckBase/head/shoulder.
+ *
+ * Both modes: Head = headRotation, limited to headFromChest relative to Spine2.
+ * Arms/legs: fixed-length two-bone solve toward the wrist/ankle target with
+ * anatomical poles (elbow: down, slightly back and out in the trunk frame, blending
+ * to out/back for reaches well above the shoulder; knee: forward, slightly out,
+ * tracking the toes) and flex limits (min flex = soft extension, never locked). Wrist/Hand = handRotation × correction, split into swing
+ * (≤ wristSwing from the forearm axis) and roll (≤ ±forearmRoll); ForeArmTwist takes
+ * half the roll. Elbow helpers take half the elbow bend.
  * @param {StandardRig} rig
  * @param {Float32Array} inverseBind Call-site parity with standardSkinPalette; unused
  *   (rest comes from the hierarchy, which the importer proves matches the binds).
@@ -131,21 +163,63 @@ const unit=q=>{const r=new pc.Quat(q[0],q[1],q[2],q[3]);if(Math.abs(r.length()-1
  */
 export function retargetStandardRig(rig,inverseBind,targets){
   void inverseBind;
-  const sides=[targets?.left,targets?.right];
-  if(!targets||!['flow','boxing',undefined].includes(targets.mode)||!Number.isFinite(targets.yaw)||!finite(targets.headRotation,4)||![targets.pelvis,targets.chest,targets.neckBase,targets.head].every(p=>finite(p))||!sides.every(s=>s&&[s.shoulder,s.elbow,s.hand,s.hip,s.knee,s.ankle].every(p=>finite(p))&&(s.toe===undefined||finite(s.toe))&&(s.handRotation===null||finite(s.handRotation,4))))throw fail();
+  const sides=[targets?.left,targets?.right],optional=(/** @type {unknown} */v,/** @type {boolean} */positive)=>v===undefined||(typeof v==='number'&&Number.isFinite(v)&&(!positive||v>0));
+  if(!targets||!['flow','boxing',undefined].includes(targets.mode)||!Number.isFinite(targets.yaw)||!finite(targets.headRotation,4)||!optional(targets.eyeHeight,true)||!optional(targets.floorY,false)||![targets.pelvis,targets.chest,targets.neckBase,targets.head].every(p=>finite(p))||!sides.every(s=>s&&[s.shoulder,s.elbow,s.hand,s.hip,s.knee,s.ankle].every(p=>finite(p))&&(s.toe===undefined||finite(s.toe))&&(s.handRotation===null||finite(s.handRotation,4))))throw fail();
   const rest=restOf(rig),{lt,lr,rp,rq}=rest,mode=targets.mode??'flow';
   /** @param {string} name */
   const node=name=>rest.byName.get(name)??-1;
-  const hips=node('Hips'),head=node('Head');
+  const hips=node('Hips'),head=node('Head'),neck=node('Neck'),spine2=node('Spine2');
   // Not a humanoid standard rig (e.g. synthetic chains): keep the unplaced rest pose.
   if(hips<0||head<0)return {rotations:{},rootTranslation:[0,0,0],scale:1};
-  const span=vec(targets.head).distance(vec(targets.pelvis))/rp[head].distance(rp[hips]);
-  const scale=Math.min(retargetScaleLimits.max,Math.max(retargetScaleLimits.min,Number.isFinite(span)?span:1));
-  const root=vec(targets.pelvis).sub(rp[hips].clone().mulScalar(scale));
+  const clampScale=(/** @type {number} */v)=>Math.min(retargetScaleLimits.max,Math.max(retargetScaleLimits.min,Number.isFinite(v)?v:1));
+  const yawQ=axisAngle(UP,targets.yaw),headIn=unit(targets.headRotation),restTrunk=rp[head].clone().sub(rp[hips]);
+  /** Head world delta limited relative to the chest delta. @param {pc.Quat} chestQ */
+  const limitHead=chestQ=>chestQ.clone().mul(limitAngle(chestQ.clone().invert().mul(headIn),retargetLimits.headFromChest*DEG));
+  const body=targets.eyeHeight!==undefined&&targets.floorY!==undefined;
+  /** @param {string} prefix @param {string} name */
+  const sideNode=(prefix,name)=>node(prefix+name);
+  /** Outward sign of a side in rest (+1 = +X). @param {string} prefix */
+  const outSign=prefix=>{const n=[sideNode(prefix,'Arm'),sideNode(prefix,'UpLeg')].find(k=>k>=0)??-1;return n<0?(prefix==='Left'?1:-1):Math.sign(rp[n].x-rp[hips].x)||1;};
+
+  let scale=1,root=new pc.Vec3(),bodyQ=yawQ;
+  /** @type {Map<string,pc.Vec3>} */ const ankles=new Map();
+  if(body){
+    const E=/** @type {number} */(targets.eyeHeight),floor=/** @type {number} */(targets.floorY);
+    const eyeOff=neck>=0?.75*rp[head].distance(rp[neck]):.055*rp[head].y,restEye=rp[head].y+eyeOff;
+    // Lean hint, limited; rigid trunk = lean × yaw.
+    const hint=vec(targets.neckBase).sub(vec(targets.pelvis));
+    let lean=new pc.Quat();
+    if(hint.length()>EPS){const u=hint.normalize(),tilt=Math.acos(Math.min(1,Math.max(-1,u.y)));lean=limitAngle(arc(UP,u),Math.min(tilt,retargetLimits.trunkLean*DEG));}
+    bodyQ=lean.clone().mul(yawQ);
+    // Stance offsets (horizontal, WU) from the inferred pelvis.
+    /** @type {Map<string,pc.Vec3>} */ const stance=new Map();
+    for(const [prefix,side] of /** @type {[string,RetargetSide][]} */([['Left',targets.left],['Right',targets.right]])){const o=vec(side.ankle).sub(vec(targets.pelvis));o.y=0;stance.set(prefix,o);}
+    // Standing height in rest units = ankle + bent-leg rise + leaned trunk + eye offset.
+    // The stance width depends on scale, so iterate a few times (converges fast).
+    const trunkRise=bodyQ.transformVector(restTrunk,new pc.Vec3()).y;
+    scale=clampScale(E/restEye);
+    for(let pass=0;pass<4;pass++){
+      let hipY=rp[hips].y;
+      for(const prefix of ['Left','Right']){
+        const up=sideNode(prefix,'UpLeg'),knee=sideNode(prefix,'Leg'),foot=sideNode(prefix,'Foot');if(up<0||knee<0||foot<0)continue;
+        const l1=rp[knee].distance(rp[up]),l2=rp[foot].distance(rp[knee]),hip=bodyQ.transformVector(rp[up].clone().sub(rp[hips]),new pc.Vec3());
+        const flat=hip.clone();flat.y=0;
+        const h=/** @type {pc.Vec3} */(stance.get(prefix)).clone().mulScalar(1/scale).sub(flat).length(),reach=Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(retargetLimits.standingKnee*DEG));
+        hipY=Math.min(hipY,rp[foot].y+Math.sqrt(Math.max(0,reach*reach-h*h))-hip.y);
+      }
+      scale=clampScale(E/Math.max(.5*restEye,hipY+trunkRise+eyeOff));
+    }
+    const headQ=limitHead(bodyQ),headJoint=vec(targets.head).sub(headQ.transformVector(new pc.Vec3(0,eyeOff*scale,0),new pc.Vec3()));
+    const pelvis=headJoint.clone().sub(bodyQ.transformVector(restTrunk,new pc.Vec3()).mulScalar(scale));
+    root=pelvis.clone().sub(rp[hips].clone().mulScalar(scale));
+    for(const prefix of ['Left','Right']){const foot=sideNode(prefix,'Foot');if(foot<0)continue;const a=pelvis.clone().add(/** @type {pc.Vec3} */(stance.get(prefix)));a.y=floor+rp[foot].y*scale;ankles.set(prefix,a);}
+  }else{
+    scale=clampScale(vec(targets.head).distance(vec(targets.pelvis))/restTrunk.length());
+    root=vec(targets.pelvis).sub(rp[hips].clone().mulScalar(scale));
+  }
   // Solve in palette space: targets go through the inverse rigid placement.
-  /** @param {number[]} p */
-  const model=p=>vec(p).sub(root).mulScalar(1/scale);
-  const yawQ=axisAngle(UP,targets.yaw);
+  /** @param {number[]|pc.Vec3} p */
+  const model=p=>(Array.isArray(p)?vec(p):p.clone()).sub(root).mulScalar(1/scale);
 
   /** @type {(pc.Quat|null)[]} */ const wq=rig.parents.map(()=>null);
   /** @type {pc.Vec3[]} */ const wp=[];
@@ -171,55 +245,87 @@ export function retargetStandardRig(rig,inverseBind,targets){
   /** Register a rule when the bone and its first present end joint exist.
    * @param {string} bone @param {string[]} ends @param {(i:number,end:number)=>pc.Quat} rule */
   const add=(bone,ends,rule)=>{const i=node(bone),end=ends.map(node).find(n=>n>=0)??-1;if(i>=0&&end>=0)rules.set(i,n=>rule(n,end));};
-  /** Fixed-length limb: upper aims at the solved middle joint (rolled into the bend
-   * plane), lower hinges from upper toward the end target.
-   * @param {string} upper @param {string} lower @param {string[]} ends @param {pc.Vec3} target @param {pc.Vec3} pole @param {pc.Vec3} restBend */
-  const limb=(upper,lower,ends,target,pole,restBend)=>{
+  /** Fixed-length limb: upper aims at the solved middle joint, rolled so its rest
+   * bend side (restBend, the side the distal bone folds toward) faces away from the
+   * pole; lower hinges from upper to the solved (flex-limited) end point.
+   * @param {string} upper @param {string} lower @param {string[]} ends @param {()=>pc.Vec3} target
+   * @param {(start:pc.Vec3)=>pc.Vec3} pole Direction the middle joint points. @param {pc.Vec3} restBend @param {number} maxFlex degrees @param {number} minFlex degrees */
+  const limb=(upper,lower,ends,target,pole,restBend,maxFlex,minFlex)=>{
     const mid=node(lower);if(mid<0)return;
+    /** @type {pc.Vec3|null} */ let solvedEnd=null;
     add(upper,[lower],(i)=>{
-      const end=ends.map(node).find(n=>n>=0)??-1;if(end<0)return aim(i,mid,pole,yawQ);
-      const bendRef=yawQ.transformVector(restBend,new pc.Vec3());
-      const m=twoBone(wp[i],target,pole,bendRef.clone().mulScalar(-1),rp[mid].distance(rp[i]),rp[end].distance(rp[mid])),u=m.clone().sub(wp[i]);
-      const s=perp(target.clone().sub(m),u.clone().normalize());
-      return align(rp[mid].clone().sub(rp[i]),u,restBend,s.length()>1e-4*u.length()?s:bendRef);
+      const end=ends.map(node).find(n=>n>=0)??-1;if(end<0)return aim(i,mid,target(),yawQ);
+      const l1=rp[mid].distance(rp[i]),l2=rp[end].distance(rp[mid]),r=twoBone(wp[i],target(),pole(wp[i]),l1,l2,maxFlex*DEG,minFlex*DEG),u=r.mid.clone().sub(wp[i]);
+      solvedEnd=r.end;
+      return align(rp[mid].clone().sub(rp[i]),u,restBend,perp(r.bend.clone().mulScalar(-1),u.clone().normalize()));
     });
-    add(lower,ends,(i,end)=>aim(i,end,target,delta(rig.parents[i])));
+    add(lower,ends,(i,end)=>aim(i,end,solvedEnd??target(),delta(rig.parents[i])));
   };
 
-  rules.set(hips,()=>yawQ.clone());
-  const chest=model(targets.chest);
-  add('Spine',['Spine1','Spine2','Neck'],(i,end)=>aim(i,end,chest,yawQ));
-  add('Spine1',['Spine2','Neck'],(i,end)=>aim(i,end,chest,yawQ));
-  add('Spine2',['Neck'],(i,end)=>aim(i,end,model(targets.neckBase),yawQ));
-  add('Neck',['Head'],(i,end)=>aim(i,end,model(targets.head),yawQ));
-  const headQ=unit(targets.headRotation);rules.set(head,()=>headQ.clone());
+  if(body){
+    // Rigid trunk: only Hips rotates; Spine..Neck and clavicles keep rest locals.
+    rules.set(hips,()=>bodyQ.clone());
+  }else{
+    rules.set(hips,()=>yawQ.clone());
+    const chest=model(targets.chest);
+    add('Spine',['Spine1','Spine2','Neck'],(i,end)=>aim(i,end,chest,yawQ));
+    add('Spine1',['Spine2','Neck'],(i,end)=>aim(i,end,chest,yawQ));
+    add('Spine2',['Neck'],(i,end)=>aim(i,end,model(targets.neckBase),yawQ));
+    add('Neck',['Head'],(i,end)=>aim(i,end,model(targets.head),yawQ));
+  }
+  rules.set(head,()=>limitHead(delta(spine2>=0?spine2:rig.parents[head])));
 
+  /** Second-pass wrist re-aim after the hand limits are known. @type {(()=>void)[]} */ const reaim=[];
   for(const [prefix,side] of /** @type {[string,RetargetSide][]} */([['Left',targets.left],['Right',targets.right]])){
     /** @param {string} name */
-    const n=name=>node(prefix+name);
+    const n=name=>sideNode(prefix,name),o=outSign(prefix);
     const fore=n('ForeArm'),wrist=n('Wrist'),hand=n('Hand'),handTarget=model(side.hand);
     const handQ=side.handRotation&&hand>=0&&fore>=0?unit(side.handRotation).mul(handCorrection(mode,rp[hand].clone().sub(rp[fore]))):null;
     // The forearm ends at Wrist; aim it so the rotated Wrist→Hand offset lands Hand on target.
-    const wristTarget=handQ&&wrist>=0?handTarget.clone().sub(handQ.transformVector(rp[hand].clone().sub(rp[wrist]),new pc.Vec3())):handTarget;
-    add(prefix+'Shoulder',[prefix+'Arm'],(i,end)=>aim(i,end,model(side.shoulder),yawQ));
-    // Without a hand rotation the hand stays rigid and collinear, so aim the Hand joint itself.
-    limb(prefix+'Arm',prefix+'ForeArm',handQ?[prefix+'Wrist',prefix+'Hand']:[prefix+'Hand',prefix+'Wrist'],wristTarget,model(side.elbow),FRONT);
+    // Pass 1 uses the unlimited hand rotation; pass 2 re-aims with the limited one.
+    /** @param {pc.Quat} q */
+    const wristFor=q=>wrist>=0?handTarget.clone().sub(q.transformVector(rp[hand].clone().sub(rp[wrist]),new pc.Vec3())):handTarget.clone();
+    let wristTarget=handQ?wristFor(handQ):handTarget;
+    if(!body)add(prefix+'Shoulder',[prefix+'Arm'],(i,end)=>aim(i,end,model(side.shoulder),yawQ));
+    // Elbow points down, slightly back and out in the trunk frame; reaches well above the
+    // shoulder (0.4→0.8 arm lengths) blend it to out/back. A guard at the chin stays down.
+    const trunk=()=>body?bodyQ:yawQ,armEnd=[wrist,hand].find(k=>k>=0)??-1,armLength=armEnd>=0&&n('Arm')>=0?rp[armEnd].distance(rp[n('Arm')]):1;
+    const elbowPole=(/** @type {pc.Vec3} */start)=>{
+      const q=trunk(),rise=wristTarget.clone().sub(start).dot(q.transformVector(UP,new pc.Vec3()))/armLength,w=Math.min(1,Math.max(0,(rise-.4)/.4));
+      const down=q.transformVector(new pc.Vec3(o*.35,-1,.35),new pc.Vec3()).normalize(),out=q.transformVector(new pc.Vec3(o,0,.3),new pc.Vec3()).normalize();
+      return down.mulScalar(1-w).add(out.mulScalar(w));
+    };
+    limb(prefix+'Arm',prefix+'ForeArm',handQ?[prefix+'Wrist',prefix+'Hand']:[prefix+'Hand',prefix+'Wrist'],()=>wristTarget,elbowPole,FRONT,retargetLimits.elbowFlex,retargetLimits.elbowMinFlex);
     if(handQ){
-      // Half of the forearm→hand roll about the forearm axis goes to the twist bone.
-      add(prefix+'ForeArmTwist',[prefix+'Wrist',prefix+'Hand'],(i,end)=>{
-        const base=delta(fore),r=base.clone().invert().mul(handQ),axis=rp[end].clone().sub(rp[fore]).normalize();
-        let angle=2*Math.atan2(r.x*axis.x+r.y*axis.y+r.z*axis.z,r.w);
-        if(angle>Math.PI)angle-=2*Math.PI;else if(angle<-Math.PI)angle+=2*Math.PI;
-        return base.mul(axisAngle(axis,angle/2));
-      });
-      for(const k of [wrist,hand])if(k>=0)rules.set(k,()=>handQ.clone());
+      const axisEnd=[wrist,hand].find(k=>k>=0)??hand,axis=rp[axisEnd].clone().sub(rp[fore]).normalize();
+      /** @type {{hand:pc.Quat,twist:pc.Quat}|null} */ let solved=null;
+      // Forearm-relative hand rotation = swing × roll about the rest forearm axis; both limited.
+      const limited=()=>{
+        if(solved)return solved;
+        const F=delta(fore),rel=F.clone().invert().mul(handQ),dot=rel.x*axis.x+rel.y*axis.y+rel.z*axis.z;
+        let angle=2*Math.atan2(dot,rel.w);if(angle>Math.PI)angle-=2*Math.PI;else if(angle<-Math.PI)angle+=2*Math.PI;
+        const twist=axisAngle(axis,angle),swing=rel.clone().mul(twist.clone().invert());
+        const roll=Math.max(-retargetLimits.forearmRoll*DEG,Math.min(retargetLimits.forearmRoll*DEG,angle));
+        solved={hand:F.clone().mul(limitAngle(swing,retargetLimits.wristSwing*DEG)).mul(axisAngle(axis,roll)),twist:F.clone().mul(axisAngle(axis,roll/2))};
+        return solved;
+      };
+      // Half of the limited roll goes to the twist bone.
+      add(prefix+'ForeArmTwist',[prefix+'Wrist',prefix+'Hand'],()=>limited().twist.clone());
+      for(const k of [wrist,hand])if(k>=0)rules.set(k,()=>limited().hand.clone());
+      reaim.push(()=>{wristTarget=wristFor(limited().hand);solved=null;});
     }
     if(fore>=0)add(prefix+'Elbow',[prefix+'Elbow'],i=>new pc.Quat().slerp(delta(rig.parents[i]),delta(fore),.5));
-    limb(prefix+'UpLeg',prefix+'Leg',[prefix+'Foot'],model(side.ankle),model(side.knee),BACK);
+    // Knee points forward and slightly out (tracks the toes).
+    const kneePole=()=>yawQ.transformVector(new pc.Vec3(o*.25,0,-1),new pc.Vec3()).normalize();
+    const ankle=ankles.get(prefix);
+    const ankleTarget=ankle?model(ankle):model(side.ankle);
+    limb(prefix+'UpLeg',prefix+'Leg',[prefix+'Foot'],()=>ankleTarget,kneePole,BACK,retargetLimits.kneeFlex,retargetLimits.kneeMinFlex);
     const foot=n('Foot'),toe=side.toe,toeNode=n('ToeBase');
-    if(foot>=0)rules.set(foot,toe&&toeNode>=0?i=>aim(i,toeNode,model(toe),yawQ):()=>yawQ.clone());
+    if(foot>=0)rules.set(foot,!body&&toe&&toeNode>=0?i=>aim(i,toeNode,model(toe),yawQ):()=>yawQ.clone());
   }
 
+  // Limited wrists move the Hand off the forearm line; re-aim the forearm a few times (fixed point, converges to <1 mm).
+  for(let pass=0;pass<4&&reaim.length;pass++){for(const i of rules.keys())world(i);for(const f of reaim)f();wq.fill(null);wp.length=0;}
   /** @type {Record<number,number[]>} */ const rotations={};
   for(const i of rules.keys()){
     const p=rig.parents[i],local=(p<0?new pc.Quat():world(p).clone().invert()).mul(world(i)).normalize();

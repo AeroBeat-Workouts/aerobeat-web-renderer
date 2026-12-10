@@ -153,8 +153,10 @@ export class GhostActor {
     if(this.floorY===null)this.floorY=y-rig.eyeHeight;
     // Root-local joint targets from this same solve; the standard rig retargets onto them.
     /** Contract-005 rests Left* at +X facing -Z, so recorded left_wrist (-X) drives the -X chain.
-     * @type {{mode:'flow'|'boxing',pelvis:number[],yaw:number,chest:number[],neckBase:number[],head:number[],headRotation:number[],left:Record<string,number[]|null>,right:Record<string,number[]|null>}} */
-    const rigTargets={mode:frame.mode,pelvis,yaw,chest,neckBase:headBase,head:[x,y,z],headRotation:[headQ.x,headQ.y,headQ.z,headQ.w],left:{},right:{}};
+     * Recorded eye height + the held root-local floor select rig-proportioned body placement
+     * (legacy pelvis/chest/neck become stance and lean hints only).
+     * @type {{mode:'flow'|'boxing',pelvis:number[],yaw:number,chest:number[],neckBase:number[],head:number[],headRotation:number[],eyeHeight:number,floorY:number,left:Record<string,number[]|null>,right:Record<string,number[]|null>}} */
+    const rigTargets={mode:frame.mode,pelvis,yaw,chest,neckBase:headBase,head:[x,y,z],headRotation:[headQ.x,headQ.y,headQ.z,headQ.w],eyeHeight:rig.eyeHeight,floorY:this.floorY,left:{},right:{}};
     const lengths={upper:rig.armLength*.58/1.13,lower:rig.armLength*.55/1.13};
     for(let side=0;side<2;side++){
       const sign=side===0?-1:1,stagger=boxing?(sign===lead?-.22:.22)*s:0;

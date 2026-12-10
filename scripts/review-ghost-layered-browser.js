@@ -4,7 +4,9 @@
 // Quest 2 session. Writes a page video plus stills. Renderer-owner evidence only,
 // not assembly Play, physical headset or art acceptance.
 // Env: AEROBEAT_BROWSER (executable), AEROBEAT_IWER (iwer.min.js),
-//      AEROBEAT_GHOST_OUT (output dir), AEROBEAT_GHOST_FIXTURES (fixture dir).
+//      AEROBEAT_GHOST_OUT (output dir), AEROBEAT_GHOST_FIXTURES (fixture dir),
+//      AEROBEAT_GHOST_BASE (base GLB filename, default base.glb),
+//      AEROBEAT_GHOST_GARMENTS (comma list of garment slots, default shirt,shorts,shoes; empty = none).
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile,readdir,rename} from 'node:fs/promises';
@@ -15,6 +17,9 @@ const root=process.cwd(),out=resolve(process.env.AEROBEAT_GHOST_OUT??join(root,'
 const fixtures=resolve(process.env.AEROBEAT_GHOST_FIXTURES??join(root,'test/fixtures/ghost-layered'));
 const iwer=await readFile(process.env.AEROBEAT_IWER??resolve(root,'../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js'),'utf8');
 const seconds=Number(process.env.AEROBEAT_GHOST_SECONDS??10);
+const baseFile=process.env.AEROBEAT_GHOST_BASE||'base.glb';
+const garments=(process.env.AEROBEAT_GHOST_GARMENTS??'shirt,shorts,shoes').split(',').map(s=>s.trim()).filter(Boolean);
+const expectedDraws=1+garments.length,expectedMaps=3*(1+garments.length);
 await mkdir(out,{recursive:true});
 const server=createServer(async(req,res)=>{
   try{
@@ -40,7 +45,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.addInitScript({content:iwer+`;(()=>{const d=new IWER.XRDevice(IWER.metaQuest2);d.installRuntime({forceInstall:true});d.position.set(0,1.6,0);d.quaternion.set(0,0,0,1);window.__xrDevice=d;})();`});
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  const setup=await page.evaluate(async({W,H})=>{
+  const setup=await page.evaluate(async({W,H,baseFile,garments})=>{
     const {createAeroPlayCanvasRenderer}=await import('/src/index.js');
     const get=async p=>new Uint8Array(await (await fetch(p)).arrayBuffer());
     const recordings={flow:await (await fetch('/fixtures/recording-xr-flow.json')).json(),boxing:await (await fetch('/fixtures/recording-xr-boxing.json')).json()};
@@ -62,7 +67,7 @@ try{
     t.applyFrame=applyFrame;
     // First stage a frame so the actor allocates, then install the layered body.
     applyFrame();
-    const report=actor.setLayeredBody(await get('/fixtures/base.glb'),await Promise.all(['shirt','shorts','shoes'].map(s=>get(`/fixtures/${s}.glb`))));
+    const report=actor.setLayeredBody(await get(`/fixtures/${baseFile}`),await Promise.all(garments.map(s=>get(`/fixtures/${s}.glb`))));
     actor.setStyle('textured');
     t.mapsDecoded=await actor.body.mapsReady;
     applyFrame();
@@ -81,10 +86,10 @@ try{
         .then(()=>{t.started=true;},e=>{t.startError=e.message;});
     };
     return {report,mapsDecoded:t.mapsDecoded,describe:r.describe().ghost};
-  },{W,H});
+  },{W,H,baseFile,garments});
   console.log(JSON.stringify(setup));
-  assert.equal(setup.describe.style,'textured');assert.ok(setup.mapsDecoded>=12,'all 12 embedded maps decoded on the real GPU path');
-  assert.ok(setup.describe.bodyDrawCalls<=4);
+  assert.equal(setup.describe.style,'textured');assert.ok(setup.mapsDecoded>=expectedMaps,`all ${expectedMaps} embedded maps decoded on the real GPU path`);
+  assert.ok(setup.describe.bodyDrawCalls<=expectedDraws);
   const results={setup,flat:{},xr:{},errors};
   for(const mode of ['flow','boxing']){
     await page.evaluate(async mode=>{const t=window.layered;t.mode=mode;t.index=0;t.applyFrame();t.focus();t.applyFrame();t.playing=true;t.loop();},mode);
@@ -109,7 +114,7 @@ try{
   const video=page.video();await context.close();
   const path=await video.path();await rename(path,join(out,'layered-recorded-motion.webm'));
   await writeFile(join(out,'results.json'),JSON.stringify(results,null,2));
-  for(const k of ['flow','boxing']){assert.equal(results.xr[k].active,true);assert.ok(results.xr[k].ghost.bodyDrawCalls===4);}
+  for(const k of ['flow','boxing']){assert.equal(results.xr[k].active,true);assert.ok(results.xr[k].ghost.bodyDrawCalls===expectedDraws);}
   assert.deepEqual(errors,[]);
   console.log('Layered textured ghost: recorded XR motion, flat + real IWER Quest 2, video written.',out);
 }finally{await browser?.close();server.close();}

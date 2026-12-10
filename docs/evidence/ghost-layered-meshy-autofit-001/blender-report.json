@@ -1,0 +1,197 @@
+{
+ "bind": {
+  "heatFallbackVertices": 0,
+  "weightedJoints": [
+   "Hips",
+   "Spine",
+   "Spine1",
+   "Spine2",
+   "Neck",
+   "Head",
+   "LeftShoulder",
+   "LeftArm",
+   "LeftArmTwist",
+   "LeftForeArm",
+   "LeftForeArmTwist",
+   "RightShoulder",
+   "RightArm",
+   "RightArmTwist",
+   "RightForeArm",
+   "RightForeArmTwist",
+   "RightWrist",
+   "LeftUpLeg",
+   "LeftLeg",
+   "LeftFoot",
+   "LeftToeBase",
+   "RightUpLeg",
+   "RightLeg",
+   "RightFoot",
+   "RightToeBase",
+   "LeftElbow",
+   "RightElbow"
+  ]
+ },
+ "blender": "4.0.2",
+ "body": {
+  "armCentreY": 2.6254,
+  "fittedBounds": [
+   [
+    -1.4421,
+    -0.001,
+    -0.2821
+   ],
+   [
+    1.4432,
+    3.3394,
+    0.2823
+   ]
+  ],
+  "scale": 1.7558348551002851,
+  "sourceExtent": [
+   1.6422,
+   1.9022,
+   0.323
+  ],
+  "sourceTriangles": 439202,
+  "sourceVertices": 237154,
+  "toeMinusAnkleZAfterTurn": -0.22056640759606028,
+  "triangles": 3800,
+  "uvLayers": [
+   "UVMap"
+  ],
+  "vertices": 1902,
+  "weldedVertices": 219603
+ },
+ "contract": "aerobeat-r6-full29-v1",
+ "label": "ROUGH AUTO-FIT PREVIEW - not cleaned art",
+ "maps": {
+  "baseColor": {
+   "mimeType": "image/jpeg",
+   "output": [
+    1024,
+    1024
+   ],
+   "outputBytes": 90900,
+   "source": [
+    2048,
+    2048
+   ],
+   "sourceBytes": 1951204
+  },
+  "metallicRoughness": {
+   "mimeType": "image/png",
+   "output": [
+    1024,
+    1024
+   ],
+   "outputBytes": 434863,
+   "source": [
+    2048,
+    2048
+   ],
+   "sourceBytes": 813340
+  },
+  "normal": {
+   "mimeType": "image/png",
+   "output": [
+    1024,
+    1024
+   ],
+   "outputBytes": 836812,
+   "source": [
+    2048,
+    2048
+   ],
+   "sourceBytes": 2361265
+  }
+ },
+ "ok": true,
+ "postprocess": {
+  "exporterIbmMaxDelta": 4.492423195667783e-07,
+  "exporterRestTrsMaxDelta": 1.7881393432617188e-07
+ },
+ "reimport": {
+  "actions": [
+   "Boxing_GhostRig",
+   "Flow_GhostRig"
+  ],
+  "armatures": 1,
+  "bones": 31,
+  "images": 3,
+  "meshes": 1,
+  "polygons": 3800
+ },
+ "source": "/home/derrick/aerobeat-ghost-layered-77urm/meshy-autofit/Avatar-Male-Avatar.glb",
+ "validate": {
+  "animations": {
+   "Boxing": 4,
+   "Flow": 4
+  },
+  "assetExtras": {
+   "aerobeatRig": "standard-v1"
+  },
+  "bytes": 1648508,
+  "coverage": {
+   "feet": 497,
+   "hips": 517,
+   "torso": 1216
+  },
+  "errors": [],
+  "jointCount": 31,
+  "jointNames": [
+   "Root",
+   "Hips",
+   "Spine",
+   "Spine1",
+   "Spine2",
+   "Neck",
+   "Head",
+   "LeftShoulder",
+   "LeftArm",
+   "LeftArmTwist",
+   "LeftForeArm",
+   "LeftForeArmTwist",
+   "LeftWrist",
+   "LeftHand",
+   "RightShoulder",
+   "RightArm",
+   "RightArmTwist",
+   "RightForeArm",
+   "RightForeArmTwist",
+   "RightWrist",
+   "RightHand",
+   "LeftUpLeg",
+   "LeftLeg",
+   "LeftFoot",
+   "LeftToeBase",
+   "RightUpLeg",
+   "RightLeg",
+   "RightFoot",
+   "RightToeBase",
+   "LeftElbow",
+   "RightElbow"
+  ],
+  "jointOrderMatchesContract": true,
+  "maxInverseBindVsContract": 4.76837158203125e-07,
+  "maxNormalLengthError": 1.0543803941054364e-07,
+  "maxRestTrsError": 4.323772317960106e-08,
+  "maxWeightSumError": 4.761386662721634e-08,
+  "textures": {
+   "baseColor": [
+    1024,
+    1024
+   ],
+   "metallicRoughness": [
+    1024,
+    1024
+   ],
+   "normal": [
+    1024,
+    1024
+   ]
+  },
+  "triangles": 3800,
+  "usedJoints": 27,
+  "vertices": 4770
+ }
+}

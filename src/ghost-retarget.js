@@ -33,10 +33,13 @@ import * as pc from 'playcanvas';
  *   headRotation:number[], // head world quaternion [x,y,z,w]; identity = rest
  *   eyeHeight?:number,     // recorded standing eye height (WU). With floorY selects body mode
  *   floorY?:number,        // root-local floor height (WU). With eyeHeight selects body mode
+ *   armLength?:number,     // calibrated recorded shoulder→wrist reach (WU); body mode reach mapping
+ *   shoulderWidth?:number, // calibrated recorded shoulder width (WU); used only for the armLength fallback
  *   left:RetargetSide, right:RetargetSide
  * }} RetargetTargets
  */
-/** @typedef {{rotations:Record<number,number[]>,rootTranslation:number[],scale:number}} RetargetPose */
+/** `handTargets`: final root-local `*Hand` goals after reach mapping (diagnostics; absent for non-humanoid rigs).
+ * @typedef {{rotations:Record<number,number[]>,rootTranslation:number[],scale:number,handTargets?:{left:number[],right:number[]}}} RetargetPose */
 
 const UP=new pc.Vec3(0,1,0),FRONT=new pc.Vec3(0,0,-1),BACK=new pc.Vec3(0,0,1),EPS=1e-6;
 const DEG=Math.PI/180;
@@ -45,6 +48,14 @@ export const retargetScaleLimits=Object.freeze({min:.5,max:2});
 /** Anatomical limits (degrees). A clamp may leave a truthful gap to a target; bones never stretch.
  * Min flex keeps an unreachable target from locking a limb straight (soft extension).
  * standingKnee: knee flex the body-mode scale reserves at recorded standing eye height. */
+/** Recorded-reach mapping (body mode). Without a calibrated rig the lane grid is
+ * fitted to the arm span: 4 WU grid width = arm span, so armLength = 2 − shoulderWidth/2
+ * (shoulderWidth defaults to the legacy 0.78 WU). Mapped reach soft-clamps from
+ * `knee` × avatar reach toward `max` × avatar reach. */
+export const retargetReach=Object.freeze({gridSpan:4,defaultShoulderWidth:.78,knee:.8,max:.97});
+/** Smooth radial clamp: identity up to knee·R, then knee·R + (max−knee)·R·tanh(excess/((max−knee)·R)).
+ * Monotonic, C1 at the knee, never above max·R (reaches it only by float saturation). @param {number} r @param {number} R */
+export function softReach(r,R){const a=retargetReach.knee*R,w=(retargetReach.max-retargetReach.knee)*R;return r<=a?r:a+w*Math.tanh((r-a)/w);}
 export const retargetLimits=Object.freeze({elbowFlex:150,kneeFlex:140,elbowMinFlex:10,kneeMinFlex:5,wristSwing:60,forearmRoll:100,headFromChest:70,trunkLean:25,standingKnee:16});
 
 /** @param {number[]} p */
@@ -145,6 +156,10 @@ const unit=q=>{const r=new pc.Quat(q[0],q[1],q[2],q[3]);if(Math.abs(r.length()-1
  *   head-rotated eye offset; pelvis follows from the rigid trunk.
  * - Ankle targets: floorY + scale × rest ankle height, at the inferred stance offset
  *   (side.ankle − pelvis, horizontal) from the placed pelvis. Feet stay flat + yaw.
+ * - Hands: each recorded hand keeps its direction from the recorded inferred shoulder,
+ *   with its distance rescaled by avatar reach (rest Arm→Wrist × scale) / recorded
+ *   armLength (or the grid-span fallback, see retargetReach), placed from the avatar's
+ *   own posed Arm joint, then soft-clamped (softReach) inside the avatar's reach.
  * Without them (legacy mode): scale = |pelvis→head| / rest |Hips→Head|, Hips at
  * pelvis, spine/neck/clavicles aim at chest/neckBase/head/shoulder.
  *
@@ -164,7 +179,7 @@ const unit=q=>{const r=new pc.Quat(q[0],q[1],q[2],q[3]);if(Math.abs(r.length()-1
 export function retargetStandardRig(rig,inverseBind,targets){
   void inverseBind;
   const sides=[targets?.left,targets?.right],optional=(/** @type {unknown} */v,/** @type {boolean} */positive)=>v===undefined||(typeof v==='number'&&Number.isFinite(v)&&(!positive||v>0));
-  if(!targets||!['flow','boxing',undefined].includes(targets.mode)||!Number.isFinite(targets.yaw)||!finite(targets.headRotation,4)||!optional(targets.eyeHeight,true)||!optional(targets.floorY,false)||![targets.pelvis,targets.chest,targets.neckBase,targets.head].every(p=>finite(p))||!sides.every(s=>s&&[s.shoulder,s.elbow,s.hand,s.hip,s.knee,s.ankle].every(p=>finite(p))&&(s.toe===undefined||finite(s.toe))&&(s.handRotation===null||finite(s.handRotation,4))))throw fail();
+  if(!targets||!['flow','boxing',undefined].includes(targets.mode)||!Number.isFinite(targets.yaw)||!finite(targets.headRotation,4)||!optional(targets.eyeHeight,true)||!optional(targets.floorY,false)||!optional(targets.armLength,true)||!optional(targets.shoulderWidth,true)||![targets.pelvis,targets.chest,targets.neckBase,targets.head].every(p=>finite(p))||!sides.every(s=>s&&[s.shoulder,s.elbow,s.hand,s.hip,s.knee,s.ankle].every(p=>finite(p))&&(s.toe===undefined||finite(s.toe))&&(s.handRotation===null||finite(s.handRotation,4))))throw fail();
   const rest=restOf(rig),{lt,lr,rp,rq}=rest,mode=targets.mode??'flow';
   /** @param {string} name */
   const node=name=>rest.byName.get(name)??-1;
@@ -276,26 +291,38 @@ export function retargetStandardRig(rig,inverseBind,targets){
   rules.set(head,()=>limitHead(delta(spine2>=0?spine2:rig.parents[head])));
 
   /** Second-pass wrist re-aim after the hand limits are known. @type {(()=>void)[]} */ const reaim=[];
+  /** Per side hand goal (palette units). @type {Map<string,()=>pc.Vec3>} */ const goals=new Map();
+  const shoulderWidth=targets.shoulderWidth??retargetReach.defaultShoulderWidth,recordedArm=targets.armLength??Math.max(EPS,retargetReach.gridSpan/2-shoulderWidth/2);
   for(const [prefix,side] of /** @type {[string,RetargetSide][]} */([['Left',targets.left],['Right',targets.right]])){
     /** @param {string} name */
     const n=name=>sideNode(prefix,name),o=outSign(prefix);
-    const fore=n('ForeArm'),wrist=n('Wrist'),hand=n('Hand'),handTarget=model(side.hand);
+    const fore=n('ForeArm'),wrist=n('Wrist'),hand=n('Hand'),arm=n('Arm');
     const handQ=side.handRotation&&hand>=0&&fore>=0?unit(side.handRotation).mul(handCorrection(mode,rp[hand].clone().sub(rp[fore]))):null;
+    // Reach to the joint the arm solve ends at: Wrist (rotated hand), else the rigid Hand.
+    const reachEnd=(handQ?[wrist,hand]:[hand,wrist]).find(k=>k>=0)??-1;
+    // Body mode: recorded shoulder→hand, rescaled to the avatar's reach, from the avatar's posed Arm
+    // (palette units; known once world(Arm) has placed it). Legacy mode keeps the raw target.
+    const restReach=arm>=0&&fore>=0&&reachEnd>=0?rp[fore].distance(rp[arm])+rp[reachEnd].distance(rp[fore]):0;
+    const recorded=vec(side.hand).sub(vec(side.shoulder)).mulScalar(restReach/recordedArm);
+    const handGoal=()=>{
+      if(!body||restReach<=0||!wp[arm])return model(side.hand);
+      const r=recorded.length();return r<EPS?wp[arm].clone():wp[arm].clone().add(recorded.clone().mulScalar(softReach(r,restReach)/r));
+    };
+    goals.set(prefix,handGoal);
     // The forearm ends at Wrist; aim it so the rotated Wrist→Hand offset lands Hand on target.
-    // Pass 1 uses the unlimited hand rotation; pass 2 re-aims with the limited one.
-    /** @param {pc.Quat} q */
-    const wristFor=q=>wrist>=0?handTarget.clone().sub(q.transformVector(rp[hand].clone().sub(rp[wrist]),new pc.Vec3())):handTarget.clone();
-    let wristTarget=handQ?wristFor(handQ):handTarget;
+    // Pass 1 uses the unlimited hand rotation; later passes re-aim with the limited one.
+    /** @type {pc.Quat|null} */ let handNow=handQ;
+    const wristTarget=()=>{const g=handGoal();return handNow&&wrist>=0?g.sub(handNow.transformVector(rp[hand].clone().sub(rp[wrist]),new pc.Vec3())):g;};
     if(!body)add(prefix+'Shoulder',[prefix+'Arm'],(i,end)=>aim(i,end,model(side.shoulder),yawQ));
     // Elbow points down, slightly back and out in the trunk frame; reaches well above the
     // shoulder (0.4→0.8 arm lengths) blend it to out/back. A guard at the chin stays down.
     const trunk=()=>body?bodyQ:yawQ,armEnd=[wrist,hand].find(k=>k>=0)??-1,armLength=armEnd>=0&&n('Arm')>=0?rp[armEnd].distance(rp[n('Arm')]):1;
     const elbowPole=(/** @type {pc.Vec3} */start)=>{
-      const q=trunk(),rise=wristTarget.clone().sub(start).dot(q.transformVector(UP,new pc.Vec3()))/armLength,w=Math.min(1,Math.max(0,(rise-.4)/.4));
+      const q=trunk(),rise=wristTarget().sub(start).dot(q.transformVector(UP,new pc.Vec3()))/armLength,w=Math.min(1,Math.max(0,(rise-.4)/.4));
       const down=q.transformVector(new pc.Vec3(o*.35,-1,.35),new pc.Vec3()).normalize(),out=q.transformVector(new pc.Vec3(o,0,.3),new pc.Vec3()).normalize();
       return down.mulScalar(1-w).add(out.mulScalar(w));
     };
-    limb(prefix+'Arm',prefix+'ForeArm',handQ?[prefix+'Wrist',prefix+'Hand']:[prefix+'Hand',prefix+'Wrist'],()=>wristTarget,elbowPole,FRONT,retargetLimits.elbowFlex,retargetLimits.elbowMinFlex);
+    limb(prefix+'Arm',prefix+'ForeArm',handQ?[prefix+'Wrist',prefix+'Hand']:[prefix+'Hand',prefix+'Wrist'],wristTarget,elbowPole,FRONT,retargetLimits.elbowFlex,retargetLimits.elbowMinFlex);
     if(handQ){
       const axisEnd=[wrist,hand].find(k=>k>=0)??hand,axis=rp[axisEnd].clone().sub(rp[fore]).normalize();
       /** @type {{hand:pc.Quat,twist:pc.Quat}|null} */ let solved=null;
@@ -312,7 +339,7 @@ export function retargetStandardRig(rig,inverseBind,targets){
       // Half of the limited roll goes to the twist bone.
       add(prefix+'ForeArmTwist',[prefix+'Wrist',prefix+'Hand'],()=>limited().twist.clone());
       for(const k of [wrist,hand])if(k>=0)rules.set(k,()=>limited().hand.clone());
-      reaim.push(()=>{wristTarget=wristFor(limited().hand);solved=null;});
+      reaim.push(()=>{handNow=limited().hand;solved=null;});
     }
     if(fore>=0)add(prefix+'Elbow',[prefix+'Elbow'],i=>new pc.Quat().slerp(delta(rig.parents[i]),delta(fore),.5));
     // Knee points forward and slightly out (tracks the toes).
@@ -331,5 +358,7 @@ export function retargetStandardRig(rig,inverseBind,targets){
     const p=rig.parents[i],local=(p<0?new pc.Quat():world(p).clone().invert()).mul(world(i)).normalize();
     rotations[i]=[local.x,local.y,local.z,local.w];
   }
-  return {rotations,rootTranslation:[root.x,root.y,root.z],scale};
+  /** @param {string} prefix @param {number[]} raw */
+  const goalOut=(prefix,raw)=>{const g=goals.get(prefix);if(!g)return raw.slice();const v=g().mulScalar(scale).add(root);return [v.x,v.y,v.z];};
+  return {rotations,rootTranslation:[root.x,root.y,root.z],scale,handTargets:{left:goalOut('Left',targets.left.hand),right:goalOut('Right',targets.right.hand)}};
 }

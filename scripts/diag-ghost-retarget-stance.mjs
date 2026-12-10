@@ -18,6 +18,11 @@ for(const mode of ['flow','boxing']){
     push('inferredArmLen/rigArmLen',(f.frame.rig.armLength)/((1.42-0.34)*k));
     for(const pre of ['Right','Left']){
       const sh=P(pre+'Arm'),el=P(pre+'ForeArm'),wr=P(pre+'Wrist'),hd=P(pre+'Hand'),up=P(pre+'UpLeg'),kn=P(pre+'Leg'),an=P(pre+'Foot');
+      { const side=t[pre==='Right'?'right':'left'],rootV=new pc.Vec3(root.x,root.y,root.z),aLen=f.frame.rig.armLength,reach=1.08*k;
+        push('recordedReach/armLength',new pc.Vec3(...side.hand).distance(new pc.Vec3(...side.shoulder))/aLen);
+        push('avatarWristReach/reach',wr.distance(sh)/reach);
+        push('handGapToRecorded(WU)',hd.distance(new pc.Vec3(...side.hand).add(rootV)));
+        const goal=a.body.retarget.handTargets?.[pre==='Right'?'right':'left'];if(goal)push('handGapToMappedGoal(WU)',hd.distance(new pc.Vec3(...goal).add(rootV))); }
       push('elbowFlexDeg',ang(el.clone().sub(sh),wr.clone().sub(el)));
       // Corrected: the bone axis is local +Y (rest LeftHand +Y = world +X); diag2's local ±X reads ~90° at rest.
       const fa=wr.clone().sub(el),hy=Q(pre+'Hand').transformVector(new pc.Vec3(0,1,0));push('wristSwingDeg(boneY)',ang(fa,hy));

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import * as pc from 'playcanvas';
 import { standardRig, standardSkinPalette } from '../src/ghost-standard-skin.js';
-import { retargetStandardRig } from '../src/ghost-retarget.js';
+import { retargetStandardRig, softReach, retargetReach } from '../src/ghost-retarget.js';
 let cases=0;
 const qa=q=>[q.x,q.y,q.z,q.w];
 const test=(name,run)=>{run();console.log(`ok ${++cases} - ${name}`);};
@@ -197,6 +197,55 @@ test('random hand rotations and targets never exceed wrist swing 60°, forearm r
     const sp=posed(base,r,'Spine2').q,hd=posed(base,r,'Head').q;assert.ok(qdeg(sp,hd)<=70.05,'head vs chest');
   }
 });
+/** Body-mode targets whose recorded shoulders sit on the avatar's posed Arm joints. */
+function reachTargets(extra={}){
+  const t={...bodyTargets(),...extra},r=retargetStandardRig(base.rig,base.inverse,t);
+  for(const [side,p] of [['left','Left'],['right','Right']])t[side].shoulder=posed(base,r,p+'Arm').p.toArray();
+  return {t,s:r.scale};
+}
+test('reach mapping: Flow-like target at 2× recorded reach lands inside the envelope along the recorded direction',()=>{
+  const {t,s}=reachTargets(),armLength=1.08*s;t.armLength=armLength;
+  const dir=V([.2,-.1,-1]).normalize();t.left.hand=V(t.left.shoulder).add(dir.clone().mulScalar(2*armLength)).toArray();
+  for(const rot of [null,[0,0,0,1]]){
+    t.left.handRotation=rot;t.mode='flow';const r=retargetStandardRig(base.rig,base.inverse,t),arm=posed(base,r,'LeftArm').p,goal=V(r.handTargets.left);
+    const reach=(rot?1.08:1.16)*r.scale,g=goal.clone().sub(arm);
+    assert.ok(g.length()<=.97*reach+1e-9&&g.length()>.9*reach,`goal ${g.length()/reach}`);assert.ok(deg(g,dir)<1,'mapped direction');
+    const h=posed(base,r,'LeftHand').p;assert.ok(h.distance(goal)<2e-3,`hand on mapped goal ${h.distance(goal)}`);
+    if(!rot)assert.ok(deg(h.clone().sub(arm),dir)<1,'hand along recorded shoulder→wrist');
+    assert.ok(flex(r,'LeftArm','LeftForeArm','LeftWrist')>20,'elbow bent, not locked');
+  }
+});
+test('reach mapping: target mapped to ~0.85 reach bends the elbow beyond the 10° soft minimum',()=>{
+  const {t,s}=reachTargets();t.armLength=1.16*s;t.left.handRotation=null;
+  t.left.hand=V(t.left.shoulder).add(V([.3,-.2,-1]).normalize().mulScalar(.86*1.16*s)).toArray();
+  const r=retargetStandardRig(base.rig,base.inverse,t),d=V(r.handTargets.left).distance(posed(base,r,'LeftArm').p)/(1.16*r.scale);
+  assert.ok(Math.abs(d-softReach(.86,1))<1e-6&&d>.84&&d<.87,`mapped ${d}`);
+  const f=flex(r,'LeftArm','LeftForeArm','LeftWrist');assert.ok(f>40&&f<=150,`elbow ${f}`);
+});
+test('reach mapping: a reachable calibrated Boxing guard is unchanged within 1 cm',()=>{
+  const {t,s}=reachTargets({mode:'boxing'});t.armLength=1.08*s;t.shoulderWidth=.78*s;
+  for(const [side,o] of [['left',1],['right',-1]]){t[side].hand=[o*.15*s,3.165-.45*s,-.35*s];t[side].handRotation=qa(new pc.Quat().setFromEulerAngles(-70,0,0));}
+  const r=retargetStandardRig(base.rig,base.inverse,t);
+  for(const [side,p] of [['left','Left'],['right','Right']]){assert.ok(V(r.handTargets[side]).distance(V(t[side].hand))<.01,`${side} goal`);assert.ok(posed(base,r,p+'Hand').p.distance(V(t[side].hand))<.01,`${side} hand`);}
+});
+test('reach mapping: without calibration the 4-WU grid span fixes armLength = 2 − shoulderWidth/2 (default .78)',()=>{
+  const {t}=reachTargets();t.left.handRotation=null;const v=V([.1,-.3,-1]).normalize().mulScalar(.5);t.left.hand=V(t.left.shoulder).add(v).toArray();
+  for(const [sw,arm] of [[undefined,2-.78/2],[.6,2-.6/2]]){
+    if(sw===undefined)delete t.shoulderWidth;else t.shoulderWidth=sw;
+    const r=retargetStandardRig(base.rig,base.inverse,t),d=V(r.handTargets.left).distance(posed(base,r,'LeftArm').p),expect=.5*1.16*r.scale/arm;
+    assert.ok(Math.abs(d-expect)<1e-6,`${sw}: ${d} vs ${expect}`);
+  }
+  assert.equal(retargetReach.gridSpan,4);assert.equal(retargetReach.defaultShoulderWidth,.78);
+  // Legacy mode (no eyeHeight/floorY) keeps the raw recorded hand target.
+  const legacy=overhead(null);assert.deepEqual(retargetStandardRig(base.rig,base.inverse,legacy).handTargets.left.map(v=>+v.toFixed(9)),legacy.left.hand.map(v=>+v.toFixed(9)));
+});
+test('softReach: identity below the knee, monotonic, continuous and C1 across it, bounded by 0.97 reach',()=>{
+  const R=1.3,knee=retargetReach.knee*R,h=1e-6;let prev=-1;
+  for(let r=0;r<6*R;r+=R/997){const y=softReach(r,R);assert.ok(r<2.5*R?y>prev:y>=prev,'monotonic (strict until tanh saturates in float)');assert.ok(y<=retargetReach.max*R,'bounded');if(r<=knee)assert.equal(y,r);prev=y;}
+  assert.ok(Math.abs(softReach(knee+h,R)-softReach(knee-h,R)-2*h)<1e-9,'continuous');
+  const slope=r=>(softReach(r+h,R)-softReach(r-h,R))/(2*h);assert.ok(Math.abs(slope(knee+2*h)-1)<1e-4&&Math.abs(slope(knee-2*h)-1)<1e-9,'C1 at knee');
+  assert.ok(softReach(100*R,R)>.969*R);
+});
 test('deterministic 500-pose sweep incl. degenerate/unreachable targets stays finite, unit and unstretched',()=>{
   let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647)*2-1;
   for(let k=0;k<500;k++){
@@ -218,4 +267,4 @@ test('standardSkinPalette backward compatible: clip name, null, override object 
   for(const bad of ['flow',{rotations:{999:[0,0,0,1]}},{rotations:{[arm]:[0,0,1]}},{rotations:null},{}])assert.throws(()=>standardSkinPalette(base.rig,base.inverse,bad),/ghost_body_pose_invalid/);
   delete base.rig.clips.Flow;
 });
-console.log(JSON.stringify({result:'PASS',cases,evidenceLevel:'source-only',checks:'R6 contract rest; body-mode proportions/standing knee/crouch/lean limit; guard elbows; anatomical poles; joint limits; rest identity; uniform scale/placement; overhead reach+direction; hand-delta follow; twist/elbow split; hand convention; head; knee; yaw; permuted names; missing optional joints; rejects; palette compat'}));
+console.log(JSON.stringify({result:'PASS',cases,evidenceLevel:'source-only',checks:'R6 contract rest; reach mapping (2x Flow, 0.85 elbow, boxing unchanged, grid-span fallback, softReach C1); body-mode proportions/standing knee/crouch/lean limit; guard elbows; anatomical poles; joint limits; rest identity; uniform scale/placement; overhead reach+direction; hand-delta follow; twist/elbow split; hand convention; head; knee; yaw; permuted names; missing optional joints; rejects; palette compat'}));

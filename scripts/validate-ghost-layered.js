@@ -153,8 +153,9 @@ if(existsSync(new URL('base.glb',fixtureDir))){
       actor.setFrame(app,app.root,normalizeGhostFrame(rec.frames[i].frame));
       assert.equal(actor.describe().bodyPoseSource,'recorded-retarget');
       const m=actor.boneWorldMatrices,names=actor.surface.standardRig.names,h=names.indexOf('RightHand')*16;
-      // Recorded left wrist (-X) drives the -X chain; hand lands near the solved grip target.
-      const target=actor.solvedTargets.right.hand,root=actor.root.getWorldTransform().data;
+      // Recorded left wrist (-X) drives the -X chain; the hand lands on its reach-mapped grip goal
+      // (recorded shoulder→grip rescaled to the avatar, from the avatar's own shoulder).
+      const target=actor.body.retarget.handTargets.right,root=actor.root.getWorldTransform().data;
       const world=[0,1,2].map(k=>root[12+k]+target[k]);
       assert.ok(Math.hypot(m[h+12]-world[0],m[h+13]-world[1],m[h+14]-world[2])<.02,'hand on recorded grip target');
       hands.push([m[h+12],m[h+13],m[h+14]]);

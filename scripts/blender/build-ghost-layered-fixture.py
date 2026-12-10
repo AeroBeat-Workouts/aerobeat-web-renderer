@@ -382,7 +382,7 @@ def write_glb(path, doc, data, images):
     for i, a in enumerate(doc['accessors']):
         a['bufferView'] = add(data[i])
         a.pop('byteOffset', None)
-    doc['images'] = [{'name': n, 'mimeType': 'image/png', 'bufferView': add(b)} for n, b in images]
+    doc['images'] = [{'name': n, 'mimeType': 'image/jpeg' if b[:3] == b'\xff\xd8\xff' else 'image/png', 'bufferView': add(b)} for n, b in images]
     binary.extend(b'\0'*((-len(binary)) % 4))
     doc['bufferViews'] = views
     doc['buffers'] = [{'byteLength': len(binary)}]

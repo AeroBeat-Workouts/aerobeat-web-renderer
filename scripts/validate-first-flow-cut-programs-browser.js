@@ -1,8 +1,8 @@
 // @ts-check
 // Normal-gate, real-GLB first-cut oracle. Observe the actual WebGL linkProgram call on
 // the renderer's canvas, not material clones or installed PlayCanvas's _shaderStats.linked.
-// The local semver-resolved engine is 2.23.2 (package constraint ^2.21.4); the
-// WebGL API calls are the oracle, not an assumed internal stats counter/version.
+// The installed engine version is reported by the normal package; WebGL API
+// calls are the oracle, not an assumed internal stats counter/version.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -40,7 +40,7 @@ try {
   });
   page.on("pageerror", (error) => noise.push(`pageerror: ${error.message}`));
   await page.goto(pageUrl, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => globalThis.__AERO_RENDERER_TEST__?.ready === true);
+  await page.waitForFunction(() => globalThis.__AERO_RENDERER_TEST__?.ready === true).catch(error=>{throw new Error(`${error.message}; browser diagnostics: ${noise.join(" | ")}`);});
   const evidence = await page.evaluate(async () => {
     const Renderer = globalThis.__AERO_RENDERER_TEST__.renderers[0].constructor;
     const assets = ["directional-arrow/rounded-outline-v1", "any-note/outlined-circle-v1"];
@@ -72,7 +72,21 @@ try {
       };
       return { sign: current.sign, vs: { pre: shaderSummary(prior.vertex), cut: shaderSummary(current.vertex), changes: changed(prior.vertex, current.vertex) }, fs: { pre: shaderSummary(prior.fragment), cut: shaderSummary(current.fragment), changes: changed(prior.fragment, current.fragment) } };
     };
-    let generation = 0;
+    let generation = 0,shaderWarmQueryActive=false,parallelPolls=0,warmFinalizations=0,prematureFinalizations=0;
+    const parallel=gl.getExtension("KHR_parallel_shader_compile"),rawProgramParameter=gl.getProgramParameter;
+    gl.getProgramParameter=function(program,parameter){
+      if(parallel&&parameter===parallel.COMPLETION_STATUS_KHR)parallelPolls++;
+      if(shaderWarmQueryActive&&parameter===this.LINK_STATUS){warmFinalizations++;if(parallel&&!rawProgramParameter.call(this,program,parallel.COMPLETION_STATUS_KHR))prematureFinalizations++;}
+      return rawProgramParameter.call(this,program,parameter);
+    };
+    const observePreparation=()=>{
+      const app=renderer.app,render=app.renderComposition;
+      app.renderComposition=function(composition){
+        const previous=shaderWarmQueryActive;
+        shaderWarmQueryActive=composition.layerList.some(layer=>["Aero Pool Warmup","Aero Flow Slice Warmup"].includes(layer.name));
+        try{return render.call(this,composition);}finally{shaderWarmQueryActive=previous;}
+      };
+    };
     const signed = (fragment) => fragment.includes("vAeroSliceLocalX < 0.0") ? -1 : fragment.includes("vAeroSliceLocalX >= 0.0") ? 1 : null;
     // Capture *before* Application creation. A program is recorded only when WebGL really links it.
     gl.shaderSource = function (shader, text) { source.set(shader, text); return original.shaderSource.call(this, shader, text); };
@@ -83,7 +97,7 @@ try {
       const fragment = shaders.filter((shader) => this.getShaderParameter(shader, this.SHADER_TYPE) === this.FRAGMENT_SHADER).map((shader) => source.get(shader) ?? "").join("\n");
       const vertex = shaders.filter((shader) => this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER).map((shader) => source.get(shader) ?? "").join("\n");
       const sign = signed(fragment);
-      if (sign !== null) links.push({ program, generation, sign, vertex, fragment, success: Boolean(this.getProgramParameter(program, this.LINK_STATUS)) });
+      if (sign !== null) {let linked;links.push({ program, generation, sign, vertex, fragment, get success(){return linked??=Boolean(gl.getProgramParameter(program,gl.LINK_STATUS));} });}
       return result;
     };
     gl.bindFramebuffer = function (target, framebuffer) {
@@ -276,7 +290,7 @@ try {
       const end = snapshot();
       return { label, before: { ...before, pool: before.pool }, debug, cutProgramDiffs, start, idleModelCount, idleObjects: renderer.lastModel.objects.filter((object) => object.kind === "aftermath").length, idlePixelDifference: difference(blank, sample()), states, end: { frameCount: end.frameCount, context: end.context, assetGeneration: end.assetGeneration, linked: end.linked.length } };
     };
-    let first, reattached, restored = null;
+    let first, reattached, restored = null,previewParticipants=[];
     let scoredFirst = null, fixtureControl = null;
     const beforeAttachWarmup = renderer.warmFlowSlicePrograms;
     renderer.warmFlowSlicePrograms = function (...args) {
@@ -301,13 +315,23 @@ try {
     };
     try {
       renderer.attach(canvas, { alpha: true, antialias: false, depth: true, stencil: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+      observePreparation();
       renderer.resize({ widthCssPx: 844, heightCssPx: 390, deviceScaleFactor: 1 });
       await renderer.gameplayAssetLoadPromise;
+      const previewReady=await renderer.prepareGameplayPrograms();
+      if(!previewReady||renderer.frameCount!==0||renderer.xrHudRequest!==null)throw new Error("Preview program request changed gameplay/HUD state or did not finish");
+      previewParticipants=[
+        ["track",renderer.assetPools.get("track/blue-glass-v1")?.[0]],
+        ["marker",renderer.markerPool[0]],
+        ["saber",renderer.equipmentGlbEntities.get("equipment/flow-saber-v1:left_wrist")],
+        ["glove",renderer.equipmentGlbEntities.get("equipment/boxing-glove-v1:left_wrist")]
+      ].map(([id,entity])=>{if(!entity)throw new Error(`Missing native Preview participant: ${id}`);const meshes=entity.findComponents("render").flatMap(component=>component.meshInstances);return{id,visible:entity.enabled,meshes:meshes.length,readyMeshes:meshes.filter(mesh=>[...mesh.material.variants.values()].some(shader=>shader.ready&&!shader.failed&&gl.isProgram(shader.impl.glProgram)&&gl.getProgramParameter(shader.impl.glProgram,gl.LINK_STATUS))).length};});
       renderer.warmFlowSlicePrograms = beforeAttachWarmup;
       first = await runGeneration("initial");
       renderer.detach();
       generation++;
       renderer.attach(canvas, { alpha: true, antialias: false, depth: true, stencil: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+      observePreparation();
       renderer.resize({ widthCssPx: 844, heightCssPx: 390, deviceScaleFactor: 1 });
       reattached = await runGeneration("reattached");
       const extension = gl.getExtension("WEBGL_lose_context");
@@ -352,7 +376,7 @@ try {
         const result = rawLink.call(this, program);
         const fragment = (directAttached.get(program) ?? []).filter((shader) => this.getShaderParameter(shader, this.SHADER_TYPE) === this.FRAGMENT_SHADER).map((shader) => directSources.get(shader) ?? "").join("\n");
         const sign = signed(fragment);
-        if (sign !== null) directLinks.push({ sign, success: Boolean(this.getProgramParameter(program, this.LINK_STATUS)) });
+        if (sign !== null) {let linked;directLinks.push({ sign, get success(){return linked??=Boolean(directGl.getProgramParameter(program,directGl.LINK_STATUS));} });}
         return result;
       };
       const direct = new Renderer();
@@ -424,8 +448,14 @@ try {
       gl.blitFramebuffer = original.blitFramebuffer;
       canvas.remove();
     }
-    return { first, reattached, restored, scoredFirst, fixtureControl, assetReadyWarmup };
+    return { first, reattached, restored, scoredFirst, fixtureControl, assetReadyWarmup,previewParticipants,shaderPreparation:{parallelSupported:Boolean(parallel),parallelPolls,warmFinalizations,prematureFinalizations} };
   });
+  console.log("Native Preview participants",JSON.stringify(evidence.previewParticipants));
+  for(const participant of evidence.previewParticipants){assert.equal(participant.visible,false,`${participant.id}: no visible Preview gameplay`);assert.ok(participant.meshes>0);assert.equal(participant.readyMeshes,participant.meshes,`${participant.id}: every actual native mesh owns a linked current variant before gameplay`);}
+  console.log("Native shader preparation",JSON.stringify(evidence.shaderPreparation));
+  assert.ok(evidence.shaderPreparation.warmFinalizations>0,"normal private draws must finalize real GPU programs");
+  assert.equal(evidence.shaderPreparation.prematureFinalizations,0,"never query blocking LINK_STATUS on unfinished native parallel links");
+  if(evidence.shaderPreparation.parallelSupported)assert.ok(evidence.shaderPreparation.parallelPolls>0,"use native KHR completion before finalizing");
   console.log("Asset-ready private warmup GL interval", JSON.stringify(evidence.assetReadyWarmup));
   assert.ok(evidence.assetReadyWarmup?.draws >= 18 && evidence.assetReadyWarmup?.privateDraws >= 18,
     "GLB-ready warmup must issue at least eighteen real private-framebuffer mesh draws before first gameplay frame");

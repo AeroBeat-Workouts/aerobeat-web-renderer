@@ -37,8 +37,11 @@ function fixture(){
   renderer.createFeedbackGlyph=()=>{const entry=createGlyph();saved.set(entry.root,{pose:pose(entry.root),enabled:false,records:entry.quad.render.meshInstances.map(meshInstance=>({record:{meshInstance},current:meshInstance.material,state:materialState(meshInstance.material)}))});return entry;};
   const target=new pc.RenderTarget({colorBuffer:new pc.Texture(device,{width:2,height:2}),depth:true});
   device.setRenderTarget(target);
-  let throwRender=false;
+  let throwRender=false,program=null,prepareCount=0;
+  const nativeForward=app.renderer.renderForwardInternal;
   app.renderComposition=composition=>{
+    if(app.renderer.renderForwardInternal!==nativeForward){prepareCount++;app.renderer.renderForwardInternal(null,{shaderInstances:program?[{shader:program}]:[]});return;}
+    if(program&&!program.ready){assert.ok(!device.extParallelShaderCompile||program.complete,'never finalize before native parallel completion');program.ready=true;}
     assert.notEqual(composition,app.scene.layers,'never render the production scene composition');
     assert.ok(composition.layerList.length>0);
     assert.ok(composition.layerList.every(layer=>layer.name==='Aero Pool Warmup'));
@@ -58,7 +61,7 @@ function fixture(){
     for(const entry of renderer.feedbackPool)assert.equal(entry.root.enabled,false,'feedback idle at host-task boundary');
     if(renderer.hazardGlowEntity)assert.equal(renderer.hazardGlowEntity.enabled,false,'glow idle at host-task boundary');
   }
-  return{renderer,app,device,camera,loader,entities,saved,acquisitions,draws,restored,target,setGeneration(value){generation=value;},setState(value){state=value;},throwOnRender(){throwRender=true;},cleanup(){renderer.destroyInstantiatedPools();renderer.app=null;renderer.canvas=null;app.root?.destroy();target.colorBuffer.destroy();target.destroy();device.destroy();}};
+  return{renderer,app,device,camera,loader,entities,saved,acquisitions,draws,restored,target,setProgram(value){program=value;},get prepareCount(){return prepareCount;},nativeForward,nativeRenderer:app.renderer,setGeneration(value){generation=value;},setState(value){state=value;},throwOnRender(){throwRender=true;},cleanup(){renderer.destroyInstantiatedPools();renderer.app=null;renderer.canvas=null;app.root?.destroy();target.colorBuffer.destroy();target.destroy();device.destroy();}};
 }
 
 // Real recurring timer observes idle state BETWEEN acquisitions and isolated draws.
@@ -77,12 +80,15 @@ async function observe(f,operation,onBoundary=()=>{}){
     assert.ok(samples.some(sample=>sample.acquisitions>0&&sample.acquisitions<11),'real timer must interleave pool acquisition, not just microtasks');
     assert.ok(samples.some(sample=>sample.draws>0&&sample.draws<f.draws.length),'real timer must interleave offscreen draw passes');
     assert.equal(f.renderer.gameplayPoolPrewarmGeneration,1);
-    assert.equal(f.acquisitions.length,11,'all eight live and three aftermath assets acquired');
+    assert.equal(f.acquisitions.length,15,'nine live, three aftermath, marker and two equipment assets acquired');
+    for(const id of ['track/blue-glass-v1','athlete-marker/sphere-v1','flow-saber/flow-saber-v1','boxing-glove/boxing-glove-v1'])assert.ok(f.acquisitions.includes(id),`${id}: missing native gameplay variant participant`);
+    assert.ok([...f.renderer.equipmentPoseRoots.values()].every(root=>!root.enabled),'equipment roots remain invisible');
     assert.deepEqual([...f.renderer.feedbackTextures.keys()],['Great','Good','Almost','Miss']);
     for(const entity of f.entities){
       const passes=f.draws.flatMap(draw=>draw.states.filter(state=>state.entity===entity));
       assert.ok(passes.length>=4,`${entity.name}: all material-state passes drawn`);
-      for(const [faded,unlit] of [[false,false],[true,false],[false,true],[true,true]])assert.ok(passes.some(state=>(state.blendType===pc.BLEND_NORMAL)===faded&&state.depthWrite===!faded&&state.useLighting===!unlit),`${entity.name}: faded=${faded}, unlit=${unlit}`);
+      const baseline=materialState(f.renderer.assetMaterials.get(entity)[0].meshInstance.material);
+      for(const [faded,unlit] of [[false,false],[true,false],[false,true],[true,true]])assert.ok(passes.some(state=>state.blendType===(faded?pc.BLEND_NORMAL:baseline.blendType)&&state.depthWrite===(faded?false:baseline.depthWrite)&&state.useLighting===(unlit?false:baseline.useLighting)),`${entity.name}: faded=${faded}, unlit=${unlit}`);
     }
     assert.ok(f.draws.some(draw=>draw.feedback),'feedback quad warmed');
     const count=f.draws.length;await f.renderer.prewarmGameplayPools();assert.equal(f.draws.length,count,'same completed generation not warmed again');
@@ -238,4 +244,59 @@ for(const kind of ['detach','context-loss']){
   }finally{f.cleanup();}
 }
 
+// Controlled native-completion responses exercise the actual facade scheduling,
+// not a GPU timing claim. The browser gate separately submits real GLB programs.
+for(const parallel of [false,true]){
+  const f=fixture();
+  try{
+    f.renderer.acquireAssetEntity('guard/outlined-shield-v1',0);
+    let polls=0;
+    const program={device:f.device,ready:false,failed:false,complete:false,impl:{isLinked(){polls++;return program.complete=polls>=3;}}};
+    f.device.extParallelShaderCompile=parallel?{}:null;f.setProgram(program);
+    const {result,samples}=await observe(f,()=>f.renderer.warmPooledPrograms(),()=>{
+      assert.equal(f.app.renderer.renderForwardInternal,f.nativeForward,'native method restored before every yield');
+      if(!program.complete&&parallel)assert.equal(f.draws.length,0,'no mandatory draw before native completion');
+    });
+    assert.equal(result,true);assert.equal(program.ready,true);
+    assert.equal(polls,parallel?3:0,'query only supported native parallel completion');
+    if(parallel)assert.ok(samples.filter(sample=>sample.draws===0).length>=3,'host tasks run while GPU links');
+    f.restored();
+    console.log(`PASS ${parallel?'parallel completion polling':'nonparallel honest draw fallback'} and scoped native method restoration`);
+  }finally{f.cleanup();}
+}
+for(const cancel of ['abort','generation','context-loss','detach']){
+  const f=fixture();
+  try{
+    f.renderer.acquireAssetEntity('guard/outlined-shield-v1',0);
+    const controller=new AbortController();
+    const program={device:f.device,ready:false,failed:false,impl:{isLinked(){return false;}}};
+    f.device.extParallelShaderCompile={};f.setProgram(program);
+    let canceled=false;
+    const {result}=await observe(f,()=>f.renderer.warmPooledPrograms({signal:controller.signal}),()=>{
+      if(canceled||!f.prepareCount)return;canceled=true;
+      if(cancel==='abort')controller.abort();
+      else if(cancel==='generation')f.setGeneration(2);
+      else if(cancel==='context-loss')f.renderer.onContextLost({preventDefault(){}});
+      else f.renderer.detach();
+    });
+    assert.equal(canceled,true);assert.equal(result,false);assert.equal(f.draws.length,0);
+    assert.equal(program.ready,false,'canceled parallel wait never fabricates shader readiness');
+    assert.equal(f.nativeRenderer.renderForwardInternal,f.nativeForward);
+    assert.equal(f.renderer.pooledProgramWarmupCount,0);
+    console.log(`PASS ${cancel} during parallel link wait`);
+  }finally{f.cleanup();}
+}
+{
+  const f=fixture();
+  try{
+    f.renderer.gameplayAssetLoadPromise=f.renderer.prewarmGameplayPools();
+    const result=await f.renderer.prepareGameplayPrograms();
+    assert.equal(result,true);assert.equal(f.renderer.frameCount,0);
+    const count=f.draws.length,controller=new AbortController();controller.abort();
+    assert.equal(await f.renderer.prepareGameplayPrograms({signal:controller.signal}),false);
+    assert.equal(f.draws.length,count,'pre-aborted Preview request submits nothing');
+    f.restored();
+    console.log('PASS normal Preview request joins asset preparation without a production frame and pre-abort is idle');
+  }finally{f.cleanup();}
+}
 console.log('Gameplay prewarm source regression passed (no GPU/installed/performance claim).');

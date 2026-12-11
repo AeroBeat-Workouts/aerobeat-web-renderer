@@ -140,6 +140,7 @@ export class GhostBodyRender {
     this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",1);this.material.setParameter("uParticles",0);this.material.setParameter("uSolidMask",0);this.material.setParameter("uMesh",0);this.material.setParameter("uTextured",0);this.setEffectTime(0);
     // Neutral 1x1 maps until embedded images decode: white albedo, flat normal, MR=1.
     const pixel=(/** @type {number[]} */ rgba)=>{const t=new pc.Texture(device,{width:1,height:1,format:pc.PIXELFORMAT_RGBA8,mipmaps:false});const p=t.lock();if(p)p.set(rgba);t.unlock();this.textures.push(t);return t;};
+    this.whiteMap=pixel([255,255,255,255]);
     this.defaultMaps={baseColor:pixel([255,255,255,255]),normal:pixel([128,128,255,255]),metallicRoughness:pixel([255,255,255,255]),emissive:pixel([0,0,0,255])};
     this.material.setParameter('uBaseColorMap',this.defaultMaps.baseColor);this.material.setParameter('uNormalMap',this.defaultMaps.normal);this.material.setParameter('uMetallicRoughnessMap',this.defaultMaps.metallicRoughness);this.material.setParameter('uEmissiveMap',this.defaultMaps.emissive);
     this.material.setParameter('uEmissiveFactor',[0,0,0]);this.material.setParameter('uAlphaBlend',0);this.material.setParameter('uPropScale',[0,0,0,1]);
@@ -154,12 +155,13 @@ export class GhostBodyRender {
     this.blendMaterial=props.some(p=>p.material.alphaMode==='BLEND')?this.material.clone():null;
     this.propInstances=props.map((p,i)=>new pc.MeshInstance(this.meshes[2+this.layerInstances.length+i],p.material.alphaMode==='BLEND'&&this.blendMaterial?this.blendMaterial:this.material));
     this.propInstances.forEach((inst,i)=>{if(props[i].material.alphaMode==='BLEND')inst.setParameter('uAlphaBlend',1);});
+    /** @type {number[]} */ this.propRatios=props.map(()=>1);
     this.propPivots=props.map(p=>{const b=surface.bindMatrices;return [b[p.slot*16+12],b[p.slot*16+13],b[p.slot*16+14]];});
     this.instances=[this.instance,...this.layerInstances,...this.propInstances];
     [surface,...(layered?.layers??[]),...props].forEach((layer,i)=>{const inst=this.instances[i],m=layer.material;
       // Custom local bounds below mirror the GPU skin, not the static bind mesh.
       inst.cull=true;inst.castShadow=false;inst.receiveShadow=false;
-      if(m){inst.setParameter('uBaseColorFactor',m.baseColorFactor);inst.setParameter('uSurface',[m.metallicFactor,m.roughnessFactor,m.normalScale]);if(m.emissiveFactor)inst.setParameter('uEmissiveFactor',m.emissiveFactor);}
+      if(m){inst.setParameter('uBaseColorFactor',m.baseColorFactor);inst.setParameter('uSurface',[m.metallicFactor,m.roughnessFactor,m.normalScale]);if(m.emissiveFactor){inst.setParameter('uEmissiveFactor',m.emissiveFactor);if(!m.maps.emissive)inst.setParameter('uEmissiveMap',this.whiteMap);}}
     });
     this.entity=new pc.Entity("GhostContourBody",app);this.entity.addComponent("render",{meshInstances:this.instances,castShadows:false,receiveShadows:false});root.addChild(this.entity);
     this.mapsReady=this.loadMaps([surface,...(layered?.layers??[]),...props]);
@@ -215,7 +217,9 @@ export class GhostBodyRender {
     const body=this.retarget?.scale??1;
     (this.layered?.props??[]).forEach((p,i)=>{
       const want=p.scaleMode==='equipment'?worldScaleByJoint[/** @type {'LeftHand'} */(p.joint)]:undefined;
-      this.propInstances[i].setParameter('uPropScale',[...this.propPivots[i],want===undefined?1:want/body]);
+      const ratio=want===undefined?1:want/body;
+      if(this.propRatios[i]!==ratio){this.propRatios[i]=ratio;this.boundsValid=false;}
+      this.propInstances[i].setParameter('uPropScale',[...this.propPivots[i],ratio]);
     });
   }
   /** Live recorded-motion pose for the standard rig, or null for rest/clip.
@@ -293,9 +297,14 @@ export class GhostBodyRender {
   updateBounds(){
     const m=this.palette;
     let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
-    for(const [p,j,w] of [[this.positions,this.surface.joints,this.surface.weights],...[...(this.layered?.layers??[]),...(this.layered?.props??[])].map(l=>[l.positions,l.joints,l.weights])])
+    // Props apply the same rest-pivot rescale as the GPU (uPropScale) before skinning.
+    /** @type {[Float32Array,Uint8Array,Float32Array,number[]|null,number][]} */
+    const sets=[[this.positions,this.surface.joints,this.surface.weights,null,1],...(this.layered?.layers??[]).map(l=>/** @type {[Float32Array,Uint8Array,Float32Array,null,number]} */([l.positions,l.joints,l.weights,null,1])),...(this.layered?.props??[]).map((l,i)=>/** @type {[Float32Array,Uint8Array,Float32Array,number[],number]} */([l.positions,l.joints,l.weights,this.propPivots[i],this.propRatios[i]]))];
+    for(const [p,j,w,pivot,k] of sets)
     for(let i=0;i<p.length/3;i++){
-      const x=p[i*3],y=p[i*3+1],z=p[i*3+2];let px=0,py=0,pz=0;
+      let x=p[i*3],y=p[i*3+1],z=p[i*3+2];
+      if(pivot&&k!==1){x=pivot[0]+(x-pivot[0])*k;y=pivot[1]+(y-pivot[1])*k;z=pivot[2]+(z-pivot[2])*k;}
+      let px=0,py=0,pz=0;
       for(let k=0;k<4;k++){const n=i*4+k,b=j[n]*16,a=w[n];px+=a*(m[b]*x+m[b+4]*y+m[b+8]*z+m[b+12]);py+=a*(m[b+1]*x+m[b+5]*y+m[b+9]*z+m[b+13]);pz+=a*(m[b+2]*x+m[b+6]*y+m[b+10]*z+m[b+14]);}
       minX=Math.min(minX,px);minY=Math.min(minY,py);minZ=Math.min(minZ,pz);maxX=Math.max(maxX,px);maxY=Math.max(maxY,py);maxZ=Math.max(maxZ,pz);
     }

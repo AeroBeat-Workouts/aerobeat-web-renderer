@@ -203,6 +203,18 @@ test('prop cap is per mode: Flow and Boxing hand sets compose together; duplicat
   assert.equal(composeGhostLayers(base,[],kit).props.length,2);
   assert.throws(()=>composeGhostLayers(base,[],fill(6)),/ghost_layers_invalid/);
 });
+test('review fixes: base aerobeatBody budget id, factor-only emissive, prop-scale bounds',()=>{
+  const base={...importGhostLayerGlb(baseBytes),bodyId:'ghost-male-meshy-001'},big={...base,indices:new Uint16Array(4800*3)};
+  assert.deepEqual(composeGhostLayers(big,[]).overBudget,[],'base tag selects the approved exception');
+  const p=importGhostPropGlb(prop({joint:'LeftHand',scale:'equipment',emissive:true,maps:false}));
+  const body=new GhostBodyRender(device,app.root,app,undefined,composeGhostLayers(importGhostLayerGlb(baseBytes),[],[p]));
+  assert.equal(body.propInstances[0].parameters.uEmissiveMap.data,body.whiteMap,'factor-only emissive is not multiplied by black');
+  body.setHandMode('flow');body.update([],1);const before=body.localBounds.halfExtents.clone();
+  body.setRetarget({rotations:{},rootTranslation:[0,0,0],scale:1});body.setPropEquipmentScale({LeftHand:4});
+  assert.equal(body.boundsValid,false,'ratio change dirties bounds');body.update([],1);
+  assert.ok(body.localBounds.halfExtents.length()>before.length(),'bounds include the rescaled prop');
+  body.destroy();
+});
 test('render: alphaMode BLEND prop uses a blended clone sharing the palette',()=>{
   const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true,modes:['flow']}),prop({joint:'LeftHand',modes:['boxing']})]);
   assert.equal(layered.props[0].material.alphaMode,'BLEND');assert.equal(layered.props[1].material.alphaMode,'OPAQUE');

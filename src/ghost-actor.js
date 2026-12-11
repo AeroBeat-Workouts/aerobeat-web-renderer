@@ -153,7 +153,8 @@ export class GhostActor {
     if(this.floorY===null)this.floorY=y-rig.eyeHeight;
     // Recorded left_wrist sits at presentation -X: drive whichever named chain rests
     // at -X (contract-005 mirrors names; Meshy rigs do not).
-    const minusX=this.minusXChain();
+    // true when the recorded left_wrist (presentation -X) drives the Right* chain.
+    const leftDrivesRight=this.minusXChain()==='Right';
     // Root-local joint targets from this same solve; the standard rig retargets onto them.
     /** Recorded left_wrist (-X) drives the chain resting at -X (see minusXChain).
      * Recorded eye height + the held root-local floor select rig-proportioned body placement
@@ -170,7 +171,7 @@ export class GhostActor {
       const hip=offset(pelvis,...localHip),knee=offset(pelvis,...solved.knee),ankle=offset(pelvis,...solved.ankle);
       this.limb(4+side*3,hip,knee,.25*s*profile.thighRadius);this.limb(5+side*3,knee,ankle,.19*s*profile.calfRadius);this.pose(6+side*3,offset(ankle,0,-.12*s,-.10*s),[.25*s,.20*s,.46*s]);this.parts[6+side*3].setLocalEulerAngles(0,yaw*180/Math.PI,0);
       alignGhostLegFrames(this.parts[4+side*3],this.parts[5+side*3],this.parts[6+side*3]);
-      const limbs=(side===0)===(minusX==='Right')?rigTargets.right:rigTargets.left;limbs.hip=hip;limbs.knee=knee;limbs.ankle=ankle;limbs.toe=offset(ankle,0,-.12*s,-.30*s);
+      const limbs=(side===0)===leftDrivesRight?rigTargets.right:rigTargets.left;limbs.hip=hip;limbs.knee=knee;limbs.ankle=ankle;limbs.toe=offset(ankle,0,-.12*s,-.30*s);
       const p=frame.equipmentPoses.find(p=>p.role===(side===0?"left_wrist":"right_wrist"));if(!p)continue;
       const anchor=judgeToPresentationPoint(p.anchor),shoulder=offset(chest,sign*rig.shoulderWidth/2,-.11*s,0);
       // Only inferred arm joints clamp. Impossible source anatomy may leave a gap;
@@ -179,7 +180,7 @@ export class GhostActor {
       // the grip, not the supplied tool root (XR deliberately offsets that root).
       const gripOffset=frame.mode==="flow"?new pc.Quat(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w).transformVector(new pc.Vec3(.09*p.scale,0,0)):pc.Vec3.ZERO;
       const target=[anchor.x+gripOffset.x,anchor.y+gripOffset.y,p.anchor.z+gripOffset.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
-      Object.assign((side===0)===(minusX==='Right')?rigTargets.right:rigTargets.left,{shoulder,elbow,hand:target,handRotation:[p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w]});
+      Object.assign((side===0)===leftDrivesRight?rigTargets.right:rigTargets.left,{shoulder,elbow,hand:target,handRotation:[p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w]});
       // Canonical bind widths already contain armRadius; apply rig scale only.
       const bind=this.surface.standardRig?ghostBodySurface.bindMatrices:this.surface.bindMatrices,upperBind=(10+side*3)*16,lowerBind=upperBind+16;
       this.limb(10+side*3,shoulder,elbow,Math.hypot(bind[upperBind],bind[upperBind+1],bind[upperBind+2])*s);this.limb(11+side*3,elbow,hand,Math.hypot(bind[lowerBind],bind[lowerBind+1],bind[lowerBind+2])*s);this.pose(12+side*3,target,[.18*s*profile.armRadius,.22*s,.18*s*profile.armRadius]);
@@ -196,14 +197,15 @@ export class GhostActor {
     const props=this.layered?.props??[];
     /** @type {Partial<Record<'LeftHand'|'RightHand',number>>} */ const handScale={};
     for(const p of frame.equipmentPoses){
-      const joint=(p.role==='left_wrist')===(minusX==='Right')?'RightHand':'LeftHand',worn=props.some(q=>q.joint===joint&&q.modes.includes(frame.mode));
+      const joint=(p.role==='left_wrist')===leftDrivesRight?'RightHand':'LeftHand',worn=props.some(q=>q.joint===joint&&q.modes.includes(frame.mode));
       handScale[joint]=p.scale;
       if(worn){const start=16+(p.role==='left_wrist'?0:1)*3;for(let k=0;k<3;k++)this.parts[start+k].enabled=false;}
     }
-    this.body?.setPropEquipmentScale(handScale);
     this.solvedTargets=rigTargets;
     // Live recorded motion drives standard rigs unless an authored clip was chosen.
     if(this.surface.standardRig&&this.body)this.body.setRetarget(this.bodyPose===null?retargetStandardRig(this.surface.standardRig,this.surface.inverseBindMatrices,/** @type {import('./ghost-retarget.js').RetargetTargets} */(rigTargets)):null);
+    // After the current retarget, so the saber ratio uses this frame's body scale.
+    this.body?.setPropEquipmentScale(handScale);
     this.body?.update(this.parts,frame.opacity);
     material.setParameter("u_opacity",frame.opacity);material.setParameter("u_bandSpacing",.58*root.getWorldTransform().getScale(new pc.Vec3()).y);root.enabled=true;this.visible=true;this.mode=frame.mode;
   }
@@ -311,7 +313,7 @@ export class GhostActor {
     this.body?.setEffectTime(songMs);
   }
   hide(){if(this.root)this.root.enabled=false;this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";}
-  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?(this.body?.drawCount??1):0,bodyTriangleCount:this.body&&(this.solidMask||this.style!=="particles")?(this.layered?this.layered.bodyIndices.length/3+this.layered.layers.reduce((n,l)=>n+l.indices.length/3,0):this.surface.indices.length/3):0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?this.surface.inverseBindMatrices.length/16:0,bodyTextureCount:this.layered?[this.layered.base,...this.layered.layers,...this.layered.props].reduce((n,l)=>n+Object.keys(l.material?.maps??{}).length,0):0,...(this.layered?{bodyLayers:Object.freeze(this.layered.layers.map(l=>l.garment?.slot)),bodyHiddenTriangles:this.layered.hiddenTriangles,bodyProps:Object.freeze(this.layered.props.map((p,i)=>Object.freeze({joint:p.joint,modes:Object.freeze(p.modes.slice()),visible:Boolean(this.visible&&this.body?.propInstances[i]?.visible),triangles:p.indices.length/3}))),bodyPropDrawCalls:this.visible?(this.body?.propDrawCount??0):0}:{}),...(this.surface.standardRig?{bodyPose:this.bodyPose,bodyPoseSource:this.bodyPose?'authored-rotation-clip':this.body?.retarget?'recorded-retarget':'gltf-rest'}:{}),presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
+  describe(){const offset=this.root?.getLocalPosition();return Object.freeze({visible:this.visible,mode:this.mode,actorCount:this.visible?1:0,pooledActorCount:this.root?1:0,meshCount:this.meshes.length+(this.body?.meshes.length??0),materialCount:(this.material?1:0)+(this.body?1:0)+(this.body?.blendMaterial?1:0),pooledPartCount:this.parts.length,visiblePartCount:this.visible?this.parts.filter(p=>p.enabled&&p.render).length+1:0,style:this.style,bodyDrawCalls:this.visible?(this.body?.drawCount??1):0,bodyTriangleCount:this.body&&(this.solidMask||this.style!=="particles")?(this.layered?this.layered.bodyIndices.length/3+this.layered.layers.reduce((n,l)=>n+l.indices.length/3,0):this.surface.indices.length/3):0,bodyPointCount:this.body&&!this.solidMask&&this.style==="particles"?this.surface.points.positions.length/3:0,bodyVertexCount:this.body?this.surface.positions.length/3:0,bodyBoneCount:this.body?this.surface.inverseBindMatrices.length/16:0,bodyTextureCount:this.layered?[this.layered.base,...this.layered.layers,...this.layered.props].reduce((n,l)=>n+Object.keys(l.material?.maps??{}).length,0):0,...(this.layered?{bodyLayers:Object.freeze(this.layered.layers.map(l=>l.garment?.slot)),bodyHiddenTriangles:this.layered.hiddenTriangles,bodyProps:Object.freeze(this.layered.props.map((p,i)=>Object.freeze({joint:p.joint,modes:Object.freeze(p.modes.slice()),visible:Boolean(this.visible&&this.body?.propInstances[i]?.visible),triangles:p.indices.length/3}))),bodyPropDrawCalls:this.visible?(this.body?.propDrawCount??0):0}:{}),...(this.surface.standardRig?{bodyPose:this.bodyPose,bodyPoseSource:this.bodyPose?'authored-rotation-clip':this.body?.retarget?'recorded-retarget':'gltf-rest'}:{}),presentationOffsetWorldUnits:offset?Object.freeze({x:offset.x,y:offset.y,z:offset.z}):presentationOffset,presentationScale});}
   destroy(){this.offDeviceLost?.();this.offDeviceLost=null;this.hide();this.body?.destroy();this.body=null;this.root?.destroy();this.root=null;for(const mesh of this.meshes)mesh.destroy();this.material?.destroy();this.material=null;this.meshes=[];this.parts=[];this.wrists=[];this.app=null;this.worldRoot=null;}
   /** Host has already destroyed its graphics resources. Drop references only. */
   forget(){this.offDeviceLost?.();this.offDeviceLost=null;this.root=null;this.material=null;this.body=null;this.meshes=[];this.parts=[];this.wrists=[];this.visible=false;this.mode=null;this.currentFrame=null;this.resetFollow();this.floorY=null;this.followKey="";this.app=null;this.worldRoot=null;}

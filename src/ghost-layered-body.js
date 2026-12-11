@@ -79,7 +79,8 @@ export function composeGhostLayers(base,garments,props=[],bodyId=null){
   const bodyIndices=visibleBaseIndices(base,layers.flatMap(l=>l.garment?.covers??[]));
   /** @type {Record<string,number>} */ const triangleCounts={body:base.indices.length/3};
   for(const l of layers)triangleCounts[/** @type {string} */(l.garment?.slot)]=l.indices.length/3;
-  const id=bodyId??(props.length&&props.every(p=>p.body===props[0].body)?props[0].body:null);
+  // Explicit ID, then the base's own aerobeatBody tag, then a shared prop body tag.
+  const id=bodyId??base.bodyId??(props.length&&props.every(p=>p.body===props[0].body)?props[0].body:null);
   const bodyBudget=(id&&ghostBodyBudgetExceptions[/** @type {'ghost-male-meshy-001'} */(id)])||ghostLayerBudgets.body;
   const overBudget=Object.entries(triangleCounts).filter(([k,v])=>v>(k==='body'?bodyBudget:ghostLayerBudgets[/** @type {'shirt'|'shorts'|'shoes'} */(k)])).map(([k])=>k);
   // The cap is per mode: Flow and Boxing sets share the knee pads but swap hand equipment.

@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import * as pc from 'playcanvas';
 import { importGhostBodyGlb, importGhostLayerGlb } from '../src/ghost-body-import.js';
 import { composeGhostLayers, importGhostLayeredBody, visibleBaseIndices, ghostLayerBudgets } from '../src/ghost-layered-body.js';
+import { importGhostPropGlb } from '../src/ghost-prop-import.js';
 import { GhostBodyRender } from '../src/ghost-body-render.js';
 import { GhostActor, normalizeGhostFrame } from '../src/ghost-actor.js';
 
@@ -137,6 +138,51 @@ test('actor: setLayeredBody diagnostics, textured style, legacy restore',()=>{
   actor.setStyle('textured');actor.visible=true;
   const d=actor.describe();assert.equal(d.bodyDrawCalls,2);assert.equal(d.bodyTriangleCount,6);assert.equal(d.bodyTextureCount,6);assert.deepEqual(d.bodyLayers,['shirt']);
   actor.setLayeredBody(null);assert.equal(actor.layered,null);assert.equal(actor.body.instances.length,1);assert.equal(actor.describe().bodyTextureCount,0);
+  actor.destroy();
+});
+/** Static rigid prop GLB on the rest pose. */
+function prop({joint='LeftHand',modes,scale,emissive=false,translate=null,skin=false,maps=true}={}){
+  const positions=new Float32Array([2,1,0,2.2,1,0,2,1.2,0]),normals=new Float32Array([0,0,1,0,0,1,0,0,1]),uvs=new Float32Array([0,0,1,0,0,1]),indices=new Uint16Array([0,1,2]);
+  const arrays=[[positions,'VEC3'],[normals,'VEC3'],[uvs,'VEC2'],[indices,'SCALAR',5123]];
+  const extra={joint,...(modes?{modes}:{}),...(scale?{scale}:{})};
+  const mat={pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],...(maps?{baseColorTexture:{index:0}}:{})},...(emissive?{emissiveFactor:[1,.5,.2],...(maps?{emissiveTexture:{index:0}}:{}),extensions:{KHR_materials_emissive_strength:{emissiveStrength:2}}}:{})};
+  const doc={asset:{version:'2.0',extras:{aerobeatProp:extra}},nodes:[{mesh:0,...(translate?{translation:translate}:{}),...(skin?{skin:0}:{})}],scenes:[{nodes:[0]}],
+    meshes:[{primitives:[{indices:3,material:0,attributes:{POSITION:0,NORMAL:1,TEXCOORD_0:2}}]}],materials:[mat],...(skin?{skins:[{joints:[0]}]}:{})};
+  if(maps){doc.textures=[{source:0}];doc.images=[{bufferView:4,mimeType:'image/png'}];arrays.push([png,null]);}
+  return pack(doc,arrays);
+}
+test('rigid props: import, joint binding, emissive, equipment scale and rejects',()=>{
+  const p=importGhostPropGlb(prop({joint:'RightHand',modes:['flow'],scale:'equipment',emissive:true}));
+  assert.equal(p.joint,'RightHand');assert.deepEqual(p.modes,['flow']);assert.equal(p.scaleMode,'equipment');
+  assert.deepEqual(p.material.emissiveFactor,[2,1,.4]);assert.ok(p.material.maps.emissive);
+  assert.deepEqual(importGhostPropGlb(prop({joint:'Head'})).modes,['flow','boxing']);
+  for(const bad of [{joint:'Tail'},{translate:[0,1,0]},{skin:true},{joint:'Head',scale:'equipment'},{modes:['dance']}])
+    assert.throws(()=>importGhostPropGlb(prop(bad)),/ghost_prop_glb_invalid/,JSON.stringify(bad));
+  const base=importGhostLayerGlb(baseBytes),c=composeGhostLayers(base,[],[importGhostPropGlb(prop({joint:'LeftHand'}))]);
+  assert.equal(c.props[0].slot,base.standardRig.names.indexOf('LeftHand'));assert.ok([...c.props[0].weights].filter((_,i)=>i%4===0).every(w=>w===1));
+  assert.ok([...c.props[0].joints].filter((_,i)=>i%4===0).every(j=>j===c.props[0].slot));
+  assert.throws(()=>composeGhostLayers(base,[],[importGhostPropGlb(prop()),importGhostPropGlb(prop())]),/ghost_layers_invalid/,'one prop per joint and mode');
+  assert.equal(composeGhostLayers(base,[],[importGhostPropGlb(prop({modes:['flow']})),importGhostPropGlb(prop({modes:['boxing']}))]).props.length,2,'per-mode props share a joint');
+  const missing=importGhostPropGlb(prop({joint:'Head'}));assert.throws(()=>composeGhostLayers(base,[],[missing]),/ghost_layers_invalid/,'joint must exist on the base');
+});
+test('render: props ride their joint on the shared palette, per-mode visibility, equipment rescale',()=>{
+  const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',modes:['flow'],scale:'equipment'}),prop({joint:'LeftHand',modes:['boxing']})]);
+  const body=new GhostBodyRender(device,app.root,app,undefined,layered);body.setStyle('textured');
+  assert.equal(body.propInstances.length,2);assert.ok(body.propInstances.every(i=>i.material===body.material));
+  assert.equal(body.propDrawCount,0,'no live mode: mode-specific props hidden');
+  body.setHandMode('flow');assert.deepEqual(body.propInstances.map(i=>i.visible),[true,false]);
+  body.setHandMode('boxing');assert.deepEqual(body.propInstances.map(i=>i.visible),[false,true]);
+  body.setStyle('particles');assert.equal(body.propDrawCount,0);body.setStyle('textured');
+  body.setRetarget({rotations:{},rootTranslation:[0,0,0],scale:2});body.setPropEquipmentScale({LeftHand:3});
+  const pivot=body.propPivots[0],ps=body.propInstances[0].parameters.uPropScale.data;
+  assert.deepEqual([...ps].map(v=>+v.toFixed(6)),[...pivot.map(v=>+v.toFixed(6)),1.5],'world = body 2 x prop 1.5 = gameplay 3');
+  assert.equal(body.propInstances[1].parameters.uPropScale.data[3],1,'body-scaled props unchanged');
+  body.destroy();
+});
+test('actor: worn hand prop replaces that hand proxy; describe reports props',()=>{
+  const actor=new GhostActor();actor.create(app,app.root);
+  actor.setLayeredBody(baseBytes,[],[prop({joint:'LeftHand'})]);actor.setStyle('textured');
+  const d=actor.describe();assert.equal(d.bodyProps.length,1);assert.equal(d.bodyProps[0].joint,'LeftHand');
   actor.destroy();
 });
 const fixtureDir=new URL('../test/fixtures/ghost-layered/',import.meta.url);

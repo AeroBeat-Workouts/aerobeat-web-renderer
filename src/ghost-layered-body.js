@@ -3,14 +3,18 @@
 // NAME onto the base body's skeleton. One skeleton and one palette; no garment
 // rig is ever evaluated. Covered base triangles are hidden, never deleted.
 import { importGhostLayerGlb } from './ghost-body-import.js';
+import { importGhostPropGlb } from './ghost-prop-import.js';
 
 /** Low-tier triangle budgets per layer and the body/clothing draw ceiling per view. */
 export const ghostLayerBudgets=Object.freeze({body:4000,shirt:800,shorts:600,shoes:500,maxDraws:4});
+/** Worn-equipment low-tier triangle budgets, per instance; equipment draws are additional to maxDraws. */
+export const ghostPropBudgets=Object.freeze({LeftHand:2000,RightHand:2000,Head:1200,LeftLeg:400,RightLeg:400,maxProps:6});
 const slots=/** @type {const} */(['shirt','shorts','shoes']);
 const fail=()=>new TypeError('ghost_layers_invalid');
 
 /** @typedef {import('./ghost-body-import.js').GhostSurface} GhostSurface
- * @typedef {{base:GhostSurface,layers:GhostSurface[],bodyIndices:Uint16Array|Uint32Array,hiddenTriangles:number,triangleCounts:Record<string,number>,overBudget:string[]}} GhostLayeredBody */
+ * @typedef {import('./ghost-prop-import.js').GhostProp & {slot:number,joints:Uint8Array,weights:Float32Array}} GhostBoundProp
+ * @typedef {{base:GhostSurface,layers:GhostSurface[],props:GhostBoundProp[],bodyIndices:Uint16Array|Uint32Array,hiddenTriangles:number,triangleCounts:Record<string,number>,overBudget:string[]}} GhostLayeredBody */
 
 /** Base triangles minus every coverage group named by worn garments. Unknown
  * group names are rejected rather than silently exposing skin.
@@ -46,10 +50,22 @@ export function bindGarmentToBase(base,garment){
     points:{...garment.points,joints:joints.slice()}};
 }
 
+/** Bind a rigid prop to the base palette slot of its named joint (weight 1).
+ * Its vertices are already in the base's rest/mesh space.
+ * @param {GhostSurface} base @param {import('./ghost-prop-import.js').GhostProp} prop @returns {GhostBoundProp} */
+export function bindPropToBase(base,prop){
+  const slot=base.standardRig?.names.indexOf(prop.joint)??-1;
+  if(slot<0)throw fail();
+  const count=prop.positions.length/3,joints=new Uint8Array(count*4),weights=new Float32Array(count*4);
+  for(let i=0;i<count;i++){joints[i*4]=slot;weights[i*4]=1;}
+  return {...prop,slot,joints,weights};
+}
 /** Compose an outfit: at most one garment per slot. Budgets are reported, not
  * enforced, because high review meshes legitimately exceed the low tier.
- * @param {GhostSurface} base @param {GhostSurface[]} garments @returns {GhostLayeredBody} */
-export function composeGhostLayers(base,garments){
+ * Worn props (at most one per joint and mode) ride their joint rigidly.
+ * @param {GhostSurface} base @param {GhostSurface[]} garments
+ * @param {import('./ghost-prop-import.js').GhostProp[]} [props] @returns {GhostLayeredBody} */
+export function composeGhostLayers(base,garments,props=[]){
   if(!base.standardRig||base.garment||!Array.isArray(garments)||garments.length>ghostLayerBudgets.maxDraws-1)throw fail();
   const seen=new Set(),layers=garments.map(g=>{if(!g.garment||seen.has(g.garment.slot))throw fail();seen.add(g.garment.slot);return bindGarmentToBase(base,g);});
   layers.sort((a,b)=>slots.indexOf(/** @type {GhostSurface['garment'] & {}} */(a.garment).slot)-slots.indexOf(/** @type {GhostSurface['garment'] & {}} */(b.garment).slot));
@@ -57,11 +73,14 @@ export function composeGhostLayers(base,garments){
   /** @type {Record<string,number>} */ const triangleCounts={body:base.indices.length/3};
   for(const l of layers)triangleCounts[/** @type {string} */(l.garment?.slot)]=l.indices.length/3;
   const overBudget=Object.entries(triangleCounts).filter(([k,v])=>v>ghostLayerBudgets[/** @type {'body'|'shirt'|'shorts'|'shoes'} */(k)]).map(([k])=>k);
-  return {base,layers,bodyIndices,hiddenTriangles:(base.indices.length-bodyIndices.length)/3,triangleCounts,overBudget};
+  if(!Array.isArray(props)||props.length>ghostPropBudgets.maxProps)throw fail();
+  const worn=new Set(),bound=props.map(p=>{for(const m of p.modes){const k=p.joint+':'+m;if(worn.has(k))throw fail();worn.add(k);}return bindPropToBase(base,p);});
+  for(const p of bound){const k=`prop:${p.joint}:${p.modes.join('+')}`;triangleCounts[k]=p.indices.length/3;if(triangleCounts[k]>ghostPropBudgets[/** @type {'Head'} */(p.joint)])overBudget.push(k);}
+  return {base,layers,props:bound,bodyIndices,hiddenTriangles:(base.indices.length-bodyIndices.length)/3,triangleCounts,overBudget};
 }
 
-/** Parse base + garment GLB bytes and compose. @param {ArrayBuffer|Uint8Array} baseBytes
- * @param {(ArrayBuffer|Uint8Array)[]} [garmentBytes] @returns {GhostLayeredBody} */
-export function importGhostLayeredBody(baseBytes,garmentBytes=[]){
-  return composeGhostLayers(importGhostLayerGlb(baseBytes),garmentBytes.map(b=>importGhostLayerGlb(b)));
+/** Parse base + garment + prop GLB bytes and compose. @param {ArrayBuffer|Uint8Array} baseBytes
+ * @param {(ArrayBuffer|Uint8Array)[]} [garmentBytes] @param {(ArrayBuffer|Uint8Array)[]} [propBytes] @returns {GhostLayeredBody} */
+export function importGhostLayeredBody(baseBytes,garmentBytes=[],propBytes=[]){
+  return composeGhostLayers(importGhostLayerGlb(baseBytes),garmentBytes.map(b=>importGhostLayerGlb(b)),propBytes.map(b=>importGhostPropGlb(b)));
 }

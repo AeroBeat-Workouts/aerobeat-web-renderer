@@ -20,6 +20,8 @@ const seconds=Number(process.env.AEROBEAT_GHOST_SECONDS??10);
 const baseFile=process.env.AEROBEAT_GHOST_BASE||'base.glb';
 const garments=(process.env.AEROBEAT_GHOST_GARMENTS??'shirt,shorts,shoes').split(',').map(s=>s.trim()).filter(Boolean);
 const expectedDraws=1+garments.length;
+// Optional rigid worn equipment GLB names (without .glb), e.g. saber/glove per hand.
+const props=(process.env.AEROBEAT_GHOST_PROPS??'').split(',').map(s=>s.trim()).filter(Boolean);
 await mkdir(out,{recursive:true});
 const server=createServer(async(req,res)=>{
   try{
@@ -45,7 +47,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.addInitScript({content:iwer+`;(()=>{const d=new IWER.XRDevice(IWER.metaQuest2);d.installRuntime({forceInstall:true});d.position.set(0,1.6,0);d.quaternion.set(0,0,0,1);window.__xrDevice=d;})();`});
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  const setup=await page.evaluate(async({W,H,baseFile,garments})=>{
+  const setup=await page.evaluate(async({W,H,baseFile,garments,props})=>{
     const {createAeroPlayCanvasRenderer}=await import('/src/index.js');
     const get=async p=>new Uint8Array(await (await fetch(p)).arrayBuffer());
     const recordings={flow:await (await fetch('/fixtures/recording-xr-flow.json')).json(),boxing:await (await fetch('/fixtures/recording-xr-boxing.json')).json()};
@@ -61,13 +63,13 @@ try{
       r.renderGameplayFrame({presentation:t.mode==='flow'?'flow':'boxing_collider',nowMs:entry.songMs,targets:[]});
       const d=r.describe().ghost;
       document.querySelector('#hud').textContent=`AeroBeat ghost · layered textured · ${t.mode} · recorded XR ${rec.source.file.split('/').slice(-2).join('/')} · song ${Math.round(entry.songMs)} ms\n`+
-        `style ${d.style} · body/clothing draws ${d.bodyDrawCalls} · triangles ${d.bodyTriangleCount} · maps ${d.bodyTextureCount} · layers ${(d.bodyLayers??[]).join('+')} · hidden ${d.bodyHiddenTriangles} · pose ${d.bodyPoseSource??'-'}${r.app.xr?.active?' · IWER Quest 2':' · flat'}`;
+        `style ${d.style} · body/clothing draws ${d.bodyDrawCalls} · triangles ${d.bodyTriangleCount} · maps ${d.bodyTextureCount} · layers ${(d.bodyLayers??[]).join('+')} · hidden ${d.bodyHiddenTriangles} · equipment ${d.bodyPropDrawCalls??0} draws ${(d.bodyProps??[]).filter(p=>p.visible).map(p=>p.joint).join('+')} · pose ${d.bodyPoseSource??'-'}${r.app.xr?.active?' · IWER Quest 2':' · flat'}`;
       t.frames++;
     };
     t.applyFrame=applyFrame;
     // First stage a frame so the actor allocates, then install the layered body.
     applyFrame();
-    const report=actor.setLayeredBody(await get(`/fixtures/${baseFile}`),await Promise.all(garments.map(s=>get(`/fixtures/${s}.glb`))));
+    const report=actor.setLayeredBody(await get(`/fixtures/${baseFile}`),await Promise.all(garments.map(s=>get(`/fixtures/${s}.glb`))),await Promise.all(props.map(s=>get(`/fixtures/${s}.glb`))));
     actor.setStyle('textured');
     t.mapsDecoded=await actor.body.mapsReady;
     applyFrame();
@@ -86,7 +88,7 @@ try{
         .then(()=>{t.started=true;},e=>{t.startError=e.message;});
     };
     return {report,mapsDecoded:t.mapsDecoded,describe:r.describe().ghost};
-  },{W,H,baseFile,garments});
+  },{W,H,baseFile,garments,props});
   console.log(JSON.stringify(setup));
   assert.equal(setup.describe.style,'textured');assert.equal(setup.mapsDecoded,setup.describe.bodyTextureCount,'every embedded map decoded on the real GPU path');assert.ok(setup.mapsDecoded>=1+garments.length,'at least a base colour per layer');
   assert.ok(setup.describe.bodyDrawCalls<=expectedDraws);

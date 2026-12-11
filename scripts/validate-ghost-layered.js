@@ -179,6 +179,13 @@ test('render: props ride their joint on the shared palette, per-mode visibility,
   assert.equal(body.propInstances[1].parameters.uPropScale.data[3],1,'body-scaled props unchanged');
   body.destroy();
 });
+test('approved per-body budget exception: reviewed Meshy bodies up to 5000, others unchanged',()=>{
+  const base=importGhostLayerGlb(baseBytes),big={...base,indices:new Uint16Array(4800*3)};
+  assert.deepEqual(composeGhostLayers(big,[]).overBudget,['body']);
+  assert.deepEqual(composeGhostLayers(big,[],[],'ghost-male-meshy-001').overBudget,[]);
+  assert.deepEqual(composeGhostLayers({...base,indices:new Uint16Array(5001*3)},[],[],'ghost-female-meshy-001').overBudget,['body']);
+  assert.deepEqual(composeGhostLayers(big,[],[],'some-other-body').overBudget,['body']);
+});
 test('render: alphaMode BLEND prop uses a blended clone sharing the palette',()=>{
   const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true,modes:['flow']}),prop({joint:'LeftHand',modes:['boxing']})]);
   assert.equal(layered.props[0].material.alphaMode,'BLEND');assert.equal(layered.props[1].material.alphaMode,'OPAQUE');

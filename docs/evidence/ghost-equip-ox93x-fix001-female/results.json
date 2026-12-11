@@ -1,0 +1,180 @@
+{
+  "setup": {
+    "report": {
+      "triangleCounts": {
+        "body": 4000
+      },
+      "hiddenTriangles": 0,
+      "overBudget": []
+    },
+    "mapsDecoded": 2,
+    "describe": {
+      "visible": true,
+      "mode": "flow",
+      "actorCount": 1,
+      "pooledActorCount": 1,
+      "meshCount": 4,
+      "materialCount": 2,
+      "pooledPartCount": 22,
+      "visiblePartCount": 5,
+      "style": "textured",
+      "bodyDrawCalls": 1,
+      "bodyTriangleCount": 4000,
+      "bodyPointCount": 0,
+      "bodyVertexCount": 3304,
+      "bodyBoneCount": 31,
+      "bodyTextureCount": 2,
+      "bodyLayers": [],
+      "bodyHiddenTriangles": 0,
+      "bodyProps": [],
+      "bodyPropDrawCalls": 0,
+      "bodyPose": null,
+      "bodyPoseSource": "recorded-retarget",
+      "presentationOffsetWorldUnits": {
+        "x": -3.3,
+        "y": -0.3,
+        "z": -4.5
+      },
+      "presentationScale": 1
+    }
+  },
+  "flat": {
+    "flow": {
+      "frames": 167,
+      "last": 145433.33333,
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 4000,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 3304,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 2,
+        "bodyLayers": [],
+        "bodyHiddenTriangles": 0,
+        "bodyProps": [],
+        "bodyPropDrawCalls": 0,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    },
+    "boxing": {
+      "frames": 378,
+      "last": 146966.66667,
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 4000,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 3304,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 2,
+        "bodyLayers": [],
+        "bodyHiddenTriangles": 0,
+        "bodyProps": [],
+        "bodyPropDrawCalls": 0,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    }
+  },
+  "xr": {
+    "flow": {
+      "active": true,
+      "frames": 618,
+      "last": 147800,
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 4000,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 3304,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 2,
+        "bodyLayers": [],
+        "bodyHiddenTriangles": 0,
+        "bodyProps": [],
+        "bodyPropDrawCalls": 0,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    },
+    "boxing": {
+      "active": true,
+      "frames": 845,
+      "last": 147566.66667,
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 4,
+        "materialCount": 2,
+        "pooledPartCount": 22,
+        "visiblePartCount": 5,
+        "style": "textured",
+        "bodyDrawCalls": 1,
+        "bodyTriangleCount": 4000,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 3304,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 2,
+        "bodyLayers": [],
+        "bodyHiddenTriangles": 0,
+        "bodyProps": [],
+        "bodyPropDrawCalls": 0,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    }
+  },
+  "errors": []
+}

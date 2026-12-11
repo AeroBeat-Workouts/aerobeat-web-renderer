@@ -2,10 +2,14 @@
 // Rigid worn equipment for the layered ghost: one static textured mesh placed on
 // the body's rest pose, riding exactly one contract joint. No skin, rig or clip
 // of its own; the layered body binds every vertex to that joint's palette slot.
+// Optionally a prop may be SKINNED (e.g. a knee pad whose upper strap follows the
+// thigh): it is then exported like a garment (standard-v1 armature, same rest
+// skeleton as the body) and binds by joint name; `joint` still names its anchor.
+import { importGhostLayerGlb } from './ghost-body-import.js';
 
 /** @typedef {import('./ghost-body-import.js').GhostImage} GhostImage
  * @typedef {import('./ghost-body-import.js').GhostMaterial} GhostMaterial
- * @typedef {{joint:string,modes:('flow'|'boxing')[],body:string|null,scaleMode:'body'|'equipment',positions:Float32Array,normals:Float32Array,uvs:Float32Array,indices:Uint16Array|Uint32Array,material:GhostMaterial}} GhostProp
+ * @typedef {{skin?:{joints:Uint8Array,weights:Float32Array,names:string[],inverseBindMatrices:Float32Array},joint:string,modes:('flow'|'boxing')[],body:string|null,scaleMode:'body'|'equipment',positions:Float32Array,normals:Float32Array,uvs:Float32Array,indices:Uint16Array|Uint32Array,material:GhostMaterial}} GhostProp
  * @typedef {{index:number,texCoord?:number,scale?:number}} TextureRef
  * @typedef {{asset?:{version?:string,extras?:{aerobeatProp?:{joint?:string,modes?:string[],body?:unknown,scale?:string}}},buffers?:{uri?:string,byteLength:number}[],bufferViews:{buffer:number,byteOffset?:number,byteLength:number,byteStride?:number}[],accessors:{bufferView:number,byteOffset?:number,componentType:number,count:number,type:string,normalized?:boolean,sparse?:object}[],nodes:{mesh?:number,skin?:number,children?:number[],translation?:number[],rotation?:number[],scale?:number[],matrix?:number[]}[],meshes?:{primitives?:{mode?:number,indices:number,material?:number,attributes:Record<string,number>,targets?:object[],extensions?:object}[]}[],materials?:{alphaMode?:string,emissiveFactor?:number[],emissiveTexture?:TextureRef,extensions?:{KHR_materials_emissive_strength?:{emissiveStrength?:number}},pbrMetallicRoughness?:{baseColorFactor?:number[],metallicFactor?:number,roughnessFactor?:number,baseColorTexture?:TextureRef,metallicRoughnessTexture?:TextureRef},normalTexture?:TextureRef}[],images?:{bufferView?:number,mimeType?:string,uri?:string}[],textures?:{source?:number}[],skins?:object[],animations?:object[],extensionsRequired?:string[]}} PropDoc */
 
@@ -33,6 +37,12 @@ function parse(input){
   const extra=doc.asset?.extras?.aerobeatProp,modes=extra?.modes??['flow','boxing'],joint=extra?.joint??'';
   if(doc.asset?.version!=='2.0'||!ghostPropJoints.includes(joint)||!Array.isArray(modes)||!modes.length||!modes.every(m=>m==='flow'||m==='boxing')||new Set(modes).size!==modes.length||(extra?.body!==undefined&&typeof extra?.body!=='string')||!['body','equipment',undefined].includes(extra?.scale)||(extra?.scale==='equipment'&&!joint.endsWith('Hand')))throw invalid();
   const buffer=doc.buffers?.[0],primitives=doc.meshes?.[0]?.primitives;
+  // Skinned variant: reuse the strict layered skin importer, then keep prop metadata.
+  if(doc.skins?.length){
+    const s=importGhostLayerGlb(bytes);
+    if(s.garment||Object.keys(s.coverage??{}).length||!s.standardRig||!s.standardRig.names.includes(joint)||extra?.scale==='equipment'||!s.uvs||!s.material)throw invalid();
+    return {joint,scaleMode:'body',modes:/** @type {('flow'|'boxing')[]} */(modes.slice()),body:/** @type {string|undefined} */(extra?.body)??null,positions:s.positions,normals:s.normals,uvs:s.uvs,indices:s.indices,material:{...s.material,alphaMode:'OPAQUE'},skin:{joints:s.joints,weights:s.weights,names:s.standardRig.names,inverseBindMatrices:s.inverseBindMatrices}};
+  }
   if(doc.buffers?.length!==1||!buffer||buffer.uri||buffer.byteLength>binLength||doc.meshes?.length!==1||primitives?.length!==1||doc.skins?.length||doc.animations?.length||doc.extensionsRequired?.some(e=>e!=='KHR_materials_emissive_strength'))throw invalid();
   const meshNodes=doc.nodes.filter(n=>n.mesh!==undefined);
   if(meshNodes.length!==1||meshNodes[0].skin!==undefined||meshNodes[0].children?.length)throw invalid();

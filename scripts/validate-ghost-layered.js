@@ -14,7 +14,7 @@ const test=(name,run)=>{run();console.log(`ok ${++cases} - ${name}`);};
 const names=['Root','Hips','Spine','LeftArm','LeftHand'];
 const png=new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1,2,3,4]);
 /** Tiny 5-joint chain; `order` permutes skin joints (names follow nodes). */
-function layer({garment=null,coverage=null,order=[0,1,2,3,4],clips=false,maps=true,shift=0}={}){
+function layer({garment=null,coverage=null,order=[0,1,2,3,4],clips=false,maps=true,shift=0,propTag=null}={}){
   const nodes=names.map((name,i)=>({name,translation:[0,i?.5:shift,0],...(i<4?{children:[i+1]}:{})}));
   nodes.push({mesh:0,skin:0});
   const inverse=new Float32Array(25*16/5*1);
@@ -26,7 +26,7 @@ function layer({garment=null,coverage=null,order=[0,1,2,3,4],clips=false,maps=tr
   const weights=new Float32Array(count*4);for(let v=0;v<count;v++)weights[v*4]=1;
   const indices=new Uint16Array([0,1,2,0,2,3,3,2,5,3,5,4]);
   const arrays=[[positions,'VEC3'],[normals,'VEC3'],[joints,'VEC4',5121],[weights,'VEC4'],[indices,'SCALAR',5123],[inverse,'MAT4'],[uvs,'VEC2']];
-  const doc={asset:{version:'2.0',extras:{aerobeatRig:'standard-v1',...(garment?{aerobeatGarment:garment}:{})}},nodes,scenes:[{nodes:[0,5]}],scene:0,
+  const doc={asset:{version:'2.0',extras:{aerobeatRig:'standard-v1',...(garment?{aerobeatGarment:garment}:{}),...(propTag?{aerobeatProp:propTag}:{})}},nodes,scenes:[{nodes:[0,5]}],scene:0,
     skins:[{joints:order,inverseBindMatrices:5}],meshes:[{primitives:[{indices:4,material:0,attributes:{POSITION:0,NORMAL:1,JOINTS_0:2,WEIGHTS_0:3,TEXCOORD_0:6}}]}],
     materials:[{pbrMetallicRoughness:{baseColorFactor:[1,.5,.5,1],metallicFactor:0,roughnessFactor:.8,...(maps?{baseColorTexture:{index:0},metallicRoughnessTexture:{index:0}}:{})},...(maps?{normalTexture:{index:0,scale:.5}}:{})}]};
   if(maps){doc.textures=[{source:0}];doc.images=[{bufferView:7,mimeType:'image/png'}];arrays.push([png,null]);}
@@ -214,6 +214,14 @@ test('review fixes: base aerobeatBody budget id, factor-only emissive, prop-scal
   assert.equal(body.boundsValid,false,'ratio change dirties bounds');body.update([],1);
   assert.ok(body.localBounds.halfExtents.length()>before.length(),'bounds include the rescaled prop');
   body.destroy();
+});
+test('skinned prop (e.g. knee pad strap spanning the bend) binds by name with blended weights',()=>{
+  const p=importGhostPropGlb(layer({propTag:{joint:'LeftHand',modes:['boxing']},order:[4,2,0,3,1]}));
+  assert.ok(p.skin);assert.equal(p.joint,'LeftHand');
+  const base=importGhostLayerGlb(baseBytes),c=composeGhostLayers(base,[],[p]),b=c.props[0];
+  assert.equal(b.joints[0],1,'Hips by name');assert.equal(b.joints[4*4],3,'LeftArm by name');
+  assert.throws(()=>importGhostPropGlb(layer({propTag:{joint:'LeftHand',scale:'equipment'}})),/ghost_prop_glb_invalid/);
+  assert.throws(()=>composeGhostLayers(base,[],[importGhostPropGlb(layer({propTag:{joint:'LeftHand'},shift:.1}))]),/ghost_layers_invalid/,'different rest skeleton');
 });
 test('render: alphaMode BLEND prop uses a blended clone sharing the palette',()=>{
   const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true,modes:['flow']}),prop({joint:'LeftHand',modes:['boxing']})]);

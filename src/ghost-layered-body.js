@@ -59,8 +59,14 @@ export function bindGarmentToBase(base,garment){
  * Its vertices are already in the base's rest/mesh space.
  * @param {GhostSurface} base @param {import('./ghost-prop-import.js').GhostProp} prop @returns {GhostBoundProp} */
 export function bindPropToBase(base,prop){
-  const slot=base.standardRig?.names.indexOf(prop.joint)??-1;
-  if(slot<0)throw fail();
+  const names=base.standardRig?.names,slot=names?.indexOf(prop.joint)??-1;
+  if(!names||slot<0)throw fail();
+  if(prop.skin){
+    // Skinned prop: same rule as garments, matched by joint NAME onto the base rest skeleton.
+    const remap=prop.skin.names.map((name,i)=>{const t=names.indexOf(name);if(t<0)throw fail();
+      for(let k=0;k<16;k++)if(Math.abs(prop.skin.inverseBindMatrices[i*16+k]-base.inverseBindMatrices[t*16+k])>1e-4)throw fail();return t;});
+    return {...prop,slot,joints:prop.skin.joints.map(j=>remap[j]),weights:prop.skin.weights};
+  }
   const count=prop.positions.length/3,joints=new Uint8Array(count*4),weights=new Float32Array(count*4);
   for(let i=0;i<count;i++){joints[i*4]=slot;weights[i*4]=1;}
   return {...prop,slot,joints,weights};

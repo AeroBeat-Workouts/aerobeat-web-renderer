@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import * as pc from 'playcanvas';
 import { standardRig, standardSkinPalette } from '../src/ghost-standard-skin.js';
-import { retargetStandardRig, softReach, retargetReach } from '../src/ghost-retarget.js';
+import { retargetStandardRig, softReach, retargetReach, retargetLimits, foldLimit } from '../src/ghost-retarget.js';
 let cases=0;
 const qa=q=>[q.x,q.y,q.z,q.w];
 const test=(name,run)=>{run();console.log(`ok ${++cases} - ${name}`);};
@@ -246,6 +246,52 @@ test('softReach: identity below the knee, monotonic, continuous and C1 across it
   const slope=r=>(softReach(r+h,R)-softReach(r-h,R))/(2*h);assert.ok(Math.abs(slope(knee+2*h)-1)<1e-4&&Math.abs(slope(knee-2*h)-1)<1e-9,'C1 at knee');
   assert.ok(softReach(100*R,R)>.969*R);
 });
+/** World rotations of named joints for one retarget. */
+const worldQ=(r,names)=>{const {world}=standardSkinPalette(base.rig,base.inverse,r);return names.map(n=>new pc.Quat().setFromMat4(new pc.Mat4().set(Array.from(world.subarray(base.node(n)*16,base.node(n)*16+16)))));};
+const ARM=['LeftArm','LeftArmTwist','LeftForeArm','LeftForeArmTwist','LeftWrist','LeftHand','LeftElbow'];
+test('continuity: hand target swept through the old pole line, overhead, behind the back and across the body never jumps (≤ 15° per cm)',()=>{
+  // Before the transported elbow pole, the target crossing the down-out-back pole line flipped the
+  // bend plane: ~950°/cm. The single unavoidable flip now sits at −reach (behind the head, across).
+  const {t}=reachTargets();t.armLength=1.08;t.mode='flow';const sh=V(t.left.shoulder);
+  const at=(x,y,z)=>[sh.x+x,sh.y+y,sh.z+z],c=Math.cos,s=Math.sin,TAU=2*Math.PI;
+  const dead=V([.5,-.7,-.5]).normalize().mulScalar(-1);
+  const paths={
+    // Old elbow pole (trunk frame, Left): (.35,−1,.35). Both paths cross that line exactly at u=.5.
+    'through old pole line':u=>{const p=V([.35,-1,.35]).normalize().mulScalar(.75).add(V([.3,0,.3]).mulScalar(u-.5));return at(p.x,p.y,p.z);},
+    'through old pole line, sideways':u=>{const p=V([.35,-1,.35]).normalize().mulScalar(.75).add(V([.3,0,-.3]).mulScalar(u-.5));return at(p.x,p.y,p.z);},
+    'behind the back':u=>at(.4-u*1.2,-.7,.45),'overhead L→R':u=>at(.8-u*1.2,.9,-.1),'overhead front→back':u=>at(.15,.9,-.6+u*1.2),
+    'cross body chest':u=>at(.3-u,-.2,-.4),'frontal circle':u=>at(.8*c(u*TAU),.8*s(u*TAU),-.2),'sagittal circle':u=>at(.1,.8*c(u*TAU),.8*s(u*TAU)),
+    'circle at shoulder':u=>at(.7*c(u*TAU),0,.7*s(u*TAU)),'circle below shoulder':u=>at(.5*c(u*TAU),-.8,.5*s(u*TAU)),
+  };
+  for(const [label,path] of Object.entries(paths)){
+    let prev=null,pp=null,worst=0;
+    for(let k=0;k<=400;k++){
+      const p=path(k/400);assert.ok(deg(V(p).sub(sh),dead)>30,`${label} stays outside the singular cone`);
+      t.left.hand=p;t.left.handRotation=null;const q=worldQ(retargetStandardRig(base.rig,base.inverse,t),ARM);
+      if(prev){const cm=V(p).distance(V(pp))*100;q.forEach((x,i)=>{worst=Math.max(worst,qdeg(x,prev[i])/cm);});}
+      prev=q;pp=p;
+    }
+    assert.ok(worst<=15,`${label}: ${worst.toFixed(1)}°/cm`);
+  }
+});
+test('continuity: hand roll and swing swept through ±180° move the hand continuously (fold limit, no clamp flip)',()=>{
+  // Before: a hard ±100° roll clamp jumped +100°→−100° (~200° on the hand) when the requested roll wrapped ±180°.
+  for(const side of ['left','right']){
+    const prefix=side==='left'?'Left':'Right';
+    for(const axis of [V([0,0,-1]),V([0,1,0]),V([1,0,0]),V([1,1,-1]).normalize()]){
+      let prev=null,worst=0;
+      for(let a=-270;a<=270;a+=1){
+        const t=punch(qa(new pc.Quat().setFromAxisAngle(axis,a)),side),[h,f]=worldQ(retargetStandardRig(base.rig,base.inverse,t),[prefix+'Hand',prefix+'ForeArm']);
+        if(prev)worst=Math.max(worst,qdeg(h,prev[0]),qdeg(f,prev[1]));prev=[h,f];
+      }
+      assert.ok(worst<=4,`${prefix} about ${axis}: ${worst.toFixed(1)}° per 1° step`);
+    }
+  }
+  // The fold is identity within the limit, holds it to `hold`, and returns to 0 at ±180° (one rotation, one value).
+  const L=retargetLimits,m=L.forearmRoll*Math.PI/180,h=L.forearmRollHold*Math.PI/180;
+  assert.equal(foldLimit(.5,m,h),.5);assert.equal(foldLimit(-(m+h)/2,m,h),-m);assert.ok(Math.abs(foldLimit(Math.PI,m,h))<1e-12&&Math.abs(foldLimit(-Math.PI,m,h))<1e-12);
+  for(let x=-Math.PI;x<Math.PI;x+=.001)assert.ok(Math.abs(foldLimit(x+.001,m,h)-foldLimit(x,m,h))<=.001*m/(Math.PI-h)+1e-12&&Math.abs(foldLimit(x,m,h))<=m);
+});
 test('deterministic 500-pose sweep incl. degenerate/unreachable targets stays finite, unit and unstretched',()=>{
   let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647)*2-1;
   for(let k=0;k<500;k++){
@@ -267,4 +313,4 @@ test('standardSkinPalette backward compatible: clip name, null, override object 
   for(const bad of ['flow',{rotations:{999:[0,0,0,1]}},{rotations:{[arm]:[0,0,1]}},{rotations:null},{}])assert.throws(()=>standardSkinPalette(base.rig,base.inverse,bad),/ghost_body_pose_invalid/);
   delete base.rig.clips.Flow;
 });
-console.log(JSON.stringify({result:'PASS',cases,evidenceLevel:'source-only',checks:'R6 contract rest; reach mapping (2x Flow, 0.85 elbow, boxing unchanged, grid-span fallback, softReach C1); body-mode proportions/standing knee/crouch/lean limit; guard elbows; anatomical poles; joint limits; rest identity; uniform scale/placement; overhead reach+direction; hand-delta follow; twist/elbow split; hand convention; head; knee; yaw; permuted names; missing optional joints; rejects; palette compat'}));
+console.log(JSON.stringify({result:'PASS',cases,evidenceLevel:'source-only',checks:'R6 contract rest; continuity (hand sweeps through old pole line/overhead/behind back ≤15°/cm; roll/swing ±180° fold); reach mapping (2x Flow, 0.85 elbow, boxing unchanged, grid-span fallback, softReach C1); body-mode proportions/standing knee/crouch/lean limit; guard elbows; anatomical poles; joint limits; rest identity; uniform scale/placement; overhead reach+direction; hand-delta follow; twist/elbow split; hand convention; head; knee; yaw; permuted names; missing optional joints; rejects; palette compat'}));

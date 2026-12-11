@@ -43,6 +43,12 @@ import * as pc from 'playcanvas';
 
 const UP=new pc.Vec3(0,1,0),FRONT=new pc.Vec3(0,0,-1),BACK=new pc.Vec3(0,0,1),EPS=1e-6;
 const DEG=Math.PI/180;
+/** Elbow pole field (Left side, +X out, -Z front): with the hand down-forward-out (ELBOW_REACH) the elbow
+ * points back and down (ELBOW_POLE); every other reach carries that pole along the shortest arc
+ * (overhead → out/back, punch → down/out, hang → back). A pole that must stay perpendicular to the reach
+ * has to vanish somewhere (hairy-ball theorem), so the one flip sits at −ELBOW_REACH: hand up, back and
+ * across behind the head, ≥ 50° from every reach in the recorded fixtures. */
+const ELBOW_REACH=new pc.Vec3(.5,-.7,-.5).normalize(),ELBOW_POLE=new pc.Vec3(0,-.5,.87).normalize();
 // A scale outside this range means a broken solve, not a smaller/larger athlete.
 export const retargetScaleLimits=Object.freeze({min:.5,max:2});
 /** Anatomical limits (degrees). A clamp may leave a truthful gap to a target; bones never stretch.
@@ -56,7 +62,14 @@ export const retargetReach=Object.freeze({gridSpan:4,defaultShoulderWidth:.78,kn
 /** Smooth radial clamp: identity up to knee·R, then knee·R + (max−knee)·R·tanh(excess/((max−knee)·R)).
  * Monotonic, C1 at the knee, never above max·R (reaches it only by float saturation). @param {number} r @param {number} R */
 export function softReach(r,R){const a=retargetReach.knee*R,w=(retargetReach.max-retargetReach.knee)*R;return r<=a?r:a+w*Math.tanh((r-a)/w);}
-export const retargetLimits=Object.freeze({elbowFlex:150,kneeFlex:140,elbowMinFlex:10,kneeMinFlex:5,wristSwing:60,forearmRoll:100,headFromChest:70,trunkLean:25,standingKnee:16});
+/** wristSwingHold/forearmRollHold: requests beyond the limit hold it out to this angle, then fold
+ * continuously back to 0 at 180° (see foldLimit), so ±180° roll never flips the hand. */
+export const retargetLimits=Object.freeze({elbowFlex:150,kneeFlex:140,elbowMinFlex:10,kneeMinFlex:5,wristSwing:60,wristSwingHold:120,forearmRoll:100,forearmRollHold:130,headFromChest:70,trunkLean:25,standingKnee:16});
+/** Continuous angle limit on the circle (radians in, radians out, odd in a). Identity within ±max,
+ * held at ±max out to ±hold, then folded linearly to 0 at ±π. A hard clamp jumps from +max to −max
+ * when a request wraps through ±π (the same rotation); folding makes ±π one value. Stateless.
+ * @param {number} a @param {number} max @param {number} hold */
+export function foldLimit(a,max,hold){const x=Math.abs(a),y=x<=max?x:x<=hold?max:max*Math.max(0,Math.PI-x)/(Math.PI-hold);return a<0?-y:y;}
 
 /** @param {number[]} p */
 const vec=p=>new pc.Vec3(p[0],p[1],p[2]);
@@ -165,10 +178,11 @@ const unit=q=>{const r=new pc.Quat(q[0],q[1],q[2],q[3]);if(Math.abs(r.length()-1
  *
  * Both modes: Head = headRotation, limited to headFromChest relative to Spine2.
  * Arms/legs: fixed-length two-bone solve toward the wrist/ankle target with
- * anatomical poles (elbow: down, slightly back and out in the trunk frame, blending
- * to out/back for reaches well above the shoulder; knee: forward, slightly out,
+ * anatomical poles (elbow: a continuous field, down/back for low reaches and out/back
+ * overhead, see ELBOW_POLE; knee: forward, slightly out,
  * tracking the toes) and flex limits (min flex = soft extension, never locked). Wrist/Hand = handRotation × correction, split into swing
- * (≤ wristSwing from the forearm axis) and roll (≤ ±forearmRoll); ForeArmTwist takes
+ * (≤ wristSwing from the forearm axis) and roll (≤ ±forearmRoll), both folded (foldLimit)
+ * so requests past the hold angle ease back continuously instead of flipping at ±180°; ForeArmTwist takes
  * half the roll. Elbow helpers take half the elbow bend.
  * @param {StandardRig} rig
  * @param {Float32Array} inverseBind Call-site parity with standardSkinPalette; unused
@@ -314,13 +328,14 @@ export function retargetStandardRig(rig,inverseBind,targets){
     /** @type {pc.Quat|null} */ let handNow=handQ;
     const wristTarget=()=>{const g=handGoal();return handNow&&wrist>=0?g.sub(handNow.transformVector(rp[hand].clone().sub(rp[wrist]),new pc.Vec3())):g;};
     if(!body)add(prefix+'Shoulder',[prefix+'Arm'],(i,end)=>aim(i,end,model(side.shoulder),yawQ));
-    // Elbow points down, slightly back and out in the trunk frame; reaches well above the
-    // shoulder (0.4→0.8 arm lengths) blend it to out/back. A guard at the chin stays down.
-    const trunk=()=>body?bodyQ:yawQ,armEnd=[wrist,hand].find(k=>k>=0)??-1,armLength=armEnd>=0&&n('Arm')>=0?rp[armEnd].distance(rp[n('Arm')]):1;
+    // Elbow pole: ELBOW_POLE carried along the shortest arc from ELBOW_REACH to the actual reach
+    // (trunk frame, mirrored per side). Continuous in the reach except at −ELBOW_REACH; the old
+    // down/out blend flipped the bend plane whenever the reach crossed its pole line.
+    const trunk=()=>body?bodyQ:yawQ;
     const elbowPole=(/** @type {pc.Vec3} */start)=>{
-      const q=trunk(),rise=wristTarget().sub(start).dot(q.transformVector(UP,new pc.Vec3()))/armLength,w=Math.min(1,Math.max(0,(rise-.4)/.4));
-      const down=q.transformVector(new pc.Vec3(o*.35,-1,.35),new pc.Vec3()).normalize(),out=q.transformVector(new pc.Vec3(o,0,.3),new pc.Vec3()).normalize();
-      return down.mulScalar(1-w).add(out.mulScalar(w));
+      const q=trunk(),d=q.clone().invert().transformVector(wristTarget().sub(start),new pc.Vec3());d.x*=o;
+      const p=d.length()<EPS?ELBOW_POLE.clone():arc(ELBOW_REACH,d).transformVector(ELBOW_POLE,new pc.Vec3());p.x*=o;
+      return q.transformVector(p,new pc.Vec3());
     };
     limb(prefix+'Arm',prefix+'ForeArm',handQ?[prefix+'Wrist',prefix+'Hand']:[prefix+'Hand',prefix+'Wrist'],wristTarget,elbowPole,FRONT,retargetLimits.elbowFlex,retargetLimits.elbowMinFlex);
     if(handQ){
@@ -332,8 +347,13 @@ export function retargetStandardRig(rig,inverseBind,targets){
         const F=delta(fore),rel=F.clone().invert().mul(handQ),dot=rel.x*axis.x+rel.y*axis.y+rel.z*axis.z;
         let angle=2*Math.atan2(dot,rel.w);if(angle>Math.PI)angle-=2*Math.PI;else if(angle<-Math.PI)angle+=2*Math.PI;
         const twist=axisAngle(axis,angle),swing=rel.clone().mul(twist.clone().invert());
-        const roll=Math.max(-retargetLimits.forearmRoll*DEG,Math.min(retargetLimits.forearmRoll*DEG,angle));
-        solved={hand:F.clone().mul(limitAngle(swing,retargetLimits.wristSwing*DEG)).mul(axisAngle(axis,roll)),twist:F.clone().mul(axisAngle(axis,roll/2))};
+        // Both limits fold (foldLimit) instead of clamping: continuous through roll ±180°. Near swing 180°
+        // the swing/twist split is ambiguous, so the roll fades with the folded swing (identity at 180°).
+        const sw=swing.w<0?new pc.Quat(-swing.x,-swing.y,-swing.z,-swing.w):swing,swingAngle=2*Math.acos(Math.min(1,sw.w)),maxSwing=retargetLimits.wristSwing*DEG;
+        const swingOut=foldLimit(swingAngle,maxSwing,retargetLimits.wristSwingHold*DEG),fade=swingAngle>retargetLimits.wristSwingHold*DEG?swingOut/maxSwing:1;
+        const swingQ=swingAngle>EPS?new pc.Quat().slerp(new pc.Quat(),sw,swingOut/swingAngle):sw;
+        const roll=fade*foldLimit(angle,retargetLimits.forearmRoll*DEG,retargetLimits.forearmRollHold*DEG);
+        solved={hand:F.clone().mul(swingQ).mul(axisAngle(axis,roll)),twist:F.clone().mul(axisAngle(axis,roll/2))};
         return solved;
       };
       // Half of the limited roll goes to the twist bone.

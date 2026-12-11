@@ -1,6 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
-import { buildGameplaySceneModel, defaultRendererThemeTokens, defaultRendererTuning } from "../src/index.js";
+import { buildGameplaySceneModel, createAeroPlayCanvasRenderer, defaultRendererThemeTokens, defaultRendererTuning } from "../src/index.js";
+import * as pc from "playcanvas";
+import { gameplayWorldGrid } from "../src/gameplay-scene-model.js";
 
 const CENTER_MS = 1000;
 const COMMIT_MS = 1181;
@@ -75,4 +77,79 @@ const guard = { id: "tier-test", kind: "guard", hand: "both", family: "guard", c
   cells: [4, 7], lane: null, beatCenterMs: CENTER_MS, judgement: "miss", tier: "good", missCommitMs: COMMIT_MS };
 assert.deepEqual(parts(buildGameplaySceneModel(frame(COMMIT_MS, guard))).label?.position, { x: 0, y: 1, z: 0 }, "dual guard near label uses shared crossing midpoint");
 assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "perfect"))), /tier is invalid/);
-console.log("Feedback validation passed: finalized Almost yellow, Boxing miss/good blue, true Great white, far Miss red/gray, hit Good unchanged.");
+// J2: exercise the actual feedback staging and native plane transforms without a GPU/browser.
+// A legal low Boxer contact at -.7 previously put Great's bottom at -.973986864, through the -.8 track.
+{
+  const renderer = createAeroPlayCanvasRenderer();
+  renderer.gameplayLaneRoot = new pc.Entity("feedback-clearance-fixture");
+  renderer.makeDetachedEntity = () => new pc.Entity("feedback-quad");
+  renderer.feedbackTextureFor = (text) => ({ width: Math.max(96, text.length * 18 + 4), height: 32 });
+  renderer.heightCssPx = 390;
+  renderer.cameraEntity = { camera: { fov: 48 } };
+  const material = new pc.StandardMaterial();
+  let rotation = new pc.Quat();
+  renderer.cameraInWorldRoot = () => ({ position: new pc.Vec3(.05, 1, 5), forward: rotation.transformVector(new pc.Vec3(0, 0, -1)), rotation });
+  const stage = (object, trackY = gameplayWorldGrid.floorY - .08) => {
+    renderer.acquireFeedbackEntity(0, object, trackY);
+    const entry = renderer.feedbackPool[0];
+    renderer.entityMaterials.set(entry.quad, material);
+    renderer.acquireFeedbackEntity(0, object, trackY);
+    let bottom = Infinity;
+    for (const x of [-.5, .5]) for (const z of [-.5, .5]) {
+      bottom = Math.min(bottom, entry.quad.getWorldTransform().transformPoint(new pc.Vec3(x, 0, z)).y);
+    }
+    assert.ok(bottom >= trackY + .006 - 1e-5, `full feedback plane clears playfield: ${bottom}`);
+    assert.equal(material.depthTest, true, "feedback retains physical world occlusion");
+    assert.equal(material.depthWrite, false, "words do not write depth");
+    const forward = renderer.cameraInWorldRoot().forward;
+    const expected = new pc.Vec3(object.position.x + object.feedback.offsetX, object.position.y + object.feedback.offsetY, object.position.z).sub(forward.mulScalar(object.feedback.depthBias));
+    assert.ok(entry.root.getLocalPosition().distance(expected) < 1e-6, "real anchor/bounce/depth-bias root remains unchanged");
+    const offset = entry.root.getLocalRotation().transformVector(entry.quad.getLocalPosition());
+    assert.ok(Math.abs(offset.x) < 1e-6 && Math.abs(offset.z) < 1e-6, "clearance shifts geometry only vertically in gameplay space");
+    return entry;
+  };
+  const lowTarget = { ...targetFor("hit", "great"), kind: "punch", family: "straight", cell: 9, heightWorldY: -.7 };
+  const low = parts(buildGameplaySceneModel({ ...frame(CENTER_MS, lowTarget), presentation: "boxing_collider" })).label;
+  assert.deepEqual(low.position, { x: -.5, y: -.7, z: 0 }, "actual contact model anchor is not relocated");
+  const first = stage(low);
+  assert.ok(first.quad.getLocalPosition().y > .17, "demonstrated default-scale low contact receives only required clearance");
+  for (const euler of [[0, 0, 0], [-30, 20, 0], [25, -15, 35], [0, 90, 80]]) {
+    rotation = new pc.Quat().setFromEulerAngles(...euler);
+    for (const source of [low, boxing.label, great.label, miss.label]) {
+      for (const scale of [1, 1.2, 4]) stage({ ...source, feedback: { ...source.feedback, scale } });
+    }
+  }
+  rotation = new pc.Quat();
+  const ordinary = stage(great.label);
+  assert.deepEqual(ordinary.quad.getLocalPosition().toArray(), [0, 0, 0], "pooled glyph resets clearance at an ordinary safe anchor");
+  // Parent's lowered XR track case must not be mistaken for the default flat floor.
+  const xrJoin = { nearZ: 4, edgeZ: 0, floorTopY: -2.62, trackY: -2.6225, joinWidth: 6.3 };
+  const xrModel = buildGameplaySceneModel({ ...frame(CENTER_MS, { ...lowTarget, heightWorldY: -1.6 }), presentation: "boxing_collider", xrTrackJoin: xrJoin });
+  const xrTrack = xrModel.objects.find((object) => object.kind === "track");
+  const xrWord = parts(xrModel).label;
+  assert.equal(xrTrack.position.y, -2.6225, "clearance consumes the actual current model track top");
+  assert.deepEqual(stage(xrWord, xrTrack.position.y).quad.getLocalPosition().toArray(), [0, 0, 0], "safe XR word is not spuriously raised toward the flat floor");
+  const penetratingXr = parts(buildGameplaySceneModel({ ...frame(CENTER_MS, { ...lowTarget, heightWorldY: -2.5 }), presentation: "boxing_collider", xrTrackJoin: xrJoin })).label;
+  assert.ok(stage(penetratingXr, xrTrack.position.y).quad.getLocalPosition().y > 0, "real penetration still receives clearance at a lowered XR floor");
+  const flatTrack = buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "great"))).objects.find((object) => object.kind === "track");
+  renderer.acquirePrimitiveEntity = () => null; // unrelated track GPU staging is not part of this source-only check
+  renderer.applyHazardGlow = () => {};
+  renderer.app = { renderNextFrame: false };
+  for (const track of [flatTrack, xrTrack, flatTrack, xrTrack]) {
+    renderer.updateSceneObjects([track, xrWord], xrModel.guidance);
+    assert.equal(renderer.feedbackTextFrame[0].trackY, track.position.y, "feedback dispatch refreshes the current surface each frame");
+    assert.equal(renderer.feedbackPool[0].quad.getLocalPosition().y > 0, track === flatTrack, "same pooled label refreshes clearance on each floor switch");
+  }
+  renderer.setFeedbackTextVisible(false);
+  renderer.updateSceneObjects([flatTrack, xrWord], xrModel.guidance);
+  renderer.setFeedbackTextVisible(true);
+  assert.ok(renderer.feedbackPool[0].quad.getLocalPosition().y > 0, "paused restore uses latest hidden frame's flat track");
+  renderer.setFeedbackTextVisible(false);
+  renderer.updateSceneObjects([xrTrack, xrWord], xrModel.guidance);
+  renderer.setFeedbackTextVisible(true);
+  assert.deepEqual(renderer.feedbackPool[0].quad.getLocalPosition().toArray(), [0, 0, 0], "paused restore uses latest hidden frame's lowered XR track");
+  assert.equal(renderer.feedbackPool.length, 1, "clearance reuses the normal bounded glyph pool");
+  renderer.gameplayLaneRoot.destroy();
+  material.destroy();
+}
+console.log("Feedback validation passed: four tiers, unchanged anchors/timing, native billboard floor clearance, pooled reset and physical depth.");

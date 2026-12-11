@@ -65,6 +65,18 @@ const renderer=createAeroPlayCanvasRenderer();assert.deepEqual(renderer.transiti
 const timeline=[{id:'box',kind:'boxing',startMs:1000,endMs:4000}];renderer.setTransitionCueTimeline(timeline);const retained=renderer.transitionCueTimeline;assert.throws(()=>renderer.setTransitionCueTimeline([{...timeline[0],endMs:0}]));assert.equal(renderer.transitionCueTimeline,retained);
 let hidden=0,disposed=0;renderer.transitionSign={hide(){hidden++;},dispose(){disposed++;}};
 renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);renderer.clear();assert.equal(hidden,2);renderer.detach();assert.equal(disposed,1);assert.equal(renderer.transitionSign,null);renderer.destroy();
+// Exercise the real facade presentation/depth handoff without a browser or GPU.
+{
+ const facade=createAeroPlayCanvasRenderer(),updates=[];
+ facade.setTransitionCueTimeline(timeline);facade.app={};
+ facade.transitionSign={update(...args){updates.push(args);},hide(){}};
+ const model={objects:[{targetId:'far-note',kind:'icon',position:{z:-80},scale:{z:2}}]};
+ facade.syncTransitionSign({nowMs:1288},model);
+ facade.xr={presenting:true};facade.syncTransitionSign({nowMs:1288},model);
+ facade.xr.presenting=false;facade.syncTransitionSign({nowMs:1288},model);
+ assert.deepEqual(updates.map(args=>args.slice(1)),[[1288,-81,false],[1288,-81,true],[1288,-81,false]],'facade preserves actual target depth/song time and forwards current XR state, not retained mode');
+ facade.app=null;facade.xr=null;facade.transitionSign=null;facade.destroy();
+}
 // Exercise production update/hide/dispose while recording resource operations.
 const oldPath=globalThis.Path2D;globalThis.Path2D=class {constructor(path){this.path=path;}};
 try{
@@ -75,7 +87,12 @@ try{
  component.update(prepared,999,-56);assert.equal(root.enabled,false);
  component.update(prepared,1288,-56);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
  const distanceScale=60.2/20.2;
- assert.deepEqual(root.position,[0,10*distanceScale,-60.2],'cue anchor raised above native LIVE score HUD; depth/X unchanged');
+ assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'flat cue is centered at the back of the lane without the VR HUD lift');
+ assert.ok(root.position[1]-4.2*distanceScale>0,'full flat frame stays above the lane floor');
+ component.update(prepared,1288,-56,true);
+ assert.deepEqual(root.position,[0,10*distanceScale,-60.2],'XR retains the approved native LIVE score HUD clearance');
+ component.update(prepared,1288,-56,false);
+ assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'XR exit restores flat placement even at a paused cue time');
  assert.deepEqual(root.scale,[distanceScale,distanceScale,distanceScale],'original distance-proportional angular size retained');
  assert.deepEqual(root.euler,[0,0,0],'no cue/camera/head/world rotation');
  component.update(prepared,1288,-56);assert.equal(calls.filter(([key])=>key==='upload').length,1,'paused clock reuses uploaded ink');

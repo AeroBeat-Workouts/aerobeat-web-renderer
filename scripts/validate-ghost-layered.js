@@ -197,6 +197,12 @@ test('morph hand-mode change never overwrites garment/equipment meshes',()=>{
   assert.equal(body.meshes[2].vertexBuffer.numVertices,6);assert.equal(body.meshes[3].vertexBuffer.numVertices,3);
   body.destroy();
 });
+test('prop cap is per mode: Flow and Boxing hand sets compose together; duplicates reject',()=>{
+  const base=importGhostLayerGlb(baseBytes),P=(modes)=>importGhostPropGlb(prop({joint:'LeftHand',modes}));
+  const kit=[P(['flow']),P(['boxing'])];const fill=n=>Array.from({length:n},()=>({...P(['flow']),joint:'LeftHand'}));
+  assert.equal(composeGhostLayers(base,[],kit).props.length,2);
+  assert.throws(()=>composeGhostLayers(base,[],fill(6)),/ghost_layers_invalid/);
+});
 test('render: alphaMode BLEND prop uses a blended clone sharing the palette',()=>{
   const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true,modes:['flow']}),prop({joint:'LeftHand',modes:['boxing']})]);
   assert.equal(layered.props[0].material.alphaMode,'BLEND');assert.equal(layered.props[1].material.alphaMode,'OPAQUE');

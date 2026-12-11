@@ -180,7 +180,7 @@ test('render: props ride their joint on the shared palette, per-mode visibility,
   body.destroy();
 });
 test('render: alphaMode BLEND prop uses a blended clone sharing the palette',()=>{
-  const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true}),prop({joint:'Head'})]);
+  const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true,modes:['flow']}),prop({joint:'LeftHand',modes:['boxing']})]);
   assert.equal(layered.props[0].material.alphaMode,'BLEND');assert.equal(layered.props[1].material.alphaMode,'OPAQUE');
   const body=new GhostBodyRender(device,app.root,app,undefined,layered);body.setStyle('textured');
   assert.ok(body.blendMaterial&&body.propInstances[0].material===body.blendMaterial&&body.propInstances[1].material===body.material);

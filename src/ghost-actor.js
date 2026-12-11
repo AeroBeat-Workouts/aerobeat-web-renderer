@@ -151,8 +151,11 @@ export class GhostActor {
     // The floor is cosmetic inference from the first calibrated pose, not tracked
     // feet. Hold its Y during playback so lowering the head bends legs, not lifts feet.
     if(this.floorY===null)this.floorY=y-rig.eyeHeight;
+    // Recorded left_wrist sits at presentation -X: drive whichever named chain rests
+    // at -X (contract-005 mirrors names; Meshy rigs do not).
+    const minusX=this.minusXChain();
     // Root-local joint targets from this same solve; the standard rig retargets onto them.
-    /** Contract-005 rests Left* at +X facing -Z, so recorded left_wrist (-X) drives the -X chain.
+    /** Recorded left_wrist (-X) drives the chain resting at -X (see minusXChain).
      * Recorded eye height + the held root-local floor select rig-proportioned body placement
      * (legacy pelvis/chest/neck become stance and lean hints only). Calibrated armLength/shoulderWidth
      * rescale recorded reach to the avatar; uncalibrated frames use the retarget's grid-span fallback.
@@ -167,7 +170,7 @@ export class GhostActor {
       const hip=offset(pelvis,...localHip),knee=offset(pelvis,...solved.knee),ankle=offset(pelvis,...solved.ankle);
       this.limb(4+side*3,hip,knee,.25*s*profile.thighRadius);this.limb(5+side*3,knee,ankle,.19*s*profile.calfRadius);this.pose(6+side*3,offset(ankle,0,-.12*s,-.10*s),[.25*s,.20*s,.46*s]);this.parts[6+side*3].setLocalEulerAngles(0,yaw*180/Math.PI,0);
       alignGhostLegFrames(this.parts[4+side*3],this.parts[5+side*3],this.parts[6+side*3]);
-      const limbs=side===0?rigTargets.right:rigTargets.left;limbs.hip=hip;limbs.knee=knee;limbs.ankle=ankle;limbs.toe=offset(ankle,0,-.12*s,-.30*s);
+      const limbs=(side===0)===(minusX==='Right')?rigTargets.right:rigTargets.left;limbs.hip=hip;limbs.knee=knee;limbs.ankle=ankle;limbs.toe=offset(ankle,0,-.12*s,-.30*s);
       const p=frame.equipmentPoses.find(p=>p.role===(side===0?"left_wrist":"right_wrist"));if(!p)continue;
       const anchor=judgeToPresentationPoint(p.anchor),shoulder=offset(chest,sign*rig.shoulderWidth/2,-.11*s,0);
       // Only inferred arm joints clamp. Impossible source anatomy may leave a gap;
@@ -176,7 +179,7 @@ export class GhostActor {
       // the grip, not the supplied tool root (XR deliberately offsets that root).
       const gripOffset=frame.mode==="flow"?new pc.Quat(p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w).transformVector(new pc.Vec3(.09*p.scale,0,0)):pc.Vec3.ZERO;
       const target=[anchor.x+gripOffset.x,anchor.y+gripOffset.y,p.anchor.z+gripOffset.z],{hand,elbow}=solveGhostArm(shoulder,target,sign,lengths);
-      Object.assign(side===0?rigTargets.right:rigTargets.left,{shoulder,elbow,hand:target,handRotation:[p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w]});
+      Object.assign((side===0)===(minusX==='Right')?rigTargets.right:rigTargets.left,{shoulder,elbow,hand:target,handRotation:[p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w]});
       // Canonical bind widths already contain armRadius; apply rig scale only.
       const bind=this.surface.standardRig?ghostBodySurface.bindMatrices:this.surface.bindMatrices,upperBind=(10+side*3)*16,lowerBind=upperBind+16;
       this.limb(10+side*3,shoulder,elbow,Math.hypot(bind[upperBind],bind[upperBind+1],bind[upperBind+2])*s);this.limb(11+side*3,elbow,hand,Math.hypot(bind[lowerBind],bind[lowerBind+1],bind[lowerBind+2])*s);this.pose(12+side*3,target,[.18*s*profile.armRadius,.22*s,.18*s*profile.armRadius]);
@@ -193,7 +196,7 @@ export class GhostActor {
     const props=this.layered?.props??[];
     /** @type {Partial<Record<'LeftHand'|'RightHand',number>>} */ const handScale={};
     for(const p of frame.equipmentPoses){
-      const joint=p.role==='left_wrist'?'RightHand':'LeftHand',worn=props.some(q=>q.joint===joint&&q.modes.includes(frame.mode));
+      const joint=(p.role==='left_wrist')===(minusX==='Right')?'RightHand':'LeftHand',worn=props.some(q=>q.joint===joint&&q.modes.includes(frame.mode));
       handScale[joint]=p.scale;
       if(worn){const start=16+(p.role==='left_wrist'?0:1)*3;for(let k=0;k<3;k++)this.parts[start+k].enabled=false;}
     }
@@ -203,6 +206,13 @@ export class GhostActor {
     if(this.surface.standardRig&&this.body)this.body.setRetarget(this.bodyPose===null?retargetStandardRig(this.surface.standardRig,this.surface.inverseBindMatrices,/** @type {import('./ghost-retarget.js').RetargetTargets} */(rigTargets)):null);
     this.body?.update(this.parts,frame.opacity);
     material.setParameter("u_opacity",frame.opacity);material.setParameter("u_bandSpacing",.58*root.getWorldTransform().getScale(new pc.Vec3()).y);root.enabled=true;this.visible=true;this.mode=frame.mode;
+  }
+  /** Which named arm chain rests at -X in the current standard rig ('Right' for
+   * contract-005, 'Left' for Meshy rigs facing -Z). @returns {'Left'|'Right'} */
+  minusXChain(){
+    const rig=this.surface.standardRig;if(!rig)return 'Right';
+    const i=rig.names.indexOf('LeftHand');if(i<0)return 'Right';
+    return this.surface.bindMatrices[i*16+12]<0?'Left':'Right';
   }
   /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'|'mesh'|'textured'} style */
   setStyle(style){if(!["shader","particles","mesh","textured"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}

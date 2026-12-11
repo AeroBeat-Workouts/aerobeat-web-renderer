@@ -204,6 +204,19 @@ if(existsSync(new URL('base.glb',fixtureDir))){
     for(const s of [c.base,...c.layers])assert.ok(s.material.maps.baseColor&&s.material.maps.normal&&s.material.maps.metallicRoughness);
   });
 
+  test('real Meshy body (Left* at -X): recorded left wrist drives the -X chain',()=>{
+    const meshy=new URL('../../.ghosts-runtime-candidate/design/ghosts/evidence/meshy-review-fixes-001/fitted/ghost-male-meshy-001.glb',import.meta.url);
+    if(!existsSync(meshy))return;
+    const rec=JSON.parse(readFileSync(new URL('recording-xr-boxing.json',fixtureDir),'utf8')),actor=new GhostActor();
+    actor.setFrame(app,app.root,normalizeGhostFrame(rec.frames[0].frame));actor.setLayeredBody(readFileSync(meshy),[]);
+    assert.equal(actor.minusXChain(),'Left');
+    actor.setFrame(app,app.root,normalizeGhostFrame(rec.frames[30].frame));
+    const m=actor.boneWorldMatrices,n=actor.surface.standardRig.names,lx=m[n.indexOf('LeftHand')*16+12],rx=m[n.indexOf('RightHand')*16+12];
+    assert.ok(lx<rx,'LeftHand stays on the -X side, so the arms do not cross');
+    const t=actor.solvedTargets;assert.ok(t.left.hand[0]<t.right.hand[0],'Left* chain (rest -X) is driven by the recorded left wrist (-X)');
+    assert.ok(Math.hypot(...[0,1,2].map(k=>m[n.indexOf('LeftHand')*16+12+k]-(actor.root.getPosition().toArray()[k]+actor.body.retarget.handTargets.left[k])))<.1,'left chain follows its mapped goal');
+    actor.destroy();
+  });
   test('Blender fixture on actor: recorded frames retarget the 31-joint palette; authored clip fallback wins',()=>{
     const read=n=>readFileSync(new URL(n,fixtureDir));
     const rec=JSON.parse(readFileSync(new URL('recording-xr-boxing.json',fixtureDir),'utf8'));

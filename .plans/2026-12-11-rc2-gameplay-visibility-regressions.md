@@ -4,6 +4,8 @@
 
 The coherent J1–J3 plus Pro Ghost Notes runtime supplier **af66d00cb0ed39d237eeaf893dd34f3f9b9191d6** is published and handed to Root467. Full package tests and all three existing component browser checks pass. Ghost Notes fades every knee cue while preserving walls and bombs. A testbed-only favicon declaration repaired the two strict console failures without changing runtime code, filters or pixel controls. C19 released its Spark-C priority window early after cleanup14:40:55.892. **Next-RC webcam/VR gameplay and final acceptance remain unproved.** Root467 owns those movies; C19 then assigns a NEW independent reviewer.
 
+Root467 confirmed15:05 that **af66/tree323ffe is intaken and pushed in Root36ffe2a1**. No further renderer-source dependency or action is requested. There is no frozen new candidate or movie yet. Root's current dependencies are Derrick's14:46 browser-only per-mode calibration policy and native index handoff for the two Ghost frame fields; those belong to Root, not C19. Keep runtimeaf66 stable. Do not repeatedly poll or close from source proof. Next useful handoff is the exact immutable build plus actual webcam/VR movies, then C19's NEW reviewer.
+
 Owner: C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc. Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8. Root: pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Audit839 owns J1–J3 intake. Bead aerobeat-web-renderer-69s remains in_progress. Repo `.mixed-engine-renderer`, branch `review/014-quest-ar-c19`. Protect unrelated untracked `.plans/2026-12-10-hosted-xr-ubo-diagnosis.md`.
 
 ## Approved scope and acceptance

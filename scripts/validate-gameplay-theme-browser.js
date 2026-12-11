@@ -105,6 +105,7 @@ try{
     const frame=()=>new Promise((done)=>{app.renderNextFrame=true;requestAnimationFrame(()=>requestAnimationFrame(()=>done(undefined)));});
     // No headset in CI: the host's XR manager reports a running session; the renderer joins it (joinHostedXr).
     Object.defineProperty(app.xr,"active",{configurable:true,get:()=>true});Object.defineProperty(app.xr,"spaceType",{configurable:true,get:()=>"local-floor"});
+    Object.defineProperty(app.xr,"type",{configurable:true,get:()=>pc.XRTYPE_VR});
     renderer.setGameplayTheme({noteColors:{left:"#FF3060",right:"#30E0FF"},playfieldColor:"#7040E0"});
     renderer.setXrFloor({elementId:"floor",shape:"disc",rotates:false,radius:1.5,topHeight:.012,trackJoin:{bearing:0,width:2.52}});
     renderer.attachHosted({app,camera:cam,parent:rig});await renderer.gameplayAssetLoadPromise;
@@ -120,17 +121,32 @@ try{
     const rigVertices=[[-2.1,0,36],[2.1,0,36],[-2.1,0,-36],[2.1,0,-36]].map((p)=>toRig(trackEntity,...p));
     const bandObjects=result.model.objects.filter((o)=>o.kind==="guidance_band"),bands=bandObjects.map((o)=>o.position.z);
     const bandTops=bandObjects.map((o)=>toRig(renderer.worldRoot.findByName(o.id),0,.5,0)[1]);
-    const rampEnabled=Boolean(renderer.trackRamp?.entity.enabled),trackScale=trackEntity.getLocalScale();
+    const rampEnabled=Boolean(renderer.trackRamp?.entity.enabled),trackScale=trackEntity.getLocalScale().clone();
     const shots={};
     // Athlete view and side profile of the flat full-width substrate entering the fixture platform.
     cam.setLocalPosition(0,1.6,.15);cam.setLocalEulerAngles(-38,0,0);await frame();shots["vr-athlete"]=canvas.toDataURL("image/png");
     cam.setLocalPosition(2.4,.9,-1.6);cam.setLocalEulerAngles(-16,72,0);await frame();shots["vr-side"]=canvas.toDataURL("image/png");
     // Existing GLB material participates in the host's depth buffer, not an overlay bypass.
     const trackDepth=(renderer.assetMaterials.get(trackEntity)??[]).map((r)=>({name:r.name,depthTest:r.meshInstance.material.depthTest}));
+    // Exercise the native receiver through both real mode scales. Its top must
+    // follow the staged glass, not remain at the historical flat-view height.
+    const receiverSamples=[];
+    const sampleReceiver=(mode,cell)=>{
+      const track=renderer.worldRoot.findByName("track-0"),receiver=renderer.shadowFloorEntity;
+      if(!track||!receiver)throw new Error("Native track/receiver absent");
+      const trackTopM=toRig(track,0,0,0)[1],receiverTopM=toRig(receiver,0,.5,0)[1];
+      receiverSamples.push({mode,cell,trackTopM,receiverTopM});
+    };
+    sampleReceiver("flow",cell);
+    const boxingCell=.4,boxingScale=1/boxingCell,boxingHit=.875*(1.6/2-.18);
+    renderer.setXrRig({position:{x:0,y:1-1.45*boxingScale,z:boxingHit*boxingScale},yawDegrees:0,scale:boxingScale,hitPlaneDistanceM:boxingHit});
+    renderer.renderGameplayFrame({presentation:"boxing_collider",nowMs:1000,targets:[{id:"vr-punch",kind:"punch",hand:"left",family:"straight",cell:5,cells:[],lane:"left",beatCenterMs:1100},{id:"vr-wall",kind:"obstacle",hand:"neutral",family:"obstacle",cell:null,cells:[1,5,9],gameplayGeometry:{schema:"aerobeat/obstacle_gameplay_geometry",version:1,coordinateSpace:"aerobeat_top_left_grid",x:1,y:0,width:1,height:3},lane:null,beatCenterMs:1100,intervalStartMs:1070,intervalEndMs:1250}]});
+    sampleReceiver("boxing_collider",boxingCell);
+    cam.setLocalPosition(2.4,.9,-1.6);cam.setLocalEulerAngles(-16,72,0);await frame();shots["vr-boxing-side"]=canvas.toDataURL("image/png");
     // Ending the session hides the ramp and clears the join.
     await renderer.endXrPresentation();const afterEnd={trackJoin:renderer.describe().xr.trackJoin,rampEnabled:Boolean(renderer.trackRamp?.entity.enabled)};
     renderer.parkHosted();renderer.destroy();app.destroy();canvas.remove();
-    return{join,rigVertices,trackNear,bands,bandTops,shots,rampEnabled,trackScale:[trackScale.x,trackScale.y,trackScale.z],trackDepth,afterEnd,presenting:describe.xr.presenting,floor:describe.xr.floor};
+    return{join,rigVertices,trackNear,bands,bandTops,shots,rampEnabled,trackScale:[trackScale.x,trackScale.y,trackScale.z],trackDepth,receiverSamples,afterEnd,presenting:describe.xr.presenting,floor:describe.xr.floor};
   });
   const vrShots=[];for(const [name,png] of Object.entries(vr.shots))vrShots.push(await savePng(name,png));
   const close=(a,b,m,t=1e-4)=>assert.ok(Math.abs(a-b)<=t,`${m}: ${a} != ${b}`);
@@ -149,6 +165,11 @@ try{
   assert.ok(vr.bands.length>0&&vr.bands.every((z)=>z<=j.nearZ+1e-9),"guidance bands stop at the substrate end");
   assert.ok(vr.bandTops.length>0&&vr.bandTops.every((y)=>y<.012),"actual staged ground bands stay below platform cap");
   assert.ok(vr.trackDepth.length>0&&vr.trackDepth.every((r)=>r.depthTest===true),"track uses shared depth testing");
+  assert.equal(vr.receiverSamples.length,2,"both actual Flow and Boxing native receivers measured");
+  for(const row of vr.receiverSamples){
+    close(row.trackTopM,.001,`${row.mode} native track retains the real-floor clearance`);
+    close(row.receiverTopM,row.trackTopM-.07*row.cell,`${row.mode} native receiver top stays below actual glass by its depth and gap`);
+  }
   assert.deepEqual(vr.afterEnd,{trackJoin:null,rampEnabled:false},"ending XR clears the join");
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({flat:{flow:f.flow.notes.map((n)=>[n.id,n.changed]),boxing:f.boxing.notes.map((n)=>[n.id,n.changed]),track:f.track.changed},vr:{join:vr.join,rigTrackCorners:vr.rigVertices},screenshots:[...flatShots,...vrShots]}));

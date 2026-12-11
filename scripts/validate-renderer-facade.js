@@ -334,8 +334,13 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     approximate(receiver.getLocalScale().x,widthWU,"actual native receiver width matches track");
     approximate(receiver.getLocalScale().y,.02,"receiver thickness unchanged");
     approximate(receiver.getLocalScale().z,72,"receiver depth unchanged");
-    approximate(receiver.getLocalPosition().y,-.88,"receiver height unchanged");
+    approximate(receiver.getLocalPosition().y,track.position.y-.08,`${mode} receiver follows actual track height, not stale webcam height`);
+    approximate(receiver.getLocalPosition().y+.01,track.position.y-.07,"receiver top stays .01WU below the .06WU-thick glass");
     approximate(receiver.getLocalPosition().z,track.position.z,"receiver centre follows track depth");
+    renderer.syncShadowReceiverToTrack([{...track,position:{...track.position,y:track.position.y-.5}}]);
+    approximate(receiver.getLocalPosition().y,track.position.y-.58,"height-only change cannot hit stale X/Z early return");
+    renderer.syncShadowReceiverToTrack(model.objects);
+    approximate(receiver.getLocalPosition().y,track.position.y-.08,"height restores without moving actors");
     renderer.syncShadowReceiverToTrack([{...track,scale:{...track.scale,x:track.scale.x*1.1}}]);
     approximate(receiver.getLocalScale().x,widthWU*1.1,"width-only change must not hit stale depth-only early return");
     renderer.syncShadowReceiverToTrack(model.objects);
@@ -353,6 +358,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   }
   renderer.syncShadowReceiverToTrack(buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[]}).objects);
   approximate(receiver.getLocalScale().x,4.2,"flat/native receiver width restores after XR expansion");
+  approximate(receiver.getLocalPosition().y,-.88,"flat/native receiver height restores after XR floor alignment");
   renderer.shadowFloorEntity=null;receiver.destroy();
   // Even an elevated reference floor uses the same flat, inset substrate, never a ramp.
   const high=xrTrackJoinGeometry({radius:1.5,topHeight:0,trackJoin:{bearing:0,width:1}},{position:{x:0,y:0,z:1.5},yawDegrees:0,scale:1/.6,hitPlaneDistanceM:.9});

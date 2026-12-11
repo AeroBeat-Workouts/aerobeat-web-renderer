@@ -50,6 +50,7 @@ uniform sampler2D uNormalMap;
 uniform sampler2D uMetallicRoughnessMap;
 uniform sampler2D uEmissiveMap;
 uniform vec3 uEmissiveFactor;
+uniform float uAlphaBlend;
 uniform vec3 view_position;
 varying float vShimmer;
 varying vec3 vNormal;
@@ -77,7 +78,7 @@ void main(void){
     vec3 f0=mix(vec3(.04),albedo.rgb,metallic);
     vec3 emissive=pow(texture2D(uEmissiveMap,vUv).rgb,vec3(2.2))*uEmissiveFactor;
     vec3 lit=diffuse*(.28+.85*max(dot(n,key),0.0)+.30*max(dot(n,fill),0.0))+f0*spec*2.0+emissive;
-    gl_FragColor=vec4(pow(lit,vec3(1.0/2.2)),uOpacity);return;
+    gl_FragColor=vec4(pow(lit,vec3(1.0/2.2)),uOpacity*mix(1.0,albedo.a,uAlphaBlend));return;
   }
   // Private solid-mesh review: same skin, no contour seams or animated effect.
   if(uMesh>.5){gl_FragColor=vec4(vec3(.12,.85,.92)*(.35+.65*abs(dot(n,normalize(vec3(.4,.7,.6))))),1.0);return;}
@@ -141,14 +142,18 @@ export class GhostBodyRender {
     const pixel=(/** @type {number[]} */ rgba)=>{const t=new pc.Texture(device,{width:1,height:1,format:pc.PIXELFORMAT_RGBA8,mipmaps:false});const p=t.lock();if(p)p.set(rgba);t.unlock();this.textures.push(t);return t;};
     this.defaultMaps={baseColor:pixel([255,255,255,255]),normal:pixel([128,128,255,255]),metallicRoughness:pixel([255,255,255,255]),emissive:pixel([0,0,0,255])};
     this.material.setParameter('uBaseColorMap',this.defaultMaps.baseColor);this.material.setParameter('uNormalMap',this.defaultMaps.normal);this.material.setParameter('uMetallicRoughnessMap',this.defaultMaps.metallicRoughness);this.material.setParameter('uEmissiveMap',this.defaultMaps.emissive);
-    this.material.setParameter('uEmissiveFactor',[0,0,0]);this.material.setParameter('uPropScale',[0,0,0,1]);
+    this.material.setParameter('uEmissiveFactor',[0,0,0]);this.material.setParameter('uAlphaBlend',0);this.material.setParameter('uPropScale',[0,0,0,1]);
     this.material.setParameter('uBaseColorFactor',[1,1,1,1]);this.material.setParameter('uSurface',[1,1,1]);
     this.instance=new pc.MeshInstance(this.meshes[0],this.material);
     // Garments: one extra draw each, same material/program and the SAME palette
     // uniform; only their own maps/factors are per-instance parameters.
     this.layerInstances=(layered?.layers??[]).map((_,i)=>new pc.MeshInstance(this.meshes[2+i],this.material));
     // Worn equipment: rigid one-joint skins on the same palette, one draw each.
-    this.propInstances=props.map((_,i)=>new pc.MeshInstance(this.meshes[2+this.layerInstances.length+i],this.material));
+    // glTF alphaMode BLEND props (e.g. a translucent saber blade around an opaque
+    // core, indexed opaque-first) use one blended clone of the same program.
+    this.blendMaterial=props.some(p=>p.material.alphaMode==='BLEND')?this.material.clone():null;
+    this.propInstances=props.map((p,i)=>new pc.MeshInstance(this.meshes[2+this.layerInstances.length+i],p.material.alphaMode==='BLEND'&&this.blendMaterial?this.blendMaterial:this.material));
+    this.propInstances.forEach((inst,i)=>{if(props[i].material.alphaMode==='BLEND')inst.setParameter('uAlphaBlend',1);});
     this.propPivots=props.map(p=>{const b=surface.bindMatrices;return [b[p.slot*16+12],b[p.slot*16+13],b[p.slot*16+14]];});
     this.instances=[this.instance,...this.layerInstances,...this.propInstances];
     [surface,...(layered?.layers??[]),...props].forEach((layer,i)=>{const inst=this.instances[i],m=layer.material;
@@ -191,6 +196,7 @@ export class GhostBodyRender {
     this.material.setParameter('uTextured',style==='textured'?1:0);
     this.material.depthWrite=this.solidMask||opaque;
     this.material.blendType=opaque?pc.BLEND_NONE:pc.BLEND_NORMAL;
+    if(this.blendMaterial){for(const [k,v] of Object.entries(this.material.parameters))this.blendMaterial.setParameter(k,v.data);this.blendMaterial.blendType=pc.BLEND_NORMAL;this.blendMaterial.depthWrite=true;this.blendMaterial.depthTest=true;this.blendMaterial.cull=pc.CULLFACE_NONE;this.blendMaterial.update();}
   }
   /** Body/clothing mesh submissions per view for the current style. */
   get drawCount(){return 1+(this.instance.mesh===this.meshes[1]?0:this.layerInstances.length);}
@@ -225,7 +231,7 @@ export class GhostBodyRender {
   /** White opaque actual triangle skin, never a second draw or proxy. @param {boolean} enabled */
   setSolidMask(enabled){this.solidMask=enabled;this.material.setParameter("uSolidMask",enabled?1:0);this.setStyle(this.style);}
   /** Absolute caller-owned song clock only. @param {number} songMs */
-  setEffectTime(songMs){this.material.setParameter("uEffectTime",songMs/1000);}
+  setEffectTime(songMs){this.material.setParameter("uEffectTime",songMs/1000);this.blendMaterial?.setParameter("uEffectTime",songMs/1000);}
   /** Direct production review seam; no actor/native16 fixture is required.
    * Null restores rest and zero scene placement. @param {string|null} name */
   setBodyPose(name){
@@ -277,7 +283,7 @@ export class GhostBodyRender {
       for(let j=0;j<16;j++){const index=i*16+j,v=authored?authored[index]:this.scratch.data[j];if(this.palette[index]!==v)changed=true;this.palette[index]=v;}
     }
     if(changed)this.updateBounds();
-    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",opacity);
+    this.material.setParameter("uBones[0]",this.palette);this.material.setParameter("uOpacity",opacity);this.blendMaterial?.setParameter("uBones[0]",this.palette);this.blendMaterial?.setParameter("uOpacity",opacity);
   }
   // CPU bounds only, never another pose solver or position upload. Vertices use
   // exactly the same palette/weights as GPU triangles and point samples. Cached
@@ -300,7 +306,7 @@ export class GhostBodyRender {
     // Drop the instance reference first: entity teardown otherwise destroys its
     // selected mesh implicitly, then our two owned meshes would destroy it twice.
     this.destroyed=true;
-    for(const inst of this.instances)inst.mesh=null;this.entity.destroy();for(const mesh of this.meshes)mesh.destroy();this.material.destroy();
+    for(const inst of this.instances)inst.mesh=null;this.entity.destroy();for(const mesh of this.meshes)mesh.destroy();this.material.destroy();this.blendMaterial?.destroy();
     for(const texture of this.textures)texture.destroy();this.textures=[];
   }
 }

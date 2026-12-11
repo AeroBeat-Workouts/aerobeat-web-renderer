@@ -7,7 +7,7 @@
  * @typedef {import('./ghost-body-import.js').GhostMaterial} GhostMaterial
  * @typedef {{joint:string,modes:('flow'|'boxing')[],body:string|null,scaleMode:'body'|'equipment',positions:Float32Array,normals:Float32Array,uvs:Float32Array,indices:Uint16Array|Uint32Array,material:GhostMaterial}} GhostProp
  * @typedef {{index:number,texCoord?:number,scale?:number}} TextureRef
- * @typedef {{asset?:{version?:string,extras?:{aerobeatProp?:{joint?:string,modes?:string[],body?:unknown,scale?:string}}},buffers?:{uri?:string,byteLength:number}[],bufferViews:{buffer:number,byteOffset?:number,byteLength:number,byteStride?:number}[],accessors:{bufferView:number,byteOffset?:number,componentType:number,count:number,type:string,normalized?:boolean,sparse?:object}[],nodes:{mesh?:number,skin?:number,children?:number[],translation?:number[],rotation?:number[],scale?:number[],matrix?:number[]}[],meshes?:{primitives?:{mode?:number,indices:number,material?:number,attributes:Record<string,number>,targets?:object[],extensions?:object}[]}[],materials?:{emissiveFactor?:number[],emissiveTexture?:TextureRef,extensions?:{KHR_materials_emissive_strength?:{emissiveStrength?:number}},pbrMetallicRoughness?:{baseColorFactor?:number[],metallicFactor?:number,roughnessFactor?:number,baseColorTexture?:TextureRef,metallicRoughnessTexture?:TextureRef},normalTexture?:TextureRef}[],images?:{bufferView?:number,mimeType?:string,uri?:string}[],textures?:{source?:number}[],skins?:object[],animations?:object[],extensionsRequired?:string[]}} PropDoc */
+ * @typedef {{asset?:{version?:string,extras?:{aerobeatProp?:{joint?:string,modes?:string[],body?:unknown,scale?:string}}},buffers?:{uri?:string,byteLength:number}[],bufferViews:{buffer:number,byteOffset?:number,byteLength:number,byteStride?:number}[],accessors:{bufferView:number,byteOffset?:number,componentType:number,count:number,type:string,normalized?:boolean,sparse?:object}[],nodes:{mesh?:number,skin?:number,children?:number[],translation?:number[],rotation?:number[],scale?:number[],matrix?:number[]}[],meshes?:{primitives?:{mode?:number,indices:number,material?:number,attributes:Record<string,number>,targets?:object[],extensions?:object}[]}[],materials?:{alphaMode?:string,emissiveFactor?:number[],emissiveTexture?:TextureRef,extensions?:{KHR_materials_emissive_strength?:{emissiveStrength?:number}},pbrMetallicRoughness?:{baseColorFactor?:number[],metallicFactor?:number,roughnessFactor?:number,baseColorTexture?:TextureRef,metallicRoughnessTexture?:TextureRef},normalTexture?:TextureRef}[],images?:{bufferView?:number,mimeType?:string,uri?:string}[],textures?:{source?:number}[],skins?:object[],animations?:object[],extensionsRequired?:string[]}} PropDoc */
 
 /** Joints a prop may ride. Hands carry saber/glove, Head headgear, Leg (shin) knee pads. */
 export const ghostPropJoints=Object.freeze(['LeftHand','RightHand','Head','LeftLeg','RightLeg']);
@@ -64,7 +64,7 @@ function parse(input){
   const m=p.material===undefined?{}:doc.materials?.[p.material];if(!m)throw invalid();
   const pbr=m.pbrMetallicRoughness??{},factor=pbr.baseColorFactor??[1,1,1,1],metallic=pbr.metallicFactor??1,roughness=pbr.roughnessFactor??1,scale=m.normalTexture?.scale??1;
   const strength=m.extensions?.KHR_materials_emissive_strength?.emissiveStrength??1,emissive=(m.emissiveFactor??[0,0,0]).map(v=>v*strength);
-  if(factor.length!==4||emissive.length!==3||![...factor,metallic,roughness,scale,...emissive].every(Number.isFinite)||emissive.some(v=>v<0))throw invalid();
+  if(!['OPAQUE','BLEND',undefined].includes(m.alphaMode)||factor.length!==4||emissive.length!==3||![...factor,metallic,roughness,scale,...emissive].every(Number.isFinite)||emissive.some(v=>v<0))throw invalid();
   /** @param {TextureRef|undefined} ref @returns {GhostImage|undefined} */
   const image=ref=>{
     if(!ref)return undefined;
@@ -75,5 +75,5 @@ function parse(input){
   /** @type {GhostMaterial['maps']} */ const maps={};
   const bc=image(pbr.baseColorTexture),nm=image(m.normalTexture),mr=image(pbr.metallicRoughnessTexture),em=image(m.emissiveTexture);
   if(bc)maps.baseColor=bc;if(nm)maps.normal=nm;if(mr)maps.metallicRoughness=mr;if(em)maps.emissive=em;
-  return {joint,scaleMode:extra?.scale==='equipment'?'equipment':'body',modes:/** @type {('flow'|'boxing')[]} */(modes.slice()),body:/** @type {string|undefined} */(extra?.body)??null,positions,normals,uvs,indices,material:{baseColorFactor:factor.slice(),metallicFactor:metallic,roughnessFactor:roughness,normalScale:scale,emissiveFactor:emissive,maps}};
+  return {joint,scaleMode:extra?.scale==='equipment'?'equipment':'body',modes:/** @type {('flow'|'boxing')[]} */(modes.slice()),body:/** @type {string|undefined} */(extra?.body)??null,positions,normals,uvs,indices,material:{baseColorFactor:factor.slice(),metallicFactor:metallic,roughnessFactor:roughness,normalScale:scale,emissiveFactor:emissive,alphaMode:m.alphaMode==='BLEND'?'BLEND':'OPAQUE',maps}};
 }

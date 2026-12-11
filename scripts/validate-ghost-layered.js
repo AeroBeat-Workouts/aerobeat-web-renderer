@@ -141,11 +141,11 @@ test('actor: setLayeredBody diagnostics, textured style, legacy restore',()=>{
   actor.destroy();
 });
 /** Static rigid prop GLB on the rest pose. */
-function prop({joint='LeftHand',modes,scale,emissive=false,translate=null,skin=false,maps=true}={}){
+function prop({joint='LeftHand',modes,scale,emissive=false,translate=null,skin=false,maps=true,blend=false}={}){
   const positions=new Float32Array([2,1,0,2.2,1,0,2,1.2,0]),normals=new Float32Array([0,0,1,0,0,1,0,0,1]),uvs=new Float32Array([0,0,1,0,0,1]),indices=new Uint16Array([0,1,2]);
   const arrays=[[positions,'VEC3'],[normals,'VEC3'],[uvs,'VEC2'],[indices,'SCALAR',5123]];
   const extra={joint,...(modes?{modes}:{}),...(scale?{scale}:{})};
-  const mat={pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],...(maps?{baseColorTexture:{index:0}}:{})},...(emissive?{emissiveFactor:[1,.5,.2],...(maps?{emissiveTexture:{index:0}}:{}),extensions:{KHR_materials_emissive_strength:{emissiveStrength:2}}}:{})};
+  const mat={...(blend?{alphaMode:'BLEND'}:{}),pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],...(maps?{baseColorTexture:{index:0}}:{})},...(emissive?{emissiveFactor:[1,.5,.2],...(maps?{emissiveTexture:{index:0}}:{}),extensions:{KHR_materials_emissive_strength:{emissiveStrength:2}}}:{})};
   const doc={asset:{version:'2.0',extras:{aerobeatProp:extra}},nodes:[{mesh:0,...(translate?{translation:translate}:{}),...(skin?{skin:0}:{})}],scenes:[{nodes:[0]}],
     meshes:[{primitives:[{indices:3,material:0,attributes:{POSITION:0,NORMAL:1,TEXCOORD_0:2}}]}],materials:[mat],...(skin?{skins:[{joints:[0]}]}:{})};
   if(maps){doc.textures=[{source:0}];doc.images=[{bufferView:4,mimeType:'image/png'}];arrays.push([png,null]);}
@@ -177,6 +177,15 @@ test('render: props ride their joint on the shared palette, per-mode visibility,
   const pivot=body.propPivots[0],ps=body.propInstances[0].parameters.uPropScale.data;
   assert.deepEqual([...ps].map(v=>+v.toFixed(6)),[...pivot.map(v=>+v.toFixed(6)),1.5],'world = body 2 x prop 1.5 = gameplay 3');
   assert.equal(body.propInstances[1].parameters.uPropScale.data[3],1,'body-scaled props unchanged');
+  body.destroy();
+});
+test('render: alphaMode BLEND prop uses a blended clone sharing the palette',()=>{
+  const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true}),prop({joint:'Head'})]);
+  assert.equal(layered.props[0].material.alphaMode,'BLEND');assert.equal(layered.props[1].material.alphaMode,'OPAQUE');
+  const body=new GhostBodyRender(device,app.root,app,undefined,layered);body.setStyle('textured');
+  assert.ok(body.blendMaterial&&body.propInstances[0].material===body.blendMaterial&&body.propInstances[1].material===body.material);
+  assert.equal(body.blendMaterial.blendType,pc.BLEND_NORMAL);assert.equal(body.material.blendType,pc.BLEND_NONE);
+  body.update([],1);assert.deepEqual([...body.blendMaterial.getParameter('uBones[0]').data].slice(0,16),[...body.palette].slice(0,16));
   body.destroy();
 });
 test('actor: worn hand prop replaces that hand proxy; describe reports props',()=>{

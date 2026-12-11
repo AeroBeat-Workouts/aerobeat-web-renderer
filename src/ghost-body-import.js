@@ -5,7 +5,7 @@ import { standardRig, standardSkinPalette } from './ghost-standard-skin.js';
 /** Private review surface; optional static authored rotations. Layered imports
  * additionally carry UV0, embedded PBR map bytes, coverage groups and garment slot.
  * @typedef {{bytes:Uint8Array,mimeType:string}} GhostImage
- * @typedef {{baseColorFactor:number[],metallicFactor:number,roughnessFactor:number,normalScale:number,emissiveFactor?:number[],maps:{baseColor?:GhostImage,normal?:GhostImage,metallicRoughness?:GhostImage,emissive?:GhostImage}}} GhostMaterial
+ * @typedef {{baseColorFactor:number[],metallicFactor:number,roughnessFactor:number,normalScale:number,emissiveFactor?:number[],alphaMode?:'OPAQUE'|'BLEND',maps:{baseColor?:GhostImage,normal?:GhostImage,metallicRoughness?:GhostImage,emissive?:GhostImage}}} GhostMaterial
  * @typedef {{slot:'shirt'|'shorts'|'shoes',covers:string[]}} GhostGarment
  * @typedef {Pick<typeof ghostBodySurface,'positions'|'normals'|'joints'|'weights'|'bindMatrices'|'inverseBindMatrices'|'points'> & {indices:Uint16Array|Uint32Array,standardRig?:import('./ghost-standard-skin.js').StandardRig,morphTargets?:{name:string,positions:Float32Array,normals:Float32Array}[],uvs?:Float32Array,material?:GhostMaterial,coverage?:Record<string,Uint32Array>,garment?:GhostGarment}} GhostSurface
  * @typedef {{bufferView:number,byteOffset?:number,componentType:number,count:number,type:string,normalized?:boolean,sparse?:object}} Accessor

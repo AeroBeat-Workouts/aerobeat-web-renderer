@@ -186,6 +186,17 @@ test('approved per-body budget exception: reviewed Meshy bodies up to 5000, othe
   assert.deepEqual(composeGhostLayers({...base,indices:new Uint16Array(5001*3)},[],[],'ghost-female-meshy-001').overBudget,['body']);
   assert.deepEqual(composeGhostLayers(big,[],[],'some-other-body').overBudget,['body']);
 });
+test('morph hand-mode change never overwrites garment/equipment meshes',()=>{
+  const base=importGhostLayerGlb(baseBytes),n=base.positions.length;
+  base.morphTargets=[{name:'grip',positions:new Float32Array(n).fill(.01),normals:new Float32Array(n)},{name:'fist',positions:new Float32Array(n).fill(.02),normals:new Float32Array(n)}];
+  const layered=composeGhostLayers(base,[importGhostLayerGlb(layer({garment:{slot:'shirt',covers:['torso']}}))],[importGhostPropGlb(prop({joint:'LeftHand'}))]);
+  const body=new GhostBodyRender(device,app.root,app,undefined,layered);
+  const before=body.meshes.slice(2).map(m=>[m.vertexBuffer.numVertices,m.primitive[0].type,m.primitive[0].count]);
+  body.setHandMode('boxing');body.setHandMode('flow');
+  assert.deepEqual(body.meshes.slice(2).map(m=>[m.vertexBuffer.numVertices,m.primitive[0].type,m.primitive[0].count]),before);
+  assert.equal(body.meshes[2].vertexBuffer.numVertices,6);assert.equal(body.meshes[3].vertexBuffer.numVertices,3);
+  body.destroy();
+});
 test('render: alphaMode BLEND prop uses a blended clone sharing the palette',()=>{
   const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true,modes:['flow']}),prop({joint:'LeftHand',modes:['boxing']})]);
   assert.equal(layered.props[0].material.alphaMode,'BLEND');assert.equal(layered.props[1].material.alphaMode,'OPAQUE');

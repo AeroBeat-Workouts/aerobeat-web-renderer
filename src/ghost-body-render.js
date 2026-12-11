@@ -265,7 +265,9 @@ export class GhostBodyRender {
         for(let k=0;k<3;k++)this.normals[i+k]/=length;
       }
     }
-    this.meshes.forEach((mesh,index)=>{
+    // Only the body's own triangle and point meshes carry the morphed streams;
+    // garment and equipment meshes keep their own vertices.
+    this.meshes.slice(0,2).forEach((mesh,index)=>{
       mesh.setPositions(this.positions);mesh.setNormals(this.normals);
       mesh.update(index===0?pc.PRIMITIVE_TRIANGLES:pc.PRIMITIVE_POINTS);
     });

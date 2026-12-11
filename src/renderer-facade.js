@@ -1087,8 +1087,8 @@ export class AeroPlayCanvasRenderer {
     entity.addComponent("light",{type:"directional",color:new pc.Color(1,1,1),intensity:2,castShadows:true,shadowType:pc.SHADOW_PCF3_32F,shadowResolution:2048,shadowIntensity:.4,shadowBias:0.001,normalOffsetBias:0.02,shadowDistance:12,layers:[pc.LAYERID_WORLD,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD,this.shadowReceiverLayer?.id??pc.LAYERID_WORLD]});
     this.worldRoot.addChild(entity);
     this.shadowLightEntity=entity;
-    // The pinned 72-WU glass spans world Y [floorY-.14, floorY-.08]. Place the
-    // receiver top .01 below it. The GLB reaches X ±2.1, 0.1 beyond the logical grid.
+    // Hug the visible glass top, not its submerged volume bottom: the shared
+    // opaque ocean writes depth below it. Keep the same native catcher and X ±2.1 extent.
     const floor=new pc.Entity("aero-shadow-floor",this.app);
     floor.addComponent("render",{type:"box",layers:[this.shadowReceiverLayer?.id??pc.LAYERID_WORLD]});
     this.gameplayRoot.addChild(floor);
@@ -1104,7 +1104,7 @@ export class AeroPlayCanvasRenderer {
     floorMaterial.update();
     floor.render.material=floorMaterial;
     this.ownedMaterials.add(floorMaterial);
-    const thickness=.02,receiverTop=gameplayWorldGrid.floorY-.15,trackSideOverhang=.1;
+    const thickness=.02,receiverTop=gameplayWorldGrid.floorY-.08-.001,trackSideOverhang=.1;
     // One unscaled 72-WU GLB spans [extension-72, extension]; default extension is 4.
     floor.setLocalScale(gameplayWorldGrid.columns+2*trackSideOverhang,thickness,72);
     floor.setLocalPosition(0,receiverTop-thickness/2,-32);
@@ -1123,9 +1123,9 @@ export class AeroPlayCanvasRenderer {
     }
     if(segments!==1||!(maxZ>minZ))throw new Error("Shadow receiver requires one authored 72-WU track");
     const {x:currentWidth,y:height,z:currentLength}=floor.getLocalScale(),{x,y:currentY,z:currentCenter}=floor.getLocalPosition();
-    // The pinned glass is .06 WU thick; keep the receiver top .01 below its
-    // bottom, including when XR moves the whole track to the real floor.
-    const length=maxZ-minZ,center=(minZ+maxZ)/2,y=surfaceY-.07-height/2;
+    // Stay just below the transparent upper face, not .07WU below it where
+    // the host's opaque sea depth-occludes the catcher. Retain actual XR/flat floor following.
+    const length=maxZ-minZ,center=(minZ+maxZ)/2,y=surfaceY-.001-height/2;
     if(currentWidth===width&&currentLength===length&&currentCenter===center&&currentY===y)return;
     floor.setLocalScale(width,height,length);
     floor.setLocalPosition(x,y,center);

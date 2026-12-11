@@ -1,55 +1,72 @@
 # RC2 gameplay visibility repairs: J1–J3
 
-## Current decision and next check
+## Current decision and next step
 
-C4 approved this bounded lane at11:41ET on December11. AR intake remains HELD. J1 and J2 source fixes are ready for a coherent supplier publication; C4 explicitly approved publishing that slice at12:32. The complete normal `npm test` passed. J3 remains under causal investigation, not fixed. Actual acceptance of every row remains open until real webcam AND VR gameplay videos plus new independent reviewers report no further changes.
+All three renderer source repairs are ready for Root integration. J1/J2 were published in41bd625ae05865a55d77f9210c6297bf272ddff8 and intaken into RC4. The J3 follow-up keeps the existing shadow catcher just below the visible glass surface, above the opaque sea. Native geometry regression and the complete normal package suite pass. **Repaired J3 pixels and final acceptance remain unproved.** Root467 must compose the follow-up, then capture real webcam AND VR gameplay videos for NEW independent reviewers.
 
-Owner: C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc. Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8. Root owner: pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Audit:839, rows J1–J3. Bead: aerobeat-web-renderer-69s, in_progress. Repo: `.mixed-engine-renderer`, branch `review/014-quest-ar-c19`, starting f6fddfc. Protect existing untracked hosted-XR UBO diagnosis.
+Owner: C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc. Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8. Root: pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Audit839 owns J1–J3 intake. Bead aerobeat-web-renderer-69s remains in_progress. Repo `.mixed-engine-renderer`, branch `review/014-quest-ar-c19`. Protect unrelated untracked `.plans/2026-12-10-hosted-xr-ubo-diagnosis.md`.
 
-Failed tuple supplied by467: Root eecf622c, UIA2 a740550, gameplay44bcfcd, audio042 (reported short pin; full pin unverified), renderer f6fddfc. HTML a24602da; main integration-AApyXIQr.js. Derrick's actual RC2 webcam admin DailyMix is the failure boundary. C4 clarified that this was manual Brave use without a recording; his report is the original evidence. No natural Daily/5E acceptance is inferred.
+## Approved scope and acceptance
 
-## Required behavior
+C4 approved this lane11:41ET December11. Required behavior:
 
-- J1: Flow/Boxing mode-switch sign is centered at the back of the lane, not high/clipped. Preserve authored timing, sign art and mode semantics.
-- J2: Great and other native feedback remain readable without intersecting the playfield. Preserve judgement, score, timing and word budgets.
-- J3: actual shadows under notes, bombs and obstacles return in both webcam and VR. Preserve the floor-relative receiver repair, real lights/casters, single world and shader safety. No fake decals/floor replacement.
+- J1: Flow/Boxing switch sign centered at the back of the lane, not high/clipped. Preserve timing, art and mode semantics.
+- J2: Great and other native feedback clear the playfield. Preserve true hit root, depth test, judgement, score, timing and word budgets.
+- J3: real directional shadows under notes, bombs and obstacles in webcam and VR. Preserve actual-floor following, real light/casters, one world and shader safety. No fake decals or floor replacement.
 
-ui_fidelity: regression repair against existing gameplay art and Derrick's specific placement requirements; no new mockup or art. Retain accepted design and relevant project goldens. Captures remain candidates unless accepted. Relevant default golden tolerance5%; screenshots alone are not functional/video acceptance.
+ui_fidelity: regression repair against existing gameplay art and Derrick's placement requirements, not a new design. Existing relevant goldens retain5% tolerance. Captures are candidates until accepted. Source checks and synthetic camera/simulated-VR artifacts are not final installed acceptance.
 
-## Completed source slice and checks
+Acceptance tracker owner is C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc. Live keys: `rc2-j1-back-lane-sign`, `rc2-j2-feedback-playfield-clearance`, `rc2-j3-native-target-shadows`. Required installed video/fresh-review gates remain open. Preserve every historical required row; do not duplicate the live matrix here. The older below-glass-bottom source expectation is superseded by C4's December11 receiver-surface repair, not a removal of the floor-following requirement.
 
-J1 diagnosis precedes edits in `.plans/2026-12-11-j1-sign-diagnosis.md`. The old VR-score-HUD lift applied unconditionally to webcam. Flat/webcam now uses the earlier floor-safe4.25×distanceScale center; only presenting XR retains10×scale. Actual spawn/prelude/current-target depth, artwork, timing and one-time lane transform remain unchanged. Its new flat assertion failed against the old code and passed after repair. Relevant transition/cue/lane, syntax and type checks pass.
+Original failure: Derrick's manual Brave webcam admin DailyMix on RC2, with NO recording. Root eecf622c2469563f930752e62c367517c3e0fb01, UIa74055030bf4c06b40db4a5d54098c3c5579007f, gameplay44bcfcd7ae7acc78c916820ac1e8498d2a8777e0, rendererf6fddfcab31d0ca25fd17be4c5b9de5ecee56a9d. Audio was reported042; later actual metadata displayed short0424390, full pin unknown. HTMLa24602da/mainintegration-AApyXIQr. No natural Daily/5E pass is inferred.
 
-J2 diagnosis precedes edits in `.plans/2026-12-11-j2-feedback-diagnosis.md`. Native plane-corner geometry demonstrates a legal Great billboard intersecting the floor. Only intersecting glyph geometry lifts above the CURRENT model track, leaving its true hit root, depth testing, timing and animation unchanged. Parent review caught the initial flat-floor assumption; the integrated repair uses actual trackY, caches it for paused restoration, and covers lowered XR floors, floor changes and pooled reuse. Feedback, Boxing-height, lane, facade, type/JSDoc/import/component checks pass.
+## J1/J2 published source
 
-Parent complete normal package check: `npm test`, exit0, log `.tmp/rc2-j1-j3/npm-test-20261211-1225.log`. No browser runs as part of that command. README and transition placement decision describe the changed behavior. Source checks are not installed acceptance. The12:25 source-pin estimate was conditional; the first source-boundary report went to467 at12:14, and publication proceeds with J1/J2 rather than waiting on an unproved J3 fix.
+J1 diagnosis before edits: `.plans/2026-12-11-j1-sign-diagnosis.md`. The VR score-HUD lift was applied unconditionally to webcam. Flat now uses the earlier floor-safe4.25×distanceScale center; presentingXR retains10×scale. Spawn depth, art, timing and single lane transform are unchanged. The new flat assertion failed old code and passed the repair.
 
-## J3 causal investigation before any shadow product edit
+J2 diagnosis before edits: `.plans/2026-12-11-j2-feedback-diagnosis.md`. Native plane corners demonstrated a legal Great billboard intersecting the floor. Only intersecting glyph geometry lifts above the CURRENT model track. Parent caught the initial flat-floor assumption; final source follows real trackY and retains it for paused restoration, including loweredXR floors and pooled reuse. The true hit root, animation and normal depth test remain unchanged.
 
-Observed: Derrick reports missing note/bomb/obstacle shadows in RC2 webcam. Actual gameplay pixels have not yet been reproduced by this lane. Earlier f6fddfc moved the real receiver to the actual trackY, .01WU below its .06WU glass bottom. That repair had source checks, not a successful browser/installed shadow verdict.
+Pin41bd contains both slices, tests and affected docs. Complete `npm test` exit0: `.tmp/rc2-j1-j3/npm-test-20261211-1225.log`. Root329ddaff/RC4 intook41bd with its separate Audio07/native-input/HUD repairs. No J1/J2 installed pass is claimed.
 
-Execution: hosted attach creates native gameplay layers and directional light; native target GLBs cast into that light, and the multiplicative shadow-catcher receiver draws after World transparency with depth testing. Hosted XR performance does NOT disable that light's shadows. Current track GLB blue glass is BLEND with declared depthWritefalse; hosted cyan-edge depth writes are also disabled. No missing-light/global shadow-disable cause has been demonstrated.
+## J3 diagnosis before product edit
 
-Candidate only: hosted flat solves a .04m glass-to-ground gap while the receiver top sits another .07WU lower. At nominal rigY1.6/default camera, scale.8667 would put receiver top at-.020667m relative to reference ground. An overlapping opaque theme floor could occlude it. This is NOT yet the selected cause: actual floor transforms/enabled state and overlap must be measured. Frozen RC2 suppliers differ: Aqua276a1ef disc radius1.5/top.012 local, opaque/depth-write; Aero8e61577 similar top with alpha1/depth-write; Winter38ea106 top0/timberrim+.04 and non-depth-writing material; NYfaa643b top0 with depth-write. There is no universal common-cap mesh. Current flat has no XR join. Never substitute unadopted theme candidates or assume local topHeight equals actual flat worldY.
+Derrick reported missing shadows. Source inspection found native layers/light/caster setup present and hostedXR performance did not disable shadows. The f6 floor-following repair placed the receiver top .01WU below the .06WU glass bottom: .07WU below the visible top. That was source-checked, not an installed shadow pass.
 
-Next discriminating check: reach real frozen RC2 gameplay through native Webcam/CV/calibration, capture missing shadows and read current receiver/caster/light/layer and opaque-floor transforms. Then choose the smallest demonstrated renderer repair and a focused existing regression. Do not disable depth or move the whole scene speculatively.
+The frozen Aqua scene has an opaque, depth-writing80m ocean at worldY0: `src/index.js:345–349`, `src/geometry.js:92–105`, under `.review/i176z-captures/input/frutiger-aqua/`. Its eyeHeight is1.6m. Frozen Root uses attachHosted/startHostedFlat. The flat transform leaves glass top .04m above ground but the old catcher -.020667m below it. XR glass is .001m above sea, while its old catcher is .07WU lower. These are SOURCE/NATIVE-GEOMETRY DERIVATIONS, not captured actual world matrices.
 
-## Actual browser window and current reproduction
+C4 stopped the live Search attempt13:21 and directed reuse of467's existing affected-product gameplay. Parent inspected actual f6 simulated-VR framebuffer and video stills under Root:
 
-C4 granted shared Spark-C claimf54952b6c61c43f79c91ed2b1958f83a, CPUs8–11/8GiB, CPU-only headless browser through13:00ET. Pico stays browser-free. Both lanes use nonblocking `/home/derrick/.aerobeat-sparkrun.lock`; f68 owns separate source work and was notified of browser starts/stops. No GPU/new claim/device/model/AWS or Root source edits.
+`/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/public-20261211-173304/`
 
-Worker9af1f581-b324-421f-933a-a018f56866e6 owns one actual RC2 browser at the mandatory frozen URL. First attempt12:22–12:28 reached genuine Webcam/CV/video but moving person-shifted.y4m failed held/current T-pose (12/13,142s); no Home/gameplay/J3 proof. Native artifacts are Root `.tmp/integration-e2e/public-20261211-172326/`, log `.review/c19-rc2-browser-1217/runner.log`. That browser ended and released its scope/lock.
+- `workout-entitlements-admin-on-vr-today-daily-playing-left-eye.png`: many real bombs over the transparent Aqua lane, no visible ground shadows.
+- `workout-entitlements-admin-on-vr-today-2026-12-11-first-load-1.png`: actual obstacles above the same lane/ocean, no visible ground shadows.
+- `workout-entitlements-admin-on-vr-today-daily-playing-frame.json`: publicXRWebGLLayer framebuffer, simulatedVR=true, candidate=true, goldenApproval=false.
+- `workout-entitlements-admin-on-vr-today-2026-12-11-first-load.seekable.webm`: retained299.160s actual product recording, first song252s then next preparation error; no audio track.
 
-C4 confirmed existing `.tmp/013-held-tpose.y4m`,25,920,528bytes, SHA256f6135a7ce6200a79c97b51c5a709a5f363144840f4e8d23f09eddb3e44b8ba52. Worker independently recovered it and began the retry12:31:27; Parent also verified/copied the exact bytes to Spark-C `/home/derrick/c19-rc2-held-tpose-20261211.y4m`. Preserve the existing healthy retry, do not launch a second browser. Owner1758945/browser1758980, unitc19-rc2-webcam-1219.scope, hard stop12:59. The recorded still is authorized synthetic camera input, not fresh human webcam or physical VR acceptance.
+Root467 reports Root eec3/Audio07 with rendererf6. Shadow code is unchanged f6→41bd. No independent receiver/ocean matrix capture was retained. The missing-shadow pixels plus matching opaque-depth geometry support this bounded repair, not a claim of physicalQuest acceptance or measured transforms. Small platform caps still intentionally occlude lane overlap; the broad sea is the supported regression mechanism outside them.
 
-## Publication and remaining acceptance
+## J3 minimal repair and validation
 
-Publish only the coherent J1/J2 source, regression tests, diagnoses and affected docs to the existing branch. Parent467 owns intake/build/private hosting. No Root app/index/runtime edits: concurrent P0 owners9f/a6/f324 retain those files. Continue J3 separately and supply a follow-up pin when causal repair is ready.
+`createShadowLight` and `syncShadowReceiverToTrack` now put the ONE existing native catcher's top .001WU below the visible glass upper face. Previously it was .01WU below the glass bottom. Its .02WU thickness, full72WU depth, width/height-only updates, current flat/XR floor following, directional light, caster/layer setup and normal depth test remain unchanged. No scene/track move, extra overlay, fake shadow, new shader, art/input/score change or Root edit.
 
-Next RC must provide real webcam AND VR gameplay videos showing all three behaviors, followed by NEW independent actual-artifact reviewers until no change feedback. Hand artifacts/results to839/C4. Acceptance tracker is owned by C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc; live keys `rc2-j1-back-lane-sign`, `rc2-j2-feedback-playfield-clearance`, `rc2-j3-native-target-shadows` remain failing/open. Preserve all historical required rows; do not duplicate the live matrix here.
+Focused regression extends existing `validate-renderer-facade.js` with native PlayCanvas Entity transforms from the real1.6m Aqua flat rig. BEFORE source fix it failed with actual computed catcher top -0.02066665329039097m; log `.tmp/rc2-j1-j3/j3-before.log`. AFTER fix the native geometry check passes, including receiver above sea/below glass, all normal Flow/Boxing calibration cases, width/height-only updates and XR→flat restoration. Existing browser assertions/ROI now target the corrected surface; caster/receiver pixel controls are retained, not weakened.
 
-AR shared intake and60uom remain HELD. AR requires BOTH physicalQuest RC2-input/audio-lead P0 repairs to pass plus explicitC4 release. Quest3 human stop and all device/CDP/retry/reclaim restrictions remain binding.
+Complete fresh `npm test` after all edits: exit0, Parent jobbash-663 collected; log `.tmp/rc2-j1-j3/npm-test-j3-20261211-1331.log`. `git diff --check` passes. This suite is SOURCE-only and does not run browser tests. Updated `validate-shadow-receiver-browser.js`, `validate-target-shadows-browser.js`, and `validate-gameplay-theme-browser.js` were NOT executed against the repaired source in this window. Actual corrected framebuffer, webcam/VR videos and fresh reviews are the next RC's required checks.
 
-## Exact resume point
+## Actual browser attempts and cleanup
 
-Publish the completed J1/J2 slice after explicit-file Git review. Worker9af owns the existing real RC2 held-still retry; collect it without restarting a healthy browser, then diagnose J3 from actual gameplay if reached. Stop/collect every owned remote process by12:59 and notify f68. Parent source test jobbash-552 completed exit0 and was collected. No other Parent background job remains. Re-ground in this plan, Bead, Git and current C4 messages on restore; do not reopen AR or Root shared files.
+C4 assigned Spark-C CPUs8–11/8GiB, SwiftShader/headless/no physicalGPU, normal nonblocking `/home/derrick/.aerobeat-sparkrun.lock`. Pico remained browser-free. Worker9af1f581-b324-421f-933a-a018f56866e6 used one browser at a time.
+
+RC2 first moving fixture failed current heldTpose before Home. Approved held fixture SHA256f6135a7ce6200a79c97b51c5a709a5f363144840f4e8d23f09eddb3e44b8ba52 later measured Tpose and actually reached GuestHome. Continue witness failed16/17 despite actualHome screenshot/live route; the runner disposed its context. Keep witnessFAIL, but do not call actualHome blocked. RC2 browser ended12:59. Evidence `.review/c19-rc2-browser-1217/RESULTS.md`.
+
+C4 approved RC4 first-song through13:30 and ONE normal Search pick for63ea/Easy/Flow. Parent owned reverse bridge jobbash-617, Spark-C5173→Pico5217, verified immutableRC4 HTML SHA256dceffb1bacfdb5e9880d53f81b0fcd32e67c895584bfe862cead0297858f51f1. RC4 browser began13:07 in c19-rc4-webcam-1302.scope, owner1965916/browser1965930. Genuine webcam calibration→GuestHome→normal titleSearch→EXACT63ea→Flow/Easy Preview→PlaylistCTA succeeded. The ID text search first returned an unapproved RADIO TAPOK cover; it was NOT selected. Normal titleSearch subsequently found the correct original map.
+
+Warm63ea confirmed by467: versiond18d33e15faab989cc67b7a1ce0b03950295764f, archive800f814d9cf29ec52724e7762770985d9445992968a5b85758da80f2f50ca549; package `ab-songpkg-primo-victoria-bsgen-800f814d9cf2-easy`. The800f prefix is archiveSHA, not versionHash. Music251.073s+lead1.3s explains252.373s; no warm identity conflict remains.
+
+Newer C4STOP overrode earlier pick permission. CTA was NOT clicked; pick POST count0, no enqueue/cold generation. Both PIDs absent, scopeinactive, no lock holder by13:24:45ET. Exact release instant was not timestamped; do not infer overlap/namespace faults from delayed reports. Parent bridgebash-617 killed and collected; no live Parent jobs or browser remain. RC4 evidence `.review/c19-rc4-browser-1302/RESULTS.md`; video is PREGAME ONLY. f68 notified actual end. C4's13:45 extension is cleanup only, not permission to restart.
+
+## Holds and exact continuation
+
+Publish the coherent J3 follow-up on the existing renderer branch, give467/C4/839 the exact supplier pin and clear source-versus-pixel result. Root owns intake/build/hosting. Next RC must show native note/bomb/obstacle shadows and J1/J2 placement in real webcam AND VR gameplay VIDEO, followed by NEW actual-artifact reviewers until no actionable change feedback. Do not mark the lane complete with source checks or these baseline artifacts.
+
+AR xp5kw and60uom remain HELD. AR requires BOTH realQuest input/audio-lead P0 repairs to pass AND explicitC4 release. Quest3 human stop remains; no device/CDP/navigation/retry/reclaim without authorization. No Root app/index/runtime edits (9f/a6/f324 own concurrent P0 work), new claim/model/AWS provisioning, paid/public/customer deployment or new browser attempt. Keep the hourly timer armed. Current owning plan, Bead and Git are authoritative.

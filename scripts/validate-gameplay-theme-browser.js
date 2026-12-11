@@ -168,7 +168,8 @@ try{
   assert.equal(vr.receiverSamples.length,2,"both actual Flow and Boxing native receivers measured");
   for(const row of vr.receiverSamples){
     close(row.trackTopM,.001,`${row.mode} native track retains the real-floor clearance`);
-    close(row.receiverTopM,row.trackTopM-.07*row.cell,`${row.mode} native receiver top stays below actual glass by its depth and gap`);
+    close(row.receiverTopM,row.trackTopM-.001*row.cell,`${row.mode} native receiver hugs visible glass above the opaque sea`);
+    assert.ok(row.receiverTopM>0,`${row.mode} receiver cannot be buried under the depth-writing sea`);
   }
   assert.deepEqual(vr.afterEnd,{trackJoin:null,rampEnabled:false},"ending XR clears the join");
   assert.deepEqual(errors,[]);

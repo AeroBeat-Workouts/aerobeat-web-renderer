@@ -303,6 +303,21 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   // eybf4: keep real mode calibration, but ground the full-width substrate beneath the platform centre.
   const rigFor=(cell,hit,shoulder)=>({position:{x:0,y:1-shoulder/cell,z:hit/cell},yawDegrees:0,scale:1/cell,hitPlaneDistanceM:hit});
   const receiver=new pc.Entity("track-width-receiver");receiver.setLocalScale(4.2,.02,72);receiver.setLocalPosition(0,-.88,-32);renderer.shadowFloorEntity=receiver;
+  // J3: the real Aqua host writes an opaque 80m sea at worldY0. Reproduce
+  // startHostedFlat's native transforms; a below-glass-bottom catcher was submerged.
+  const flatModel=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[]});
+  const flatTrack=flatModel.objects.find((object)=>object.kind==="track");assert.ok(flatTrack);
+  renderer.syncShadowReceiverToTrack(flatModel.objects);
+  const hostRig=new pc.Entity("actual-flat-rig"),world=new pc.Entity("actual-flat-world");
+  hostRig.setLocalPosition(0,1.6,0);hostRig.addChild(world);world.addChild(receiver);
+  const anchor=defaultGameplayCameraPose.position,flatScale=(1.6-.04)/(anchor.y-flatTrack.position.y);
+  world.setLocalPosition(-anchor.x*flatScale,-anchor.y*flatScale,-anchor.z*flatScale);world.setLocalScale(flatScale,flatScale,flatScale);
+  const glassTop=world.getWorldTransform().transformPoint(new pc.Vec3(flatTrack.position.x,flatTrack.position.y,flatTrack.position.z)).y;
+  const catcherTop=receiver.getWorldTransform().transformPoint(new pc.Vec3(0,.5,0)).y;
+  approximate(glassTop,.04,"real flat glass stays four centimetres above the host sea",1e-6);
+  assert.ok(glassTop-.07*flatScale<0,"old below-glass-bottom offset is occluded by the opaque sea");
+  assert.ok(catcherTop>0&&catcherTop<glassTop,`J3 native catcher must clear opaque sea but stay below glass top: ${catcherTop}`);
+  world.removeChild(receiver);hostRig.destroy();
   for(const topHeight of[0,.012])for(const shoulder of[1.08,1.45,1.8])for(const [mode,cell,hit] of[["flow",.6,.9],["boxing_spatial_grid",1.7/4,.875*(1.7/2-.18)],["boxing_collider",.4,.875*(1.6/2-.18)],["boxing_lanes",.7,.875*(2.8/2-.18)]]){
     const floor={radius:1.5,topHeight,trackJoin:{bearing:0,width:2.52}},rig=rigFor(cell,hit,shoulder),join=xrTrackJoinGeometry(floor,rig);
     assert.ok(join,`${mode} join exists`);
@@ -334,13 +349,14 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     approximate(receiver.getLocalScale().x,widthWU,"actual native receiver width matches track");
     approximate(receiver.getLocalScale().y,.02,"receiver thickness unchanged");
     approximate(receiver.getLocalScale().z,72,"receiver depth unchanged");
-    approximate(receiver.getLocalPosition().y,track.position.y-.08,`${mode} receiver follows actual track height, not stale webcam height`);
-    approximate(receiver.getLocalPosition().y+.01,track.position.y-.07,"receiver top stays .01WU below the .06WU-thick glass");
+    approximate(receiver.getLocalPosition().y,track.position.y-.011,`${mode} receiver follows actual track height, not stale webcam height`);
+    approximate(receiver.getLocalPosition().y+.01,track.position.y-.001,"receiver top stays just below the visible glass, not its submerged bottom");
+    if(topHeight>.002)assert.ok((receiver.getLocalPosition().y+.01-rig.position.y)/s>0,`${mode} catcher must stay above the host's opaque sea at each real calibration`);
     approximate(receiver.getLocalPosition().z,track.position.z,"receiver centre follows track depth");
     renderer.syncShadowReceiverToTrack([{...track,position:{...track.position,y:track.position.y-.5}}]);
-    approximate(receiver.getLocalPosition().y,track.position.y-.58,"height-only change cannot hit stale X/Z early return");
+    approximate(receiver.getLocalPosition().y,track.position.y-.511,"height-only change cannot hit stale X/Z early return");
     renderer.syncShadowReceiverToTrack(model.objects);
-    approximate(receiver.getLocalPosition().y,track.position.y-.08,"height restores without moving actors");
+    approximate(receiver.getLocalPosition().y,track.position.y-.011,"height restores without moving actors");
     renderer.syncShadowReceiverToTrack([{...track,scale:{...track.scale,x:track.scale.x*1.1}}]);
     approximate(receiver.getLocalScale().x,widthWU*1.1,"width-only change must not hit stale depth-only early return");
     renderer.syncShadowReceiverToTrack(model.objects);
@@ -358,7 +374,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   }
   renderer.syncShadowReceiverToTrack(buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[]}).objects);
   approximate(receiver.getLocalScale().x,4.2,"flat/native receiver width restores after XR expansion");
-  approximate(receiver.getLocalPosition().y,-.88,"flat/native receiver height restores after XR floor alignment");
+  approximate(receiver.getLocalPosition().y,-.811,"flat/native receiver height restores after XR floor alignment");
   renderer.shadowFloorEntity=null;receiver.destroy();
   // Even an elevated reference floor uses the same flat, inset substrate, never a ramp.
   const high=xrTrackJoinGeometry({radius:1.5,topHeight:0,trackJoin:{bearing:0,width:1}},{position:{x:0,y:0,z:1.5},yawDegrees:0,scale:1/.6,hitPlaneDistanceM:.9});

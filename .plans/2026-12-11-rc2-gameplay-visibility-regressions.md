@@ -2,7 +2,7 @@
 
 ## Current decision and next step
 
-All three renderer source repairs are ready for Root integration. J1/J2 were published in41bd625ae05865a55d77f9210c6297bf272ddff8 and intaken into RC4. The J3 follow-up keeps the existing shadow catcher just below the visible glass surface, above the opaque sea. Native geometry regression and the complete normal package suite pass. **Repaired J3 pixels and final acceptance remain unproved.** Root467 must compose the follow-up, then capture real webcam AND VR gameplay videos for NEW independent reviewers.
+The coherent J1–J3 plus Pro Ghost Notes runtime supplier **af66d00cb0ed39d237eeaf893dd34f3f9b9191d6** is published and handed to Root467. Full package tests pass. Ghost Notes fades every knee cue while preserving walls and bombs. Component theme/receiver pixels support the above-sea shadow repair, but two strict browser scripts still need their diagnosed missing-favicon fixture fix and rerun. **Next-RC webcam/VR gameplay and final acceptance remain unproved.** Root467 owns those movies; C19 then assigns a NEW independent reviewer.
 
 Owner: C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc. Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8. Root: pico/session-4672642e-3b18-4eaa-b364-1df9269fb221. Audit839 owns J1–J3 intake. Bead aerobeat-web-renderer-69s remains in_progress. Repo `.mixed-engine-renderer`, branch `review/014-quest-ar-c19`. Protect unrelated untracked `.plans/2026-12-10-hosted-xr-ubo-diagnosis.md`.
 
@@ -73,8 +73,40 @@ C4 at14:05 explicitly approved Derrick's Pro Ghost Notes renderer merge. Bring h
 
 The merge is local until a fresh FULL `npm test` on the combined source passes. Run that suite on Spark-C using retained dependencies and direct source streaming, keeping outputs there. The worker may finish a healthy085 component test before switching source; record the exact pin for every run and do not mislabel085 results as new Ghost gameplay proof. Publish ONE coherent combined supplier pin to467 only after the full combined suite passes. Actual installed Pro behavior and physical gameplay acceptance remain separate from source tests. The unrelated AR and60uom holds below are NOT released by Ghost Notes approval.
 
+## Published coherent source and browser-fixture diagnosis
+
+The ONE runtime supplier pin is **af66d00cb0ed39d237eeaf893dd34f3f9b9191d6**, published on the existing branch and handed467/C4/839 at14:31. It contains J1–J3 plus the approved Ghost Notes commits. FULL `npm test` on EXACTaf66 passed exit0 at14:29:47 on Spark-C, including all Ghost cue/hazard/defaultOFF/native-material checks. Private declared TypeScript5.9.3 and real canonical asset Git,6b55 and panorama inputs repaired missing test setup, not product code. Results/logs stay on Spark-C under `/home/derrick/c19-j3-af66-20261211/`; no Pico copies. The earlier local-only language above describes the pre-publication gate, now satisfied.
+
+### Exact observed failure
+
+The receiver and target-shadow browser scripts fail their unchanged strict console gates with `Failed to load resource: the server responded with a status of 404 (Not Found)`. Theme passes. An unchanged-response HTTP observer on the receiver recorded GET `/favicon.ico` at14:29:49.192 and response404 at14:29:49.193. Receiver geometry/pixel controls pass; target recorded30 native loaded GLB states, but its per-row assertions follow the failed console gate and are not yet claimed passed.
+
+### Expected behavior and execution path
+
+Opening the self-contained renderer testbed should load only available resources and pass the existing no-unexpected-console-error rule. Both failed scripts navigate to `.testbed/demo/index.html`. Its head declares no favicon. Full Chromium requests the conventional root favicon; each unchanged static file server attempts to read the nonexistent file and returns404; the browser emits an error that the strict gate correctly rejects.
+
+### Root cause and alternatives
+
+The missing declared testbed icon is the demonstrated cause of this console failure. The sole observed failed URL is `/favicon.ico`; native asset readiness and pixel controls contradict a missing gameplay GLB. No pageerror was recorded. A shader/runtime fault is unsupported. Prior full-suite compiler/fixture omissions were separate setup failures and are already repaired with genuine inputs.
+
+### Previous approaches and unknowns
+
+No favicon fix or console suppression was tried. The first runs faithfully remained FAIL. A targeted request/response observer confirmed the formerly hypothesized URL without changing responses, tests or filters. Unknown until rerun: whether all target per-row assertions and both whole strict scripts pass once this actual missing request is removed.
+
+### Minimal reproduction and proposed verification
+
+Run the existing receiver or target-shadow script on native Chrome151 against the unchanged testbed: the automatic favicon request404 reproduces the strict failure. Declare an intentional empty data-URI favicon in this testbed only, then rerun ONLY these two failed scripts on the same runtime source, unchanged geometry assertions and console filters. No Root/browser journey or physical headset is involved. Theme already passes and is not affected by this testbed-only head change.
+
+### Recommended fix and compact debugging record
+
+Add one explicit empty favicon declaration in the testbed head. This makes the fixture self-contained rather than suppressing an error class or teaching the server to ignore arbitrary missing assets. It changes no published runtime module or packaged file. Preserve runtime supplier af66; a subsequent harness/docs-only commit is NOT a replacement runtime intake pin.
+
+Problem: strict shadow browser checks fail. Observed symptom: one404 console error. Root cause: automatic request for missing testbed favicon. Evidence: actual GET/404 timestamps and absent head declaration. Failed approaches: none; first failures preserved. Corrective action: explicit empty testbed icon. Verification: both complete existing scripts, all controls/console gates unchanged. Related files: testbed head and existing receiver/target scripts. Remaining uncertainty: whole-script outcomes until actual rerun.
+
+Final previous guard released14:29:57; cleanup14:31:09 confirmed all owned PIDs absent, scope inactive and no flock holder. A final bounded two-check rerun remains under C4's existing15:00 window; outputs stay Spark-C. End the priority window early after real cleanup so f68/ec39 can stage their canonical integration context. No verified20-Git/Vite integration context is claimed by this renderer-only fixture.
+
 ## Holds and exact continuation
 
-Publish the coherent J3 follow-up on the existing renderer branch, give467/C4/839 the exact supplier pin and clear source-versus-pixel result. Root owns intake/build/hosting. Next RC must show native note/bomb/obstacle shadows and J1/J2 placement in real webcam AND VR gameplay VIDEO, followed by NEW actual-artifact reviewers until no actionable change feedback. Do not mark the lane complete with source checks or these baseline artifacts.
+Source handoff is complete. Finish the two diagnosed fixture reruns, then inspect Root467's next actual movies and launch the NEW reviewer. Root owns intake/build/hosting. Next RC must show native note/bomb/obstacle shadows and J1/J2 placement in real webcam AND VR gameplay VIDEO, followed by NEW actual-artifact reviewers until no actionable change feedback. Do not mark the lane complete with source checks or these baseline artifacts.
 
 AR xp5kw and60uom remain HELD. AR requires BOTH realQuest input/audio-lead P0 repairs to pass AND explicitC4 release. Quest3 human stop remains; no device/CDP/navigation/retry/reclaim without authorization. No Root app/index/runtime edits (9f/a6/f324 own concurrent P0 work), new claim/model/AWS provisioning, paid/public/customer deployment or new browser attempt. Keep the hourly timer armed. Current owning plan, Bead and Git are authoritative.

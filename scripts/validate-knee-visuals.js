@@ -4,171 +4,210 @@ import {readFile} from "node:fs/promises";
 import {buildGameplaySceneModel,defaultRendererTuning,timestampToWorldZ} from "../src/gameplay-scene-model.js";
 import {defaultTestPresentationConfig,parseTestPresentationConfig} from "../src/test-presentation-config.js";
 import {AeroPlayCanvasRenderer} from "../src/renderer-facade.js";
-import {Entity,Vec3,StandardMaterial,BLEND_NONE} from "playcanvas";
+import {Entity,Vec3,StandardMaterial,BLEND_NONE,BLEND_NORMAL} from "playcanvas";
 
-const trails={left:[{x:1,y:2.8},{x:1.2,y:1.8},{x:1.5,y:.4}],right:[{x:2,y:2.8},{x:1.8,y:1.8},{x:1.5,y:.4}]};
+const phases={prepareStartMs:400,holdStartMs:2400,descentStartMs:3400,contactMs:4000,recoveryEndMs:4800};
+const trails={left:[{x:1,y:2.8},{x:1.2,y:1.8},{x:1,y:.4}],right:[{x:2,y:2.8},{x:1.8,y:1.8},{x:2,y:.4}]};
 const hand=(cuePosition,actualPosition=null,actualProgress=null)=>({cuePosition,actualPosition,actualProgress});
-const view={cuePhase:"hold",sequencePhase:"wait",active:true,expectedProgress:0,hands:{left:hand(trails.left[0]),right:hand(trails.right[0])}};
-const sequence={eventId:"drop",beatCenterMs:1000,trails,view};
-const base={presentation:"boxing_collider",nowMs:1000,targets:[],kneeEnabled:true,kneeHandSequences:[sequence]};
+const view={cuePhase:"descent",sequencePhase:"descent",active:true,expectedProgress:.2,contactTimeMs:null,hands:{left:hand(trails.left[0]),right:hand(trails.right[0])}};
+const sequence={eventId:"drop",beatCenterMs:4000,endpointSide:"left",phases,trails,view};
+const base={presentation:"boxing_collider",nowMs:3500,targets:[],kneeEnabled:true,timingWindowAfterMs:200,kneeHandSequences:[sequence]};
 const model=(change={})=>buildGameplaySceneModel({...base,...change});
 const objects=(change={})=>model(change).objects.filter(o=>o.targetId==="drop");
-const find=(list,hand,part)=>list.find(o=>o.id===`knee-hand-drop-${hand}-${part}`);
-const held=objects();
+const at=(nowMs,row=sequence,change={})=>objects({nowMs,kneeHandSequences:[row],...change});
+const find=(list,side,part)=>list.find(o=>o.id===`knee-hand-drop-${side}-${part}`);
+const ready=at(3000,{...sequence,view:{...view,cuePhase:"hold",sequencePhase:"wait",expectedProgress:0}}),held=objects();
+assert.equal(ready.length,4);assert.equal(held.length,5);
 assert.deepEqual(objects({presentation:"flow"}),held,"Flow and Boxing consume identical helper geometry");
-assert.equal(held.length,6,"two required hands each have an actual ring, endpoint and C1 stream");
-for(const side of ["left","right"]){
-  const cue=find(held,side,"cue"),endpoint=find(held,side,"endpoint"),trail=find(held,side,"trail");
-  assert.equal(cue.assetId,"knee-strike/grabber-v1");
-  assert.equal(endpoint.assetId,"knee-strike/target-v1");
-  assert.equal(trail.assetId,"knee-strike/trail-v1");
-  assert.deepEqual(cue.position,{x:trails[side][0].x-1.5,y:2.8,z:0});
-  assert.deepEqual(endpoint.position,{x:0,y:.4,z:0});
-  assert.deepEqual(cue.scale,{x:1,y:1,z:1},"native .70-unit envelope is not multiplied by legacy targetSize");
-  assert.deepEqual(trail.kneeTrailPoints,trails[side].map(p=>({x:p.x-1.5,y:p.y,z:0})));
-  assert.equal(cue.kneeHand,side);
-}
-const movingView={...view,cuePhase:"descent",sequencePhase:"descent",expectedProgress:.9,hands:{left:hand({x:.9,y:1.9},{x:1.1,y:2.2},.3)}};
-const movingFrame={nowMs:123456,kneeHandSequences:[{...sequence,beatCenterMs:123456,trails:{left:trails.left},view:movingView}]};
-const moved=objects(movingFrame);
-assert.deepEqual(objects({...movingFrame,presentation:"flow"}),moved);
-assert.deepEqual(find(moved,"left","cue").position,{x:-.6,y:1.9,z:0},"supplied helper cue, not reconstructed time/progress");
-assert.deepEqual(find(moved,"left","progress").position,{x:1.1-1.5,y:2.2,z:0},"measured progress remains separate");
-assert.equal(find(moved,"left","progress").assetId,"knee-strike/grabber-v1");
-assert.equal(moved.some(o=>o.role==="right"),false,"no invented opposite hand");
-for(const side of ["left","right"]){
-  const single=objects({kneeHandSequences:[{...sequence,trails:{[side]:trails[side]},view:{...view,hands:{[side]:view.hands[side]}}}]});
-  assert.equal(single.length,3);assert.ok(single.every(o=>o.kneeHand===side));
-}
 assert.deepEqual(objects({seated:true}),held,"Seated uses the same calibrated-upper-reach action");
 const unchanged=JSON.stringify(sequence);objects();assert.equal(JSON.stringify(sequence),unchanged);
-for(const presentation of ["boxing_collider","flow"])for(const change of [{kneeHandSequences:[]},{kneeHandSequences:undefined},{kneeEnabled:false},{overlay:"tracking_lost"},{kneeHandSequences:[{...sequence,view:{...view,active:false,cuePhase:"complete"}}]}])assert.equal(objects({...change,presentation}).length,0);
-assert.equal(objects({kneeHandSequences:[],kneeJoints:{left:{hip:{x:0,y:0},knee:{x:0,y:1},ankle:{x:0,y:2}},right:null},kneePreview:true}).length,0,"no leg fallback");
-const kneeTarget={id:"drop",kind:"knee",family:"knee_left",hand:"left",cell:9,cells:[],lane:"left",beatCenterMs:1000};
+for(const side of ["left","right"]){
+  const cue=find(held,side,"cue"),trail=find(held,side,"trail");
+  assert.equal(cue.assetId,"knee-strike/grabber-v1");assert.equal(cue.kneeHand,side);
+  assert.deepEqual(cue.position,{x:trails[side][0].x-1.5,y:2.8,z:0});
+  assert.deepEqual(cue.scale,{x:1,y:1,z:1});assert.equal(cue.kneeTiltXRad,0);
+  assert.equal(trail.assetId,"knee-strike/trail-v1");
+  assert.deepEqual(trail.kneeTrailPoints,trails[side].map(p=>({x:p.x-1.5,y:p.y,z:0})));
+  assert.equal(find(ready,side,"trail").kneeTrailPhase,0);
+  assert.equal(find(at(3475),side,"trail").kneeTrailPhase,.25);
+  assert.equal(find(at(3775),side,"trail").kneeTrailPhase,.25,"second downward cycle");
+  assert.equal(find(objects({reducedMotion:true}),side,"trail").kneeTrailPhase,0);
+  const single=at(3500,{...sequence,endpointSide:side,trails:{[side]:trails[side]},view:{...view,hands:{[side]:view.hands[side]}}});
+  assert.equal(single.length,3);assert.ok(single.every(o=>o.kneeHand===side));
+}
+// The displayed leg uses its canonical cell, not a grabbing hand's trail end.
+const leftGrab=at(3500,{...sequence,endpointSide:"right",trails:{left:trails.left},view:{...view,hands:{left:view.hands.left}}});
+assert.equal(leftGrab.length,3);
+for(const part of ["cue","trail"])assert.deepEqual(find(leftGrab,"left",part),find(held,"left",part));
+assert.deepEqual(find(leftGrab,"right","endpoint").position,{x:.5,y:0,z:timestampToWorldZ(4000,3500)});
+for(const endpointSide of ["left","right","left","right","right","left"]){
+  const parts=at(3500,{...sequence,endpointSide});
+  const stars=parts.filter(o=>o.assetId==="knee-strike/target-v1");
+  assert.equal(stars.length,1);assert.equal(stars[0].kneeHand,endpointSide);
+  assert.deepEqual(stars[0].position,{x:endpointSide==="left"?-.5:.5,y:0,z:timestampToWorldZ(4000,3500)});
+  assert.equal(stars[0].kneeTiltXRad,-Math.PI/4);
+}
 for(const presentation of ["flow","boxing_collider"]){
+  for(const skyMode of ["off","prelude"]){
+    const config=parseTestPresentationConfig(JSON.stringify({...defaultTestPresentationConfig,skyMode}));
+    const row={...sequence,normalSpawnMs:1000,skyPreludeStartMs:100,view:{...view,active:false,cuePhase:"inactive"}};
+    const count=nowMs=>buildGameplaySceneModel({...base,presentation,nowMs,kneeHandSequences:[row]},undefined,undefined,config).objects.filter(o=>o.targetId==="drop").length;
+    const spawn=skyMode==="prelude"?100:400;
+    assert.equal(count(spawn-1),0);assert.equal(count(spawn),4,"earlier of ordinary spawn and caller preparation");
+  }
+  for(const nowMs of [1000,2399,2400,3000,3399,3400,3999,4000,4100]){
+    const parts=at(nowMs,sequence,{presentation});assert.equal(parts.length,nowMs<3400?4:5);
+    for(const side of ["left","right"])for(const part of ["cue","trail"]){
+      const o=find(parts,side,part);assert.equal(o.position.z,nowMs<2400?timestampToWorldZ(2400,nowMs):0);
+      assert.equal(o.alpha,1);assert.equal(o.sortDepth,o.position.z);
+    }
+    const star=find(parts,"left","endpoint");
+    if(nowMs<3400)assert.equal(star,undefined);else assert.equal(star.position.z,timestampToWorldZ(4000,nowMs));
+  }
+  for(const change of [{kneeHandSequences:[]},{kneeHandSequences:undefined},{kneeEnabled:false},{overlay:"tracking_lost"}])assert.deepEqual(objects({...change,presentation}),[]);
+  const kneeTarget={id:"drop",kind:"knee",family:"knee_left",hand:"left",cell:9,cells:[],lane:"left",beatCenterMs:4000};
   assert.deepEqual(objects({presentation,targets:[kneeTarget]}),held,"no duplicate old knee target");
   assert.throws(()=>model({presentation,kneeHandSequences:[],targets:[kneeTarget]}),/knee/i);
 }
-for(const bad of [null,{},[{...sequence,eventId:""}],[sequence,sequence],[{...sequence,trails:{left:[{x:NaN,y:2},trails.left[1]],right:trails.right}}],[{...sequence,view:{...view,hands:{left:hand({x:Infinity,y:1})}}}],[{...sequence,view:{...view,hands:{left:hand({x:1,y:2},{x:1,y:2},2)}}}]])assert.throws(()=>model({kneeHandSequences:bad}),/knee|sequence|trail|hand/i);
-const ordinary={id:"punch",kind:"punch",family:"straight",hand:"left",cell:4,cells:[],lane:"left",beatCenterMs:1000};
+const speed={...defaultRendererTuning,worldUnitsPerMs:.003};
+const tuned=buildGameplaySceneModel({...base,nowMs:1000},undefined,speed);
+assert.equal(find(tuned.objects,"left","cue").position.z,timestampToWorldZ(2400,1000,.003));
+assert.deepEqual(objects({kneeHandSequences:[],kneeJoints:{left:{hip:{x:0,y:0},knee:{x:0,y:1},ankle:{x:0,y:2}},right:null},kneePreview:true}),[],"no leg fallback");
+const ordinary={id:"punch",kind:"punch",family:"straight",hand:"left",cell:4,cells:[],lane:"left",beatCenterMs:3500};
 const paused=model({overlay:"paused",targets:[ordinary]});
 assert.equal(paused.overlay.kind,"paused");assert.ok(paused.objects.some(o=>o.targetId==="punch"&&o.kind==="icon"));assert.ok(paused.objects.some(o=>o.kind==="track"));
 
-// Actual runtime SceneModel, not a second board/clock. Geometry is caller-owned:
-// canonical cells here exercise the approved renderer requirement, not native judge acceptance.
-const canonicalTrails={left:[{x:1,y:2},{x:1,y:0}],right:[{x:2,y:2},{x:2,y:0}]};
-const timedSequence={...sequence,eventId:"travel",beatCenterMs:10000,normalSpawnMs:1000,skyPreludeStartMs:0,trails:canonicalTrails};
-const arrow={id:"ordinary-arrow",kind:"flow",family:"flow",hand:"left",cell:1,cells:[],lane:null,beatCenterMs:10000,normalSpawnMs:1000,skyPreludeStartMs:0,bounceStartMs:1000,direction:"up",requiresDirection:true};
-for(const presentation of ["flow","boxing_collider"]){
-  for(const [nowMs,cuePhase,active,progress] of [[1000,"inactive",false,0],[5500,"hold",true,0],[10000,"recovery",true,1]]){
-    const hands=Object.fromEntries(["left","right"].map(side=>[side,hand(canonicalTrails[side][progress===1?1:0])]));
-    const row={...timedSequence,view:{...view,cuePhase,active,expectedProgress:progress,hands}};
-    const frame={...base,presentation,nowMs,targets:[arrow],kneeHandSequences:[row]};
-    const scene=buildGameplaySceneModel(frame),parts=scene.objects.filter(o=>o.targetId==="travel");
-    const ordinaryIcon=scene.objects.find(o=>o.targetId===arrow.id&&o.kind==="icon");
-    assert.equal(parts.length,6,`${presentation} far/mid/arrival has both rings, stars and C1 streams`);
-    assert.ok(ordinaryIcon);
-    for(const side of ["left","right"]){
-      const findPart=part=>parts.find(o=>o.id===`knee-hand-travel-${side}-${part}`);
-      const ring=findPart("cue"),star=findPart("endpoint"),trail=findPart("trail"),x=side==="left"?-.5:.5;
-      for(const object of [ring,star,trail]){
-        assert.equal(object.position.z,ordinaryIcon.position.z,"same ordinary note approach, not a phase timer");
-        assert.equal(object.position.z,timestampToWorldZ(10000,nowMs));
-        assert.equal(object.sortDepth,object.position.z);
-      }
-      assert.equal(ring.position.x,x);assert.equal(star.position.x,x,"same authoritative hand lane");
-      assert.equal(ring.position.y,progress===1?0:2,"helper owns PREP/descent contact XY");
-      assert.equal(star.position.y,0);assert.equal(star.kneeTiltXRad,-Math.PI/4);
-      assert.equal(ring.kneeTiltXRad,0);assert.equal(ring.assetId,"knee-strike/grabber-v1");
-      assert.equal(star.assetId,"knee-strike/target-v1");assert.equal(trail.assetId,"knee-strike/trail-v1");
-      assert.deepEqual(trail.kneeTrailPoints,[{x,y:2,z:0},{x,y:0,z:0}],"C1 local XY is not stretched or retimed");
-      for(const point of trail.kneeTrailPoints)assert.equal(trail.position.z+point.z,ring.position.z);
-    }
+const moving={...sequence,view:{...view,hands:{left:hand(trails.left[0],{x:1.1,y:2.2},.3),right:hand(trails.right[0],{x:1.8,y:1.4},.7)}}};
+assert.equal(find(at(2399,moving),"left","cue").position.y,2.8);
+for(const nowMs of [2400,3500]){
+  const parts=at(nowMs,moving);assert.equal(parts.length,nowMs===2400?4:5);
+  for(const side of ["left","right"]){
+    const {x,y}=moving.view.hands[side].actualPosition,ring=find(parts,side,"cue");
+    assert.deepEqual(ring.position,{x:x-1.5,y,z:0});assert.equal(ring.scale.x,1);assert.equal(find(parts,side,"progress"),undefined);
   }
-  for(const skyMode of ["off","prelude"]){
-    const config=parseTestPresentationConfig(JSON.stringify({...defaultTestPresentationConfig,skyMode})),row={...timedSequence,view:{...view,active:false,cuePhase:"inactive"}};
-    const count=nowMs=>buildGameplaySceneModel({...base,presentation,nowMs,targets:[arrow],kneeHandSequences:[row]},undefined,undefined,config).objects;
-    const spawn=skyMode==="prelude"?0:1000;
-    assert.equal(count(spawn-1).filter(o=>o.targetId==="travel").length,0);
-    assert.equal(count(spawn).filter(o=>o.targetId==="travel").length,6,"same actual ordinary spawn boundary");
-    assert.equal(count(spawn).filter(o=>o.targetId===arrow.id&&o.kind==="icon").length,1);
-  }
-  // Default spawn distance and tuning speed are shared too, not hard-coded knee constants.
-  const speed={...defaultRendererTuning,worldUnitsPerMs:.003};
-  const row={...sequence,beatCenterMs:20000};
-  const normalSpawn=Math.max(0,20000-defaultTestPresentationConfig.normalSpawnDistanceWorldUnits/speed.worldUnitsPerMs);
-  const spawn=Math.max(0,normalSpawn-defaultTestPresentationConfig.skyPreludeDurationMs);
-  const at=nowMs=>buildGameplaySceneModel({...base,presentation,nowMs,kneeHandSequences:[row]},undefined,speed);
-  assert.equal(at(spawn-1).objects.filter(o=>o.targetId==="drop").length,0);
-  assert.equal(find(at(spawn).objects,"left","cue").position.z,timestampToWorldZ(20000,spawn,.003));
 }
-for(const sequencePhase of ["failed","cancelled","complete"])assert.equal(objects({kneeHandSequences:[{...sequence,view:{...view,active:false,cuePhase:"inactive",sequencePhase}}]}).length,0,"far preview never resurrects terminal native gestures");
-for(const invalid of [undefined,NaN,Infinity,-1])assert.throws(()=>objects({kneeHandSequences:[{...sequence,beatCenterMs:invalid}]}),/contact time/i);
-for(const timing of [{normalSpawnMs:1001},{normalSpawnMs:-1},{normalSpawnMs:NaN},{skyPreludeStartMs:0},{normalSpawnMs:500,skyPreludeStartMs:501}])assert.throws(()=>objects({kneeHandSequences:[{...sequence,...timing}]}),/spawn|prelude/i);
+for(const sequencePhase of ["failed","cancelled","complete","recovery"]){
+  const row={...moving,view:{...moving.view,active:false,cuePhase:"inactive",sequencePhase}};
+  for(const nowMs of [3000,3500,4000,4199])assert.deepEqual(at(nowMs,row),at(nowMs,moving),"phase alone neither culls nor bonks");
+  assert.deepEqual(at(4200,row),[]);assert.deepEqual(at(4050,row,{timingWindowAfterMs:50}),[]);
+}
+const hit={...moving,view:{...moving.view,active:false,cuePhase:"recovery",sequencePhase:"complete",contactTimeMs:3950}};
+const impact=at(3950,hit),pop=at(4025,hit),fall=at(4450,hit);
+assert.equal(impact.length,3);assert.equal(fall.length,3);assert.ok(impact.every(o=>!o.kneeTrailPoints));
+for(const side of ["left","right"]){
+  const ring=find(impact,side,"cue"),down=find(fall,side,"cue");
+  assert.deepEqual(ring.position,find(at(3950,moving),side,"cue").position);
+  assert.equal(ring.appearanceColor,"#808080");assert.equal(ring.state,null);
+  assert.ok(find(pop,side,"cue").scale.x>ring.scale.x);
+  assert.ok(down.position.y<ring.position.y&&down.alpha>0&&down.alpha<1&&Math.abs(down.rotationZRad)>0);
+}
+const star=find(impact,"left","endpoint"),bonk=find(pop,"left","endpoint");
+assert.equal(star.position.z,0);assert.ok(bonk.position.y>star.position.y&&bonk.scale.y<star.scale.y&&bonk.scale.x>star.scale.x);
+assert.ok(find(fall,"left","endpoint").position.y<star.position.y);
+for(const o of at(4450,hit,{reducedMotion:true})){
+  const initial=impact.find(i=>i.id===o.id);assert.deepEqual(o.position,initial.position);assert.deepEqual(o.scale,initial.scale);
+  assert.equal(o.kneeTiltXRad,initial.kneeTiltXRad);assert.equal(o.appearanceColor,initial.appearanceColor);assert.ok(o.alpha<1);
+}
+assert.equal(at(4549,hit).length,3);assert.deepEqual(at(4550,hit),[]);
+const late={...hit,view:{...hit.view,contactTimeMs:4250}};
+assert.equal(at(4799,late).length,3);assert.deepEqual(at(4800,late),[]);
+assert.deepEqual(at(3500,hit),at(3500,moving),"rewind before contact cannot replay a future hit");
+assert.deepEqual(objects({nowMs:4025,kneeHandSequences:[]}),[],"caller cancellation clears the tail");
+assert.deepEqual(at(4025,hit),pop,"absolute-time seek is repeatable");
+for(const bad of [null,{},[sequence,sequence],[{...sequence,eventId:""}],[{...sequence,endpointSide:"both"}],[{...sequence,phases:{...phases,holdStartMs:3400}}],[{...sequence,phases:{...phases,contactMs:4001}}],[{...sequence,trails:{...trails,left:[trails.left[0],trails.left[0]]}}],[{...sequence,trails:{...trails,left:[{x:NaN,y:2},trails.left[1]]}}],[{...sequence,view:{...view,hands:{...view.hands,left:hand({x:Infinity,y:1})}}}],[{...sequence,view:{...view,hands:{...view.hands,left:hand({x:1,y:2},{x:1,y:2},2)}}}]])assert.throws(()=>model({kneeHandSequences:bad}),/knee|sequence|trail|hand/i);
+for(const contactTimeMs of [undefined,NaN,3399,4800])assert.throws(()=>at(3500,{...sequence,view:{...view,contactTimeMs}}),/view/i);
+for(const beatCenterMs of [undefined,NaN,Infinity,-1])assert.throws(()=>at(3500,{...sequence,beatCenterMs}),/contact time/i);
+for(const timing of [{normalSpawnMs:4001},{normalSpawnMs:-1},{normalSpawnMs:NaN},{skyPreludeStartMs:0},{normalSpawnMs:500,skyPreludeStartMs:501}])assert.throws(()=>at(3500,{...sequence,...timing}),/spawn|prelude/i);
 
-// Exercise production group selection/remapping on native PlayCanvas entities,
-// using the actual pinned authored bead nodes. No browser/GPU or visual pass.
-const bytes=await readFile("assets/knee-strike/dcad70e4/trail.glb");
-const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8"));
-const nativeNodes=gltf.nodes.map(n=>{const e=new Entity(n.name);if(n.translation)e.setLocalPosition(...n.translation);return e;});
-for(const [i,node] of gltf.nodes.entries())for(const child of node.children??[])nativeNodes[i].addChild(nativeNodes[child]);
-const root=new Entity("pooled-knee");root.addChild(nativeNodes[0]);
-// A standalone graph has no Application root to activate its hierarchy.
-root._notifyHierarchyStateChanged(root,true);
+// Pinned native node hierarchies, not a GPU or visual acceptance test.
+async function nativeAsset(asset){
+  const bytes=await readFile(`assets/knee-strike/dcad70e4/${asset}.glb`);
+  const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8"));
+  const nodes=json.nodes.map(node=>{const e=new Entity(node.name);if(node.translation)e.setLocalPosition(...node.translation);if(node.rotation)e.setLocalRotation(...node.rotation);return e;});
+  for(const [i,node] of json.nodes.entries())for(const child of node.children??[])nodes[i].addChild(nodes[child]);
+  const scene=new Entity("fixture-scene");scene._notifyHierarchyStateChanged(scene,true);
+  const native=new Entity(`native-${asset}`);native.addChild(nodes[0]);scene.addChild(native);
+  return {scene,native,json};
+}
+const {scene:trailScene,native:root}=await nativeAsset("trail");
 const context={kneeTrailSources:new WeakMap()};
-const apply=(object)=>AeroPlayCanvasRenderer.prototype.applyKneeHandAsset.call(context,root,object);
+const apply=object=>AeroPlayCanvasRenderer.prototype.applyKneeHandAsset.call(context,root,object);
 for(const side of ["left","right","left"]){
-  const trail=find(held,side,"trail");apply(trail);
+  const trail=find(ready,side,"trail");apply(trail);
   assert.equal(root.findByName(side).enabled,true);assert.equal(root.findByName(side==="left"?"right":"left").enabled,false);
   const points=trail.kneeTrailPoints;
   for(const [index,point] of [[0,points[0]],[20,points.at(-1)]]){
     const p=root.findByName(`${side}/bead-${String(index).padStart(2,"0")}`).getLocalPosition();
     assert.ok(Math.abs(p.x-point.x)<1e-12);assert.ok(Math.abs(p.y-point.y)<1e-12);assert.equal(p.z,0);
   }
-  assert.deepEqual([...root.findByName(side).getLocalPosition().toArray()],[0,0,0],"no authored composition-slot double offset");
+  assert.deepEqual([...root.findByName(side).getLocalPosition().toArray()],[0,0,0]);
+  const bead=i=>root.findByName(`${side}/bead-${i}`).getLocalPosition();
+  const before=bead("10").clone();
+  const vertical={...trail,kneeTrailPoints:[{x:0,y:2,z:0},{x:0,y:0,z:0}]};
+  apply(vertical);const middle=bead("10").clone();
+  apply({...vertical,kneeTrailPhase:.25});
+  assert.equal(bead("00").y,1.5);assert.equal(bead("10").y,middle.y-.5,"moving authored t=.4925 advances downward by half a world unit");
+  assert.equal(bead("10").x,middle.x,"moving beads retain their C1 deviation");
+  assert.equal(bead("20").y,1.5,"last moving bead wraps down from the start");
+  apply(vertical);assert.equal(bead("00").y,2);assert.ok(bead("10").equals(middle));assert.equal(bead("20").y,0);
+  apply(trail);assert.ok(before.equals(bead("10")),"pooled remap never accumulates deviation");
 }
-const before=root.findByName("left/bead-10").getLocalPosition().clone();apply(find(held,"left","trail"));
-assert.ok(before.equals(root.findByName("left/bead-10").getLocalPosition()),"pooled remap never accumulates deviation");
-root.destroy();
-// Apply the real facade transform to the actual pinned GLB node hierarchy.
-// A Z spin alone would leave the face normal (0,0,1) and fail this check.
-for(const [asset,part,tilt] of [["grabber","cue",0],["target","endpoint",-Math.PI/4]]){
-  const bytes=await readFile(`assets/knee-strike/dcad70e4/${asset}.glb`);
-  const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8"));
-  const nodes=json.nodes.map(node=>{const entity=new Entity(node.name);if(node.translation)entity.setLocalPosition(...node.translation);if(node.rotation)entity.setLocalRotation(...node.rotation);return entity;});
-  for(const [i,node] of json.nodes.entries())for(const child of node.children??[])nodes[i].addChild(nodes[child]);
-  const native=new Entity(`native-${asset}`);native.addChild(nodes[0]);
-  native._notifyHierarchyStateChanged(native,true);
-  for(const side of ["left","right","left"]){
-    const object=find(held,side,part),group=native.findByName(side);
-    native.setLocalPosition(object.position.x,object.position.y,object.position.z);
-    AeroPlayCanvasRenderer.prototype.applyKneeHandAsset.call(context,native,object);
-    assert.equal(group.enabled,true);assert.equal(native.findByName(side==="left"?"right":"left").enabled,false);
-    assert.deepEqual([...group.getLocalPosition().toArray()],[0,0,0]);
-    assert.ok(Math.abs(group.getLocalEulerAngles().x-tilt*180/Math.PI)<1e-5);
+trailScene.destroy();
+// Stage real scene objects through the same native pool slot, including both hidden and visible groups.
+for(const [asset,part] of [["grabber","cue"],["target","endpoint"]]){
+  const {native,scene,json}=await nativeAsset(asset);
+  const renderer=new AeroPlayCanvasRenderer(),loader=renderer.gameplayAssetLoader.describe();
+  renderer.gameplayAssetLoader.describe=()=>({...loader,state:"ready",generation:1});
+  renderer.assetPoolGeneration=1;renderer.gameplayTargetLayer={id:77};
+  renderer.roleColor=side=>side==="left"?"#2693FF":"#FF8020";
+  const sources=json.materials.map(({name})=>{
+    const source=new StandardMaterial();source.name=name;source.diffuse.set(.1,.2,.3);source.emissive.set(.01,.02,.03);
+    source.useLighting=true;source.opacity=.8;source.blendType=BLEND_NONE;source.depthWrite=true;return source;
+  });
+  const component={meshInstances:sources.map(material=>({material})),layers:[]};
+  native.findComponents=()=>[component];renderer.cloneAssetMaterials(native);
+  renderer.assetPools.set(`knee-strike/${asset}-v1`,[native]);
+  const guidance=model().guidance,opposite=at(3500,{...sequence,endpointSide:"right"});
+  for(const parts of [held,pop,fall,opposite,held]){
+    const side=parts===opposite?"right":"left",object=find(parts,side,part),tilt=object.kneeTiltXRad;
+    const gray=(parts===pop||parts===fall)&&asset==="grabber";
+    renderer.updateSceneObjects([object],guidance);
+    assert.equal(native.enabled,true);assert.deepEqual(component.layers,[77]);
+    for(const axis of ["x","y","z"]){
+      assert.equal(native.getLocalPosition()[axis],object.position[axis]);assert.equal(native.getLocalScale()[axis],object.scale[axis]);
+    }
+    assert.ok(Math.abs(native.getLocalEulerAngles().z-object.rotationZRad*180/Math.PI)<1e-5);
+    for(const hand of ["left","right"]){
+      const group=native.findByName(hand);assert.equal(group.enabled,hand===side);
+      assert.deepEqual([...group.getLocalPosition().toArray()],[0,0,0]);
+      const angles=group.getLocalEulerAngles();assert.ok(Math.abs(angles.x-tilt*180/Math.PI)<1e-5);
+      assert.ok(Math.abs(angles.y)+Math.abs(angles.z)<1e-5);
+    }
+    const rgb=gray?[128,128,128]:side==="left"?[38,147,255]:[255,128,32];
+    for(const [i,{material}] of component.meshInstances.entries()){
+      const source=sources[i],fill=source.name.endsWith("/note_fill");
+      assert.notEqual(material,source);assert.equal(source.useLighting,true);assert.equal(source.opacity,.8);
+      assert.equal(material.useLighting,false);assert.equal(material.depthTest,true);
+      assert.equal(material.opacity,.8*object.alpha);assert.equal(material.depthWrite,parts!==fall);
+      assert.equal(material.blendType,parts===fall?BLEND_NORMAL:BLEND_NONE);
+      for(const [j,key] of ["r","g","b"].entries()){
+        assert.equal(source.diffuse[key],[.1,.2,.3][j]);assert.equal(source.emissive[key],[.01,.02,.03][j]);
+        assert.ok(Math.abs(material.diffuse[key]-(fill?rgb[j]/255:source.diffuse[key]))<1e-7);
+        assert.ok(Math.abs(material.emissive[key]-(fill?rgb[j]/255*.32:source.emissive[key]))<1e-7);
+      }
+    }
+    if(parts===pop||parts===fall)continue;
     const face=native.findByName(`${side}/${asset==="target"?"starburst":"ring"}`);
-    const normal=face.getWorldTransform().transformVector(new Vec3(0,0,1));
-    assert.ok(Math.abs(normal.x)<1e-6);
-    assert.ok(Math.abs(normal.y+Math.sin(tilt))<1e-6);
-    assert.ok(Math.abs(normal.z-Math.cos(tilt))<1e-6,"star face tips UP and toward athlete +Z for downward hands");
+    const normal=face.getWorldTransform().transformVector(new Vec3(0,0,1)).normalize();
+    assert.ok(Math.abs(normal.x)<1e-6);assert.ok(Math.abs(normal.y+Math.sin(tilt))<1e-6);
+    assert.ok(Math.abs(normal.z-Math.cos(tilt))<1e-6,"star face tips UP and toward athlete +Z");
     if(asset==="target"){
       assert.equal(json.nodes.find(n=>n.name===`${side}/starburst`).extras.points,12);
       assert.ok(Math.abs(face.getLocalRotation().z-Math.sin(Math.PI/8))<1e-7,"authored in-plane45° remains separate");
     }
   }
-  native.destroy();
+  for(const {material} of component.meshInstances)material.destroy();
+  for(const source of sources)source.destroy();
+  scene.destroy();
 }
-// The review's native unlit fill/outline adaptation must also be applied by the
-// real facade, not merely by the review page. Source materials remain unchanged.
-const styled=new Entity("knee-style"),source=new StandardMaterial();
-source.name="mat/left/note_fill";source.diffuse.set(.1,.2,.3);source.emissive.set(.01,.02,.03);source.useLighting=true;
-const mesh={material:source},component={meshInstances:[mesh],layers:[]};
-styled.findComponents=()=>[component];
-const styleContext={assetMaterials:new WeakMap(),materialStates:new WeakMap(),materialUidCounter:0,restoreSliceMaterials(){}};
-AeroPlayCanvasRenderer.prototype.cloneAssetMaterials.call(styleContext,styled);
-AeroPlayCanvasRenderer.prototype.applyAssetAppearance.call(styleContext,styled,"knee-strike/grabber-v1","#2693FF",1,false);
-assert.equal(mesh.material.useLighting,false);assert.equal(mesh.material.depthTest,true);assert.equal(mesh.material.depthWrite,true);assert.equal(mesh.material.blendType,BLEND_NONE);
-assert.ok(Math.abs(mesh.material.diffuse.r-38/255)<1e-7);assert.ok(Math.abs(mesh.material.emissive.r-(38/255)*.32)<1e-7);assert.equal(source.useLighting,true);
-AeroPlayCanvasRenderer.prototype.useGameplayLayer.call({gameplayTargetLayer:{id:77}},styled,"target");assert.deepEqual(component.layers,[77]);
-mesh.material.destroy();source.destroy();styled.destroy();
-console.log("Knee lane source checks passed: real SceneModel far/mid/arrival in Flow+Boxing, shared note spawn/Z clock, native XY/progress, actual GLB45-degree athlete-facing tilt/C1 remap, singleton/Seated/loss and pooled handed reset. Source-only; no installed visual acceptance.");
+console.log("Knee scene and native pooled GLB checks passed. Source-only; no installed visual acceptance.");

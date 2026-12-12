@@ -1773,9 +1773,10 @@ export class AeroPlayCanvasRenderer {
       }
       const points=object.kneeTrailPoints;
       const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.y-points[i].y));
-      const total=lengths.reduce((a,b)=>a+b,0);
+      const total=lengths.reduce((a,b)=>a+b,0),phase=object.kneeTrailPhase??0;
       for(const {bead,t,deviation} of sources){
-        let remaining=t*total,index=0;
+        // Only wrap moving beads: at rest the authored last bead stays at t=1.
+        let remaining=(phase>0?(t+phase)%1:t)*total,index=0;
         while(index<lengths.length-1&&remaining>lengths[index])remaining-=lengths[index++];
         const fraction=remaining/lengths[index],a=points[index],b=points[index+1];
         // Preserve the authored C1 lateral deviation and actual bead meshes;

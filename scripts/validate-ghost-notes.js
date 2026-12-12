@@ -48,15 +48,16 @@ for(const presentation of ["flow","boxing_lanes","boxing_collider"]){
 }
 const trails={left:[{x:1,y:2.8},{x:1.5,y:.4}],right:[{x:2,y:2.8},{x:1.5,y:.4}]};
 const hands=Object.fromEntries(Object.entries(trails).map(([side,points])=>[side,{cuePosition:points[0],actualPosition:points[0],actualProgress:.1}]));
-const sequence={eventId:"knee",beatCenterMs:H,normalSpawnMs:13000,ghostStartMs:S,trails,view:{cuePhase:"hold",sequencePhase:"wait",active:true,expectedProgress:0,hands}};
+const sequence={eventId:"knee",beatCenterMs:H,normalSpawnMs:13000,ghostStartMs:S,endpointSide:"left",phases:{prepareStartMs:12000,holdStartMs:13000,descentStartMs:S+200,contactMs:H,recoveryEndMs:H+800},trails,view:{cuePhase:"hold",sequencePhase:"wait",active:true,expectedProgress:0,contactTimeMs:null,hands}};
 const kneeModel=(nowMs,ghostNotes=true,row=sequence,presentation="boxing_collider")=>buildGameplaySceneModel({presentation,nowMs,ghostNotes,targets:[],kneeEnabled:true,kneeHandSequences:[row]});
 const kneeObjects=m=>m.objects.filter(o=>o.targetId==="knee");
 for(const presentation of ["flow","boxing_collider"]){
   for(const [time,alpha] of [[S-1,1],[S,1],[S+400,.5]]){
     const on=kneeObjects(kneeModel(time,true,sequence,presentation)),off=kneeObjects(kneeModel(time,false,sequence,presentation));
-    assert.equal(on.length,8,"both hands include cue, endpoint, measured progress and whole trail");
+    assert.equal(on.length,time<sequence.phases.descentStartMs?4:5,"two full hand rings/trails and exactly one phase-gated knee target");
     assert.ok(on.every(o=>o.alpha===alpha));
     assert.equal(on.filter(o=>o.kneeTrailPoints).length,2);
+    assert.equal(on.filter(o=>o.assetId==="knee-strike/target-v1").length,time<sequence.phases.descentStartMs?0:1);
     assert.deepEqual(on.map(o=>({...o,alpha:1})),off,"only alpha changes, not supplied judge-space geometry");
   }
   for(const time of [S+800,H,H+500])assert.equal(kneeObjects(kneeModel(time,true,sequence,presentation)).length,0,"all knee parts vanish together without shadows");
@@ -111,12 +112,17 @@ staged.acquireAssetEntity=(assetId,index)=>{
   }
   return entries[index];
 };
-const stage=time=>{const m=kneeModel(time);staged.updateSceneObjects(kneeObjects(m),m.guidance);};
+const stage=(time,ghostNotes=true)=>{const m=kneeModel(time,ghostNotes);staged.updateSceneObjects(kneeObjects(m),m.guidance);};
 stage(S+400);
 for(const entries of staged.assetPools.values())for(const root of entries){assert.equal(staged.assetMaterials.get(root)[0].material.opacity,.4);assert.equal(root.enabled,true);}
 stage(S+800);
 for(const entries of staged.assetPools.values())for(const root of entries)assert.equal(root.enabled,false,"zero-alpha knee pool roots cannot cast shadows");
 stage(S);
+for(const [assetId,entries] of staged.assetPools)for(const root of entries){
+  assert.equal(root.enabled,assetId!=="knee-strike/target-v1","rewind restores rings/trails but keeps the target absent before descent");
+  if(root.enabled)assert.equal(staged.assetMaterials.get(root)[0].material.opacity,.8);
+}
+stage(S+400,false);
 for(const entries of staged.assetPools.values())for(const root of entries){const material=staged.assetMaterials.get(root)[0].material;assert.equal(root.enabled,true);assert.equal(material.opacity,.8);assert.equal(material.blendType,pc.BLEND_NONE);assert.equal(material.depthWrite,true);material.destroy();root.destroy();}
 for(const material of sources)material.destroy();
 console.log("Ghost Notes: ordinary notes + complete knee cues, wall/bomb ON-OFF parity, rewind, strict timing and native knee staging/material restoration passed (source-only).");

@@ -1,14 +1,134 @@
 // @ts-check
+// Testbed component check: supplied sequence views, not gesture or installed-game evidence.
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
-import {readFile} from "node:fs/promises";
+import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {extname,resolve} from "node:path";
 import {chromium} from "playwright";
+import {isExpectedReadPixelsWarning} from "./browser-console-policy.js";
 
-const root=process.cwd();const server=createServer(async(request,response)=>{try{const relative=new URL(request.url??"/","http://127.0.0.1").pathname.slice(1),file=resolve(root,relative);if(!file.startsWith(`${root}/`))throw Error("outside root");const bytes=await readFile(file);response.writeHead(200,{"content-type":({".js":"text/javascript",".glb":"model/gltf-binary",".html":"text/html"})[extname(file)]??"application/octet-stream","cache-control":"no-store"}).end(bytes);}catch{response.writeHead(404).end();}});
-await new Promise((done)=>server.listen(0,"127.0.0.1",done));const address=server.address();if(!address||typeof address==="string")throw Error("testbed listen failed");const browser=await chromium.launch({headless:true});
-try{const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:1}),errors=[];page.on("pageerror",error=>errors.push(error.message));await page.goto(`http://127.0.0.1:${address.port}/.testbed/demo/index.html`,{waitUntil:"networkidle"});await page.waitForFunction(()=>globalThis.__AERO_RENDERER_TEST__?.renderers[0].describe().gameplayAssets.state==="ready");
-  const result=await page.evaluate(()=>{const renderer=globalThis.__AERO_RENDERER_TEST__.renderers[0],canvas=document.querySelector("#primary canvas");renderer.resize({widthCssPx:844,heightCssPx:390,devicePixelRatio:1});renderer.setBackgroundProjection({kind:"solid",colors:["#000000"],angleDeg:0});renderer.setEnvironmentVisible(false);renderer.setGameplayTheme({noteColors:{left:"#FF0000",right:"#00FF00"},playfieldColor:"#204060"});const leg=(x)=>({hip:{x,y:.5},knee:{x,y:5/6},ankle:{x,y:7/6}}),targets=[{id:"knee-left",kind:"knee",family:"knee_left",hand:"left",cell:9,cells:[],lane:"left",beatCenterMs:1000},{id:"knee-right",kind:"knee",family:"knee_right",hand:"right",cell:10,cells:[],lane:"right",beatCenterMs:1000}],frame={presentation:"boxing_spatial_grid",nowMs:1000,targets,kneeEnabled:true,kneeJoints:{left:leg(.25),right:leg(.75)},kneeColliderSettings:{colliderVisible:true,colliderScale:1,colliderDepthForward:1,colliderDepthBackward:0}};renderer.renderGameplayFrame(frame);
-    const inspect=()=>{const enabled=[...renderer.assetPools.entries()].flatMap(([assetId,entries])=>entries.filter(e=>e.enabled).map(e=>({assetId,name:e.name,position:[e.getPosition().x,e.getPosition().y,e.getPosition().z],rotation:[e.getEulerAngles().x,e.getEulerAngles().y,e.getEulerAngles().z],materials:(renderer.assetMaterials.get(e)??[]).map(r=>({name:r.name,diffuse:[r.material.diffuse.r,r.material.diffuse.g,r.material.diffuse.b]}))})));return {enabled,volumes:(renderer.boxingColliderCylinderPool??[]).filter(e=>e.enabled).length};};const active=inspect(),rendered=renderer.describe().sceneVisuals.assetInstanceCounts;const pixels=(()=>{const copy=new OffscreenCanvas(canvas.width,canvas.height),ctx=copy.getContext("2d",{willReadFrequently:true});ctx.drawImage(canvas,0,0);const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;let bright=0;for(let i=0;i<data.length;i+=4)if(data[i]>90&&data[i+1]>90)bright++;return bright;})();renderer.renderGameplayFrame({...frame,targets:[],kneeJoints:{left:leg(.25),right:null}});const one=inspect();renderer.renderGameplayFrame({...frame,targets:[],kneeJoints:{left:null,right:null},kneeVisualJoints:{left:{...leg(.25),ankle:null},right:null}});const partial=inspect();renderer.renderGameplayFrame({...frame,kneeJoints:undefined,kneePreview:true,kneePreviewJoints:{left:{...leg(.25),ankle:{x:.25,y:.5}},right:leg(.75)},kneePadRotationTuning:{lowered:{x:2,y:3,z:4},raised:{x:30,y:40,z:50}}});const preview=inspect();renderer.renderGameplayFrame({...frame,targets:[],kneeEnabled:false,kneeJoints:undefined,kneePreview:true,kneePreviewJoints:{left:leg(.25),right:leg(.75)}});const previewOff=inspect();renderer.renderGameplayFrame({...frame,targets:[],kneeEnabled:false});const hidden=inspect();renderer.renderGameplayFrame({...frame,presentation:"flow",targets:[]});const flow=inspect();renderer.renderGameplayFrame(frame);renderer.renderGameplayFrame({...frame,targets:[],kneeJoints:{left:null,right:null},kneeVisualJoints:{left:{...leg(.25),ankle:null},right:null},overlay:"tracking_lost"});const lost=inspect();renderer.detach();return{active,one,partial,preview,previewOff,hidden,flow,lost,rendered,pixels,detached:renderer.describe().attached};});
-  const count=(state,id)=>state.enabled.filter(e=>e.assetId===id).length;assert.equal(count(result.active,"knee-target/hover-shell-strike-v1"),2);assert.equal(count(result.active,"knee-pad/segmented-lightwrap-v1"),2);assert.equal(count(result.active,"athlete-marker/sphere-v1"),2);assert.ok(result.active.enabled.filter(e=>e.name.startsWith("knee-marker-")).every(e=>e.materials.find(m=>m.name==="mat/tint_base")?.diffuse.join(",")===[0xF4/255,0xC2/255,0x0D/255].join(",")),"both knee dots are yellow regardless of the theme note colours");assert.ok(result.active.volumes>=2);assert.ok(result.pixels>100,"real PlayCanvas framebuffer must display knee art");const pads=result.active.enabled.filter(e=>e.assetId==="knee-pad/segmented-lightwrap-v1");assert.deepEqual(pads.map(e=>e.materials.find(m=>m.name==="mat/glove_match_tint")?.diffuse),[[1,0,0],[0,1,0]],"only tintable wearable parts receive exact effective hand colors");assert.ok(pads.every(e=>e.rotation.every(v=>Math.abs(v)<1e-3)));assert.equal(count(result.one,"knee-pad/segmented-lightwrap-v1"),1);assert.equal(count(result.one,"athlete-marker/sphere-v1"),1);assert.equal(count(result.partial,"knee-pad/segmented-lightwrap-v1"),1);assert.equal(count(result.partial,"athlete-marker/sphere-v1"),1);assert.equal(result.partial.volumes,0,"partial Play leg must not stage a scored knee cylinder");assert.equal(count(result.preview,"knee-pad/segmented-lightwrap-v1"),2);assert.equal(count(result.preview,"athlete-marker/sphere-v1"),0,"preview contains no yellow measured dots");assert.equal(count(result.preview,"knee-target/hover-shell-strike-v1"),2,"Test preview retains both authored knee target GLBs without scoring");const previewPads=result.preview.enabled.filter(e=>e.assetId==="knee-pad/segmented-lightwrap-v1");assert.deepEqual(previewPads.map(e=>e.materials.find(m=>m.name==="mat/glove_match_tint")?.diffuse),[[1,0,0],[0,1,0]]);assert.ok(previewPads.some(e=>Math.abs(e.rotation[0])+Math.abs(e.rotation[1])+Math.abs(e.rotation[2])>1),"six-degree preview tuning changes native pad orientation");for(const state of [result.previewOff,result.hidden,result.flow,result.lost])assert.equal(state.enabled.filter(e=>e.name.startsWith("knee-")).length,0,"knee visuals must disappear in the same render request");assert.equal(result.detached,false);assert.deepEqual(errors,[]);console.log("Native PlayCanvas testbed: pinned knee targets, measured pads/dots and Show volume, isolated tinted Test-only preview pads beside authored target GLBs, and same-frame Flow/no-knee/tracking-loss/detach passed.");
-}finally{await browser.close();await new Promise(done=>server.close(done));}
+const root=process.cwd(),branding=resolve(root,"../aerobeat-branding/icons/web-gameplay");
+const capture=process.env.KNEE_SCREENSHOTS==="1",output=resolve(root,"screenshots");
+const server=createServer(async(request,response)=>{
+  try{
+    const path=new URL(request.url??"/","http://127.0.0.1").pathname;
+    const branded=path.startsWith("/branding/"),base=branded?branding:root,file=resolve(base,path.slice(branded?10:1));
+    if(!file.startsWith(`${base}/`)){response.writeHead(403).end();return;}
+    const types={".html":"text/html",".js":"text/javascript",".json":"application/json",".svg":"image/svg+xml",".glb":"model/gltf-binary"};
+    const bytes=await readFile(file);
+    response.writeHead(200,{"content-type":types[extname(file)]??"application/octet-stream","cache-control":"no-store"}).end(bytes);
+  }catch{response.writeHead(404).end();}
+});
+const phases={prepareStartMs:400,holdStartMs:2400,descentStartMs:3400,contactMs:4000,recoveryEndMs:4800};
+const trails={left:[{x:1,y:2},{x:1,y:0}],right:[{x:2,y:2},{x:2,y:0}]};
+const hazards=[
+  {id:"bomb",kind:"bomb",family:"bomb",hand:"neutral",cell:6,cells:[],lane:null,beatCenterMs:4000},
+  {id:"wall",kind:"obstacle",family:"obstacle",hand:"neutral",cell:null,cells:[0],lane:null,beatCenterMs:4000,intervalStartMs:4000,intervalEndMs:4500,gameplayGeometry:{schema:"aerobeat/obstacle_gameplay_geometry",version:1,coordinateSpace:"aerobeat_top_left_grid",x:0,y:0,width:1,height:1}}
+];
+function frame(presentation,name,nowMs){
+  const ready=name==="ready",single=name==="single",hit=["impact","pop","fall","expired","ghostHit"].includes(name);
+  const terminal=["failed","cancelled","miss"].includes(name),ghostNotes=name.startsWith("ghost");
+  const paths=single?{left:trails.left}:trails;
+  const hands=Object.fromEntries(Object.entries(paths).map(([side,[cuePosition]])=>[side,{
+    cuePosition,actualPosition:{x:cuePosition.x,y:ready?2:1.25},actualProgress:ready?0:.375
+  }]));
+  const view={cuePhase:ready?"hold":hit?"recovery":"descent",active:!terminal&&!hit,
+    sequencePhase:ready?"wait":hit?"complete":terminal?(name==="cancelled"?"cancelled":"failed"):"descent",
+    expectedProgress:ready?0:.5,contactTimeMs:hit?3950:null,hands};
+  const sequence={eventId:"strike",beatCenterMs:4000,normalSpawnMs:400,ghostStartMs:400,phases,
+    endpointSide:single||name==="rewind"?"right":"left",trails:paths,view};
+  return {presentation,nowMs,timingWindowBeforeMs:200,timingWindowAfterMs:200,ghostNotes,
+    targets:ghostNotes?hazards:[],kneeEnabled:true,kneeHandSequences:[sequence]};
+}
+
+await new Promise(done=>server.listen(0,"127.0.0.1",done));
+const address=server.address();if(!address||typeof address==="string")throw Error("testbed listen failed");
+const url=`http://127.0.0.1:${address.port}/.testbed/demo/index.html`;
+let browser;
+try{
+  if(capture)await mkdir(output,{recursive:true});
+  browser=await chromium.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1}),noise=[],rows=[];
+  page.on("pageerror",error=>noise.push(error.message));
+  page.on("console",message=>{
+    const type=message.type(),text=message.text(),loc=message.location();
+    if((type==="warning"||type==="error")&&!isExpectedReadPixelsWarning(type,text,loc.url,loc.lineNumber,loc.columnNumber,url))noise.push(`${type}: ${text}`);
+  });
+  await page.goto(url,{waitUntil:"networkidle"});
+  await page.waitForFunction(()=>globalThis.__AERO_RENDERER_TEST__?.ready===true&&globalThis.__AERO_RENDERER_TEST__.renderers[0].describe().gameplayAssets.state==="ready");
+  await page.evaluate(()=>{
+    const renderer=globalThis.__AERO_RENDERER_TEST__.renderers[0];
+    renderer.resize({widthCssPx:960,heightCssPx:600,devicePixelRatio:1});
+    renderer.setBackgroundProjection({kind:"solid",colors:["#080D16"],angleDeg:0});renderer.setEnvironmentVisible(false);
+    renderer.setGameplayTheme({noteColors:{left:"#FF0000",right:"#00FF00"},playfieldColor:"#204060"});
+  });
+  for(const presentation of ["flow","boxing_collider"]){
+    async function check(name,nowMs,expected){
+      const label=`${presentation}-${name}`;
+      const result=await page.evaluate(({input,capture})=>{
+        const renderer=globalThis.__AERO_RENDERER_TEST__.renderers[0],canvas=document.querySelector("#primary canvas");
+        if(!(canvas instanceof HTMLCanvasElement))throw Error("Missing gameplay canvas");
+        const copy=new OffscreenCanvas(canvas.width,canvas.height),ctx=copy.getContext("2d",{willReadFrequently:true});
+        const sample=frame=>{
+          renderer.renderGameplayFrameWithCursorsAndEquipment(frame,[],null,[],null);
+          if(renderer.describe().gameplayAssets.state!=="ready")throw Error("GLBs not ready");
+          ctx.drawImage(canvas,0,0);return ctx.getImageData(0,0,copy.width,copy.height).data;
+        };
+        // Compare the actual framebuffer to the same song time without the tested actors.
+        const baseline=sample({...input,kneeHandSequences:[],targets:[]}),pixels=sample(input);
+        let changed=0;
+        for(let i=0;i<pixels.length;i+=4)if(Math.abs(pixels[i]-baseline[i])+Math.abs(pixels[i+1]-baseline[i+1])+Math.abs(pixels[i+2]-baseline[i+2])>40)changed++;
+        const actors=[],hazards=[];
+        for(const [id,pool] of renderer.assetPools)for(const entity of pool){
+          if(!entity.enabled)continue;
+          if(id==="bomb/urchin-v1"||id==="wall/red-glass-v1")hazards.push(id);
+          if(!id.startsWith("knee-strike/"))continue;
+          const sides=["left","right"].filter(side=>entity.findByName(side)?.enabled);
+          if(sides.length!==1)throw Error(`Invalid enabled groups: ${entity.name}`);
+          const side=sides[0],group=entity.findByName(side),p=entity.getLocalPosition(),s=entity.getLocalScale();
+          const fill=renderer.assetMaterials.get(entity).find(record=>record.name===`mat/${side}/note_fill`).meshInstance.material;
+          actors.push({asset:id.split("/")[1].split("-")[0],side,x:p.x,y:p.y,z:p.z,sx:s.x,sy:s.y,tilt:group.getLocalEulerAngles().x,
+            rgb:[fill.diffuse.r,fill.diffuse.g,fill.diffuse.b].map(v=>Math.round(v*255)),opacity:fill.opacity,depthTest:fill.depthTest,depthWrite:fill.depthWrite});
+        }
+        return {actors,hazards,changed,png:capture?canvas.toDataURL("image/png").split(",")[1]:null};
+      },{input:frame(presentation,name,nowMs),capture});
+      const {actors,hazards,changed,png}=result;
+      const counts=["grabber","trail","target"].map(asset=>actors.filter(a=>a.asset===asset).length);
+      const screenshot=png?resolve(output,`knee-${label}.png`):null;
+      if(screenshot)await writeFile(screenshot,Buffer.from(png,"base64"));
+      rows.push({label,nowMs,counts,changed,hazards,screenshot});
+      assert.deepEqual(counts,expected,label);assert.equal(actors.length,counts.reduce((a,b)=>a+b,0),label);
+      assert.ok(actors.every(a=>a.depthTest),`${label}: normal depth testing`);
+      if(name.startsWith("ghost"))assert.deepEqual(hazards.sort(),["bomb/urchin-v1","wall/red-glass-v1"],label);
+      if(name!=="expired")assert.ok(changed>100,`${label}: only ${changed} changed framebuffer pixels`);
+      return (asset,side="left")=>actors.find(a=>a.asset===asset&&a.side===side);
+    }
+    const ready=await check("ready",3000,[2,2,0]);
+    assert.equal(ready("grabber").y,2);assert.equal(ready("grabber","right").z,0);
+    const descent=await check("descent",3700,[2,2,1]);
+    assert.equal(descent("grabber").y,1.25);assert.deepEqual(descent("grabber").rgb,[255,0,0]);
+    assert.ok(descent("target").z<0&&Math.abs(descent("target").tilt+45)<.001);
+    for(const name of ["failed","cancelled","miss"]){
+      const miss=await check(name,name==="miss"?4100:3900,[2,2,1]);
+      assert.deepEqual(miss("grabber").rgb,[255,0,0]);assert.equal(miss("target").sy,descent("target").sy);
+    }
+    const impact=await check("impact",3950,[2,0,1]),pop=await check("pop",4025,[2,0,1]),fall=await check("fall",4450,[2,0,1]);
+    for(const side of ["left","right"]){
+      assert.deepEqual(impact("grabber",side).rgb,[128,128,128]);
+      assert.ok(pop("grabber",side).sx>impact("grabber",side).sx);
+      assert.ok(fall("grabber",side).y<impact("grabber",side).y&&fall("grabber",side).opacity<impact("grabber",side).opacity);
+    }
+    assert.equal(impact("target").z,0);assert.ok(pop("target").y>0&&pop("target").sy<impact("target").sy);
+    assert.ok(fall("target").y<0);await check("expired",4550,[0,0,0]);
+    await check("ghost",3700,[0,0,0]);await check("ghostHit",4025,[0,0,0]);
+    const rewind=await check("rewind",3700,[2,2,1]);
+    assert.deepEqual(rewind("grabber","right").rgb,[0,255,0]);assert.ok(rewind("grabber","right").depthWrite);
+    assert.equal(rewind("target","right").x,.5);
+    const single=await check("single",3700,[1,1,1]);
+    assert.equal(single("grabber").x,-.5);assert.equal(single("target","right").x,.5);assert.equal(single("target","right").y,0);
+  }
+  assert.deepEqual(noise,[],"Unexpected browser warning, error or page exception");
+  console.log(JSON.stringify({scope:"renderer component only; supplied contact times",rows,noise}));
+}finally{
+  await browser?.close();await new Promise(done=>server.close(done));
+}

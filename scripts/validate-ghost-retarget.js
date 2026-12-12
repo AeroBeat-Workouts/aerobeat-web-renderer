@@ -274,6 +274,24 @@ test('continuity: hand target swept through the old pole line, overhead, behind 
     assert.ok(worst<=15,`${label}: ${worst.toFixed(1)}°/cm`);
   }
 });
+test('boxing cross: elbow and forearm clear the torso capsule continuously (≤ 15° per cm)',()=>{
+  const {t,s}=reachTargets({mode:'boxing'});t.armLength=1.08*s;
+  const sh=V(t.left.shoulder),radius=.3*sh.distance(V(t.right.shoulder));
+  t.left.handRotation=qa(new pc.Quat().setFromEulerAngles(-70,0,0));
+  let prev=null;
+  for(let k=0;k<=100;k++){
+    t.left.hand=sh.clone().add(V([.2-k*.01,0,-.4]).mulScalar(s)).toArray();
+    const r=retargetStandardRig(base.rig,base.inverse,t),q=worldQ(r,ARM);
+    const [b,n,e,w]=['Spine','Neck','LeftForeArm','LeftWrist'].map(name=>posed(base,r,name).p),axis=n.clone().sub(b);
+    for(let j=0;j<=32;j++){
+      const p=new pc.Vec3().lerp(e,w,j/32),u=p.clone().sub(b).dot(axis)/axis.lengthSq();
+      const closest=new pc.Vec3().lerp(b,n,Math.max(0,Math.min(1,u)));
+      assert.ok(p.distance(closest)>radius,`torso intersection at step ${k}, sample ${j}`);
+    }
+    if(prev)q.forEach((x,i)=>assert.ok(qdeg(x,prev[i])/s<=15,`jump at step ${k}, ${ARM[i]}`));
+    prev=q;
+  }
+});
 test('continuity: hand roll and swing swept through ±180° move the hand continuously (fold limit, no clamp flip)',()=>{
   // Before: a hard ±100° roll clamp jumped +100°→−100° (~200° on the hand) when the requested roll wrapped ±180°.
   for(const side of ['left','right']){

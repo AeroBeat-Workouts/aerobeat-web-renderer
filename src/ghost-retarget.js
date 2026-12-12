@@ -334,7 +334,14 @@ export function retargetStandardRig(rig,inverseBind,targets){
     const trunk=()=>body?bodyQ:yawQ;
     const elbowPole=(/** @type {pc.Vec3} */start)=>{
       const q=trunk(),d=q.clone().invert().transformVector(wristTarget().sub(start),new pc.Vec3());d.x*=o;
-      const p=d.length()<EPS?ELBOW_POLE.clone():arc(ELBOW_REACH,d).transformVector(ELBOW_POLE,new pc.Vec3());p.x*=o;
+      const p=d.length()<EPS?ELBOW_POLE.clone():arc(ELBOW_REACH,d).transformVector(ELBOW_POLE,new pc.Vec3());
+      // Roll the bend plane forward as a boxing reach crosses the chest. Rotating
+      // around the reach preserves pole length and avoids a blend through zero.
+      if(body&&mode==='boxing'&&restReach>EPS){
+        const cross=Math.min(1,Math.max(0,(-d.x/restReach-.2)/.5));
+        if(cross)axisAngle(d.normalize(),-Math.PI/2*cross).transformVector(p,p);
+      }
+      p.x*=o;
       return q.transformVector(p,new pc.Vec3());
     };
     limb(prefix+'Arm',prefix+'ForeArm',handQ?[prefix+'Wrist',prefix+'Hand']:[prefix+'Hand',prefix+'Wrist'],wristTarget,elbowPole,FRONT,retargetLimits.elbowFlex,retargetLimits.elbowMinFlex);

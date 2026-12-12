@@ -8,6 +8,10 @@ Current21:19: source and affected component checks are GREEN. Full renderer `npm
 
 C tests use `/home/derrick/c19-knee-53l-20261211`, genuine retained dependencies, renderer baseline481a616 and gameplay44bcfcd plus explicit owned overlays. Parent SHA-256 compared all six renderer source/docs files against tested C bytes: exact match. Real sibling context: audio07a877355d25263ac011aed47b959b0b30c454b8, input468c40631098f9c5def74e9715f55667f186420c, content471902d3511058cf6669f3575ffab976c6fc74ef, copied from committed source without WIP or downloads. Logs are under `logs/`,26 PNGs under `renderer/screenshots/`, exact hashes in `source-manifest.json`. Two stopped oracle failures were diagnosed below before test-only fixes; no product change was needed. Root must take published renderer/gameplay suppliers, mapper and updated holdDuration guard atomically, then capture real webcam AND VR movies of several strikes for NEW reviewers. Source/component green does not close53l or old69s.
 
+## Migration quiet checkpoint (21:34ET)
+
+C4 relayed Derrick's approved22:00 Pico DSH update and model migration. Quiet begins no later than21:50. C19 is quiet now: no running children or background jobs; finished worker results and C cleanup are collected. Both owning branches match their pushed upstreams; only the protected unrelated UBO plan remains untracked. Start no new children or Spark runs. C4 will pause this same goal at21:50 and resume it after the update; C19 does not self-resume or clear holds. The remaining owned work is still actual composed movie inspection and NEW review after Root's atomic integration and a valid capture window. No source/component rerun is needed. Preserve all existing product/device/resource stops.
+
 ## Published source and exact resume point (21:21ET)
 
 - Renderer runtime supplier: `b8e78945036ca6f1335d4a1783818b79723c9cdc`, tree `7418f41cf65991e16e851d500b6bd8e77d92c54a`, pushed `review/014-quest-ar-c19`; only the protected unrelated UBO plan remains untracked.

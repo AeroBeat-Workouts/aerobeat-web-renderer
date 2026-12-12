@@ -86,3 +86,7 @@ Derrick approved this renderer lane on December 10 at 06:48 ET, in parallel with
 - 2026-12-11 21:35 — checkpoint before the Pico migration. Renderer a72ab61 is pushed; the tree is clean, with no children or jobs.
   - Art 710ec1af was captured with 0 errors (`docs/evidence/ghost-equip-ox93x-final003-*`); the XR saber fix is confirmed.
   - **Resume:** wait for c7b58a4a's Quest sign-off, then request quest2-chip from C4 (about 30 min, standalone review page over the tunnel). Then send the evidence to 839aed8b (C6/C7) and close ox93x.
+- 2026-12-11 23:00 — **ox93x closed (renderer side).**
+  - Real Quest 2 flat panel PASS; immersive entry needs a physical press (`docs/evidence/ghost-equip-ox93x-quest2-001`).
+  - Claim released; evidence sent to 839aed8b and C4.
+  - In-game adoption goes through Integration 467.

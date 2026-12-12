@@ -1,0 +1,505 @@
+{
+  "setup": {
+    "report": {
+      "triangleCounts": {
+        "body": 4857,
+        "shirt": 797,
+        "shorts": 600,
+        "shoes": 496,
+        "prop:RightHand:flow": 1755,
+        "prop:LeftHand:flow": 1755,
+        "prop:RightHand:boxing": 1996,
+        "prop:LeftHand:boxing": 1995,
+        "prop:Head:boxing": 1200,
+        "prop:RightLeg:flow+boxing": 384,
+        "prop:LeftLeg:flow+boxing": 384
+      },
+      "hiddenTriangles": 1284,
+      "overBudget": []
+    },
+    "mapsDecoded": 23,
+    "describe": {
+      "visible": true,
+      "mode": "flow",
+      "actorCount": 1,
+      "pooledActorCount": 1,
+      "meshCount": 14,
+      "materialCount": 3,
+      "pooledPartCount": 22,
+      "visiblePartCount": 1,
+      "style": "textured",
+      "bodyDrawCalls": 4,
+      "bodyTriangleCount": 5466,
+      "bodyPointCount": 0,
+      "bodyVertexCount": 3873,
+      "bodyBoneCount": 31,
+      "bodyTextureCount": 23,
+      "bodyLayers": [
+        "shirt",
+        "shorts",
+        "shoes"
+      ],
+      "bodyHiddenTriangles": 1284,
+      "bodyProps": [
+        {
+          "joint": "RightHand",
+          "modes": [
+            "flow"
+          ],
+          "visible": true,
+          "triangles": 1755
+        },
+        {
+          "joint": "LeftHand",
+          "modes": [
+            "flow"
+          ],
+          "visible": true,
+          "triangles": 1755
+        },
+        {
+          "joint": "RightHand",
+          "modes": [
+            "boxing"
+          ],
+          "visible": false,
+          "triangles": 1996
+        },
+        {
+          "joint": "LeftHand",
+          "modes": [
+            "boxing"
+          ],
+          "visible": false,
+          "triangles": 1995
+        },
+        {
+          "joint": "Head",
+          "modes": [
+            "boxing"
+          ],
+          "visible": false,
+          "triangles": 1200
+        },
+        {
+          "joint": "RightLeg",
+          "modes": [
+            "flow",
+            "boxing"
+          ],
+          "visible": true,
+          "triangles": 384
+        },
+        {
+          "joint": "LeftLeg",
+          "modes": [
+            "flow",
+            "boxing"
+          ],
+          "visible": true,
+          "triangles": 384
+        }
+      ],
+      "bodyPropDrawCalls": 4,
+      "bodyPose": null,
+      "bodyPoseSource": "recorded-retarget",
+      "presentationOffsetWorldUnits": {
+        "x": -3.3,
+        "y": -0.3,
+        "z": -4.5
+      },
+      "presentationScale": 1
+    }
+  },
+  "flat": {
+    "flow": {
+      "frames": 263,
+      "last": 148633.33333,
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 14,
+        "materialCount": 3,
+        "pooledPartCount": 22,
+        "visiblePartCount": 1,
+        "style": "textured",
+        "bodyDrawCalls": 4,
+        "bodyTriangleCount": 5466,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 3873,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 23,
+        "bodyLayers": [
+          "shirt",
+          "shorts",
+          "shoes"
+        ],
+        "bodyHiddenTriangles": 1284,
+        "bodyProps": [
+          {
+            "joint": "RightHand",
+            "modes": [
+              "flow"
+            ],
+            "visible": true,
+            "triangles": 1755
+          },
+          {
+            "joint": "LeftHand",
+            "modes": [
+              "flow"
+            ],
+            "visible": true,
+            "triangles": 1755
+          },
+          {
+            "joint": "RightHand",
+            "modes": [
+              "boxing"
+            ],
+            "visible": false,
+            "triangles": 1996
+          },
+          {
+            "joint": "LeftHand",
+            "modes": [
+              "boxing"
+            ],
+            "visible": false,
+            "triangles": 1995
+          },
+          {
+            "joint": "Head",
+            "modes": [
+              "boxing"
+            ],
+            "visible": false,
+            "triangles": 1200
+          },
+          {
+            "joint": "RightLeg",
+            "modes": [
+              "flow",
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 384
+          },
+          {
+            "joint": "LeftLeg",
+            "modes": [
+              "flow",
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 384
+          }
+        ],
+        "bodyPropDrawCalls": 4,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    },
+    "boxing": {
+      "frames": 480,
+      "last": 147166.66667,
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 14,
+        "materialCount": 3,
+        "pooledPartCount": 22,
+        "visiblePartCount": 1,
+        "style": "textured",
+        "bodyDrawCalls": 4,
+        "bodyTriangleCount": 5466,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 3873,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 23,
+        "bodyLayers": [
+          "shirt",
+          "shorts",
+          "shoes"
+        ],
+        "bodyHiddenTriangles": 1284,
+        "bodyProps": [
+          {
+            "joint": "RightHand",
+            "modes": [
+              "flow"
+            ],
+            "visible": false,
+            "triangles": 1755
+          },
+          {
+            "joint": "LeftHand",
+            "modes": [
+              "flow"
+            ],
+            "visible": false,
+            "triangles": 1755
+          },
+          {
+            "joint": "RightHand",
+            "modes": [
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 1996
+          },
+          {
+            "joint": "LeftHand",
+            "modes": [
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 1995
+          },
+          {
+            "joint": "Head",
+            "modes": [
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 1200
+          },
+          {
+            "joint": "RightLeg",
+            "modes": [
+              "flow",
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 384
+          },
+          {
+            "joint": "LeftLeg",
+            "modes": [
+              "flow",
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 384
+          }
+        ],
+        "bodyPropDrawCalls": 5,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    }
+  },
+  "xr": {
+    "flow": {
+      "active": true,
+      "frames": 752,
+      "last": 148866.66667,
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 14,
+        "materialCount": 3,
+        "pooledPartCount": 22,
+        "visiblePartCount": 1,
+        "style": "textured",
+        "bodyDrawCalls": 4,
+        "bodyTriangleCount": 5466,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 3873,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 23,
+        "bodyLayers": [
+          "shirt",
+          "shorts",
+          "shoes"
+        ],
+        "bodyHiddenTriangles": 1284,
+        "bodyProps": [
+          {
+            "joint": "RightHand",
+            "modes": [
+              "flow"
+            ],
+            "visible": true,
+            "triangles": 1755
+          },
+          {
+            "joint": "LeftHand",
+            "modes": [
+              "flow"
+            ],
+            "visible": true,
+            "triangles": 1755
+          },
+          {
+            "joint": "RightHand",
+            "modes": [
+              "boxing"
+            ],
+            "visible": false,
+            "triangles": 1996
+          },
+          {
+            "joint": "LeftHand",
+            "modes": [
+              "boxing"
+            ],
+            "visible": false,
+            "triangles": 1995
+          },
+          {
+            "joint": "Head",
+            "modes": [
+              "boxing"
+            ],
+            "visible": false,
+            "triangles": 1200
+          },
+          {
+            "joint": "RightLeg",
+            "modes": [
+              "flow",
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 384
+          },
+          {
+            "joint": "LeftLeg",
+            "modes": [
+              "flow",
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 384
+          }
+        ],
+        "bodyPropDrawCalls": 4,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    },
+    "boxing": {
+      "active": true,
+      "frames": 1000,
+      "last": 148233.33333,
+      "ghost": {
+        "visible": true,
+        "mode": "boxing",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 14,
+        "materialCount": 3,
+        "pooledPartCount": 22,
+        "visiblePartCount": 1,
+        "style": "textured",
+        "bodyDrawCalls": 4,
+        "bodyTriangleCount": 5466,
+        "bodyPointCount": 0,
+        "bodyVertexCount": 3873,
+        "bodyBoneCount": 31,
+        "bodyTextureCount": 23,
+        "bodyLayers": [
+          "shirt",
+          "shorts",
+          "shoes"
+        ],
+        "bodyHiddenTriangles": 1284,
+        "bodyProps": [
+          {
+            "joint": "RightHand",
+            "modes": [
+              "flow"
+            ],
+            "visible": false,
+            "triangles": 1755
+          },
+          {
+            "joint": "LeftHand",
+            "modes": [
+              "flow"
+            ],
+            "visible": false,
+            "triangles": 1755
+          },
+          {
+            "joint": "RightHand",
+            "modes": [
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 1996
+          },
+          {
+            "joint": "LeftHand",
+            "modes": [
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 1995
+          },
+          {
+            "joint": "Head",
+            "modes": [
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 1200
+          },
+          {
+            "joint": "RightLeg",
+            "modes": [
+              "flow",
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 384
+          },
+          {
+            "joint": "LeftLeg",
+            "modes": [
+              "flow",
+              "boxing"
+            ],
+            "visible": true,
+            "triangles": 384
+          }
+        ],
+        "bodyPropDrawCalls": 5,
+        "bodyPose": null,
+        "bodyPoseSource": "recorded-retarget",
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 1
+      }
+    }
+  },
+  "errors": []
+}

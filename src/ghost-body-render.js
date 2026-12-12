@@ -67,10 +67,12 @@ void main(void){
   if(uTextured>.5){
     vec4 albedo=texture2D(uBaseColorMap,vUv);albedo.rgb=pow(albedo.rgb,vec3(2.2));albedo*=uBaseColorFactor;
     vec3 dp1=dFdx(vWorld),dp2=dFdy(vWorld);vec2 duv1=dFdx(vUv),duv2=dFdy(vUv);
-    vec3 t=dp1*duv2.y-dp2*duv1.y,b=dp2*duv1.x-dp1*duv2.x;float scale=inversesqrt(max(max(dot(t,t),dot(b,b)),1e-20));
+    float det=duv1.x*duv2.y-duv1.y*duv2.x,handed=det<0.0?-1.0:1.0;
+    // Mirrored UV islands flip the tangent frame; degenerate UVs fall back to the geometric normal below.
+    vec3 t=(dp1*duv2.y-dp2*duv1.y)*handed,b=(dp2*duv1.x-dp1*duv2.x)*handed;float scale=inversesqrt(max(max(dot(t,t),dot(b,b)),1e-20));
     vec3 tn=texture2D(uNormalMap,vUv).xyz*2.0-1.0;tn.xy*=uSurface.z;
     if(!gl_FrontFacing)n=-n;
-    vec3 mapped=normalize(mat3(t*scale,b*scale,n)*tn);if(dot(mapped,mapped)>0.0&&length(duv1)+length(duv2)>0.0)n=mapped;
+    vec3 mapped=normalize(mat3(t*scale,b*scale,n)*tn);if(dot(mapped,mapped)>0.0&&abs(det)>1e-12)n=mapped;
     vec2 mr=texture2D(uMetallicRoughnessMap,vUv).bg;float metallic=mr.x*uSurface.x,rough=clamp(mr.y*uSurface.y,.04,1.0);
     vec3 key=normalize(vec3(.4,.8,.6)),fill=normalize(vec3(-.6,.3,-.5)),h=normalize(key+v);
     vec3 diffuse=albedo.rgb*(1.0-metallic);

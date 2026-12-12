@@ -83,3 +83,6 @@ Derrick approved this renderer lane on December 10 at 06:48 ET, in parallel with
   2. The quest2-chip view (C4: about 30 min, standalone page over the tunnel, after art critics are clean).
   3. Evidence to 839aed8b.
   4. Close ox93x.
+- 2026-12-11 21:35 — checkpoint before the Pico migration. Renderer a72ab61 is pushed; the tree is clean, with no children or jobs.
+  - Art 710ec1af was captured with 0 errors (`docs/evidence/ghost-equip-ox93x-final003-*`); the XR saber fix is confirmed.
+  - **Resume:** wait for c7b58a4a's Quest sign-off, then request quest2-chip from C4 (about 30 min, standalone review page over the tunnel). Then send the evidence to 839aed8b (C6/C7) and close ox93x.

@@ -56,3 +56,30 @@ Derrick approved this renderer lane on December 10 at 06:48 ET, in parallel with
 - 2026-12-10 10:33 — checkpoint before the 10:45 restart. Stance fix, reach mapping and real meshy-remesh-001 sets are all pushed (ef04397).
   - Evidence: `docs/evidence/ghost-layered-meshy001-*`.
   - Waiting on the asset fixes listed in the 09:49 message to session-586efecf: shirt leg weights, boxy shorts, male shirt colour, grip/fist morphs, normal maps, measured eye Y. Then rerun the capture with `AEROBEAT_GHOST_FIXTURES`, `AEROBEAT_GHOST_BASE` and `AEROBEAT_GHOST_GARMENTS`.
+
+## ox93x — equipment on the 31-joint skeleton (Bead aerobeat-web-assembly-ox93x, C4 2026-12-11)
+
+- **Owners:** renderer is this Lead (session-982755c7). Art is the Astra Lead c7b58a4a, which took over from ac7c7ec8. Evidence goes to the audit Lead 839aed8b (rows C6/C7).
+- **Prop contract:**
+  - Each prop is a GLB with `asset.extras.aerobeatProp {joint, modes, scale:'body'|'equipment', body}`, rigid on the rest pose. Optionally it is skinned like a garment, e.g. a knee pad whose strap spans the knee.
+  - The saber uses `scale:'equipment'`; it keeps the gameplay length, rescaled about the hand joint.
+  - BLEND and emissive are supported.
+  - Five visible props per mode.
+  - Approved per-body budget exception: the two reviewed Meshy bodies may go up to 5,000 triangles (C4 10:42).
+- **Renderer fixes:**
+  - continuity (fold limits, continuous elbow pole);
+  - side mapping by rest X;
+  - morph overwrite of prop meshes;
+  - equipment scale ordering and bounds;
+  - factor-only emissive;
+  - cross-body elbow (pole roll);
+  - normal-map handedness.
+- **Status, 20:52:**
+  - Two fresh reviewers on art 9c69f82c, renderer c8ec05f: "No renderer change requested".
+  - Evidence: `docs/evidence/ghost-equip-ox93x-final002-*`.
+  - Art findings (faint XR saber tips, male shoe detail) sent to c7b58a4a.
+- **Remaining:**
+  1. Final art push, then a final capture.
+  2. The quest2-chip view (C4: about 30 min, standalone page over the tunnel, after art critics are clean).
+  3. Evidence to 839aed8b.
+  4. Close ox93x.

@@ -192,6 +192,8 @@ export class GhostActor {
       glove.setLocalPosition(0,0,-.05);glove.setLocalScale(.48,.42,.58);
     }
     if(!this.authoredBodyPose)this.body?.setHandMode(frame.mode);
+    // Equipment follows the live mode even under an authored neutral hand shape.
+    this.body?.setPropMode(frame.mode);
     // Real worn hand equipment replaces that hand's legacy proxy tool. Recorded
     // left_wrist drives the -X chain (Right*), see the retarget side mapping.
     const props=this.layered?.props??[];

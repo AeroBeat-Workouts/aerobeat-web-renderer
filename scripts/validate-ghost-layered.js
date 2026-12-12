@@ -223,6 +223,11 @@ test('skinned prop (e.g. knee pad strap spanning the bend) binds by name with bl
   assert.throws(()=>importGhostPropGlb(layer({propTag:{joint:'LeftHand',scale:'equipment'}})),/ghost_prop_glb_invalid/);
   assert.throws(()=>composeGhostLayers(base,[],[importGhostPropGlb(layer({propTag:{joint:'LeftHand'},shift:.1}))]),/ghost_layers_invalid/,'different rest skeleton');
 });
+test('authored neutral pose keeps equipment following the live mode',()=>{
+  const body=new GhostBodyRender(device,app.root,app,undefined,importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',modes:['boxing']})]));
+  body.setStyle('textured');body.setHandMode(null);body.setPropMode('boxing');assert.equal(body.propDrawCount,1);
+  body.setPropMode('flow');assert.equal(body.propDrawCount,0);body.destroy();
+});
 test('render: alphaMode BLEND prop uses a blended clone sharing the palette',()=>{
   const layered=importGhostLayeredBody(baseBytes,[],[prop({joint:'LeftHand',blend:true,modes:['flow']}),prop({joint:'LeftHand',modes:['boxing']})]);
   assert.equal(layered.props[0].material.alphaMode,'BLEND');assert.equal(layered.props[1].material.alphaMode,'OPAQUE');

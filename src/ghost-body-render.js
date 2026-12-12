@@ -112,6 +112,7 @@ export class GhostBodyRender {
     /** @type {pc.Texture[]} */ this.textures=[];this.device=device;this.destroyed=false;
     this.positions=surface.positions;this.normals=surface.normals;
     /** @type {'flow'|'boxing'|null} */ this.handMode=null;
+    /** @type {'flow'|'boxing'|null} */ this.propMode=null;
     this.morphWeights=new Float32Array(surface.morphTargets?.length??0);
     this.morphRevision=0;
     /** @type {'shader'|'particles'|'mesh'|'textured'} */ this.style="shader";
@@ -208,8 +209,12 @@ export class GhostBodyRender {
    * With no live mode, only mode-independent props show. */
   applyPropVisibility(){
     const points=this.instance.mesh===this.meshes[1];
-    (this.layered?.props??[]).forEach((p,i)=>{this.propInstances[i].visible=!points&&(this.handMode?p.modes.includes(this.handMode):p.modes.length===2);});
+    const mode=this.propMode??this.handMode;
+    (this.layered?.props??[]).forEach((p,i)=>{this.propInstances[i].visible=!points&&(mode?p.modes.includes(mode):p.modes.length===2);});
   }
+  /** Live gameplay mode for equipment visibility, independent of the authored hand shape.
+   * @param {'flow'|'boxing'|null} mode */
+  setPropMode(mode){if(this.propMode!==mode){this.propMode=mode;this.applyPropVisibility();}}
   /** Rescale `scale:'equipment'` props about their rest joint so their world size
    * equals the gameplay equipment pose scale despite the ghost body scale.
    * @param {Partial<Record<'LeftHand'|'RightHand',number>>} worldScaleByJoint desired world scale per hand joint */

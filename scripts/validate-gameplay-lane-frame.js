@@ -120,6 +120,24 @@ for(const hosted of [false,true]){
   }
   app.root.destroy();
 }
+// Actual PlayCanvas composition, without a graphics device or glow quad.
+{
+  const renderer=createAeroPlayCanvasRenderer(),layers=new pc.LayerComposition('turn-order');
+  const world=new pc.Layer({id:pc.LAYERID_WORLD,name:'World'});
+  layers.push(world);
+  renderer.app={scene:{layers}};
+  renderer.cameraEntity={camera:{layers:[world.id]}};
+  renderer.createHazardGlowQuad=()=>{};
+  renderer.createGameplayLayers();
+  const ink=renderer.xrTurnInkLayer;
+  assert.ok(layers.getTransparentIndex(world)<layers.getTransparentIndex(ink));
+  assert.ok(layers.getTransparentIndex(ink)<layers.getTransparentIndex(renderer.flowColliderOverlayLayer));
+  assert.equal(ink.clearDepthBuffer,false);
+  assert.ok(renderer.cameraEntity.camera.layers.includes(ink.id));
+  renderer.removeGameplayLayers();
+  assert.equal(layers.getTransparentIndex(ink),-1);
+  assert.deepEqual(renderer.cameraEntity.camera.layers,[world.id]);
+}
 // Compare the native pre-cut arrow to the real post-cut lane endpoint.
 // Retain the ink cache so only Canvas/GPU allocation is skipped.
 for(const hosted of [false,true]){
@@ -128,7 +146,9 @@ for(const hosted of [false,true]){
   const pivot={x:1,y:1.5,z:2},surfaceY=-2;
   track.setLocalPosition(0,surfaceY,-49);track.setLocalScale(1,1,102/72);
   const model={objects:[{kind:'track',position:track.getLocalPosition(),scale:track.getLocalScale()}]};
-  renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root});
+  const ink={render:{layers:[17]}};
+  renderer.xrTurnInkLayer={id:23};
+  renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root,ink,layer:17});
   for(const [from,to,kind] of [[30,60,'left'],[-30,-60,'right'],[150,-180,'left'],[-180,150,'right']]){
     renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
     const timeline=renderer.transitionCueTimeline,current={pivot,yawDegrees:from},destination={pivot,yawDegrees:to};
@@ -138,6 +158,7 @@ for(const hosted of [false,true]){
       const {phase}=sampleTransitionCue(timeline,nowMs);
       Object.assign(renderer.transitionSign,{theme:timeline.theme,drawnKey:`${timeline.theme}/${kind}/${phase}/${timeline.durations.boxing}`});
       renderer.syncTransitionSign({nowMs,gameplayLaneFrame:current,transitionDestinationLaneFrame:destination},model);
+      assert.deepEqual(ink.render.layers,[23],'XR turn ink uses the post-scenery layer');
       near(matrix(lane),before,'arrow never moves current track early');
     }
     const arrow=root.getPosition().clone(),forward=root.forward.clone();

@@ -37,7 +37,7 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{elapsedMs:number,durationMs:number,progress:number}} AeroRemovalVisual */
 /** @typedef {{id:string,kind:"icon"|"obstacle"|"cell"|"lane"|"track"|"track_ramp"|"timing"|"shadow"|"feedback"|"guidance_band"|"aftermath"|"hazard_glow"|"tolerance_cone"|"collider_square"|"collider_volume"|"wrist_bomb_collider",role:AeroVisualRole,targetId:string|null,position:AeroWorldPosition,scale:AeroWorldScale,rotationZRad:number,alpha:number,iconId:string|null,assetId:string|null,appearanceColor:string|null,state:AeroSceneTargetState|null,transparent:boolean,intervalStartMs:number|null,intervalEndMs:number|null,sortDepth:number,renderOrder:number,guardPairKey:string|null,guardPairIndex:number|null,removal:AeroRemovalVisual|null,feedback:AeroFeedbackVisual|null,aftermath?:AeroAftermathVisual|AeroHazardGlowVisual|AeroToleranceConeVisual|AeroColliderSquareVisual|null,kneeHand?:"left"|"right",kneeTiltXRad?:number,kneeTrailPoints?:readonly AeroWorldPosition[],kneeTrailPhase?:number,shape?:"capsule"|"cylinder",capsule?:Readonly<{start:AeroWorldPosition,end:AeroWorldPosition,radius:number,orientation:import("@aerobeat/web-contracts/equipment-pose-contracts").AeroQuaternion}>,ramp?:AeroTrackRampVisual}} AeroGameplaySceneObject */
 /** VR track join ramp (m5ix.22), presentation world units: a planar strip from the track's near end (z = nearZ, y = topY, width topWidth) down to the theme floor's north edge (z = edgeZ, y = bottomY, width bottomWidth), centred on x = 0. @typedef {Readonly<{nearZ:number,edgeZ:number,topY:number,bottomY:number,topWidth:number,bottomWidth:number}>} AeroTrackRampVisual */
-/** Renderer-internal frame field injected for a known XR floor. The full-width track ends under the platform centre at `nearZ`, beyond the front tangent `edgeZ`, with glass/ground marks below the true `floorTopY`. `joinWidth` describes full track width, never a taper. @typedef {Readonly<{nearZ:number,edgeZ:number,floorTopY:number,trackY:number,joinWidth:number}>} AeroXrTrackJoinFrame */
+/** Renderer-internal frame field injected for a known XR floor. The full-width track ends under the platform centre at `nearZ`, beyond the front tangent `edgeZ`, with glass/ground marks below the true `floorTopY`. `joinWidth` describes full track width, never a taper. @typedef {Readonly<{nearZ:number,edgeZ:number,floorTopY:number,trackY:number,joinWidth:number,depthWU:number}>} AeroXrTrackJoinFrame */
 /** Closed-form aftermath pose for one icon entity. 0.0.59 B14: the corpse has ONE phase — an uninterrupted fall off-screen — so `settleMs` is the off-screen crossing time and `phase` is always "flight". 0.0.63 D5: slice halves retain scored `sliceT` (0..1) only as metadata; the visible seam ignores it. @typedef {{targetId:string,family:AeroAftermathFamily,elapsedMs:number,settleMs:number,phase:"flight",sliceSign:1|-1|null,offsetXWU:number,sliceT?:number,shape?:"arrow"|"orb"}} AeroAftermathVisual */
 /** Presentation-only full-viewport hazard glow; no coordinates or event internals. @typedef {{present:boolean,activeCount:number,intensity:number,rampMs:number,decayMs:number}} AeroHazardGlowVisual */
 /** 0.0.53 W2: presentation-only summary of the two debug-visibility overlays (tolerance cones + collider squares). @typedef {{visibleToleranceRange:boolean,visibleColliderRadius:boolean,colliderRadius:number,directionToleranceDegrees:number,coneCount:number,squareCount:number}} AeroColliderOverlayVisual */
@@ -102,6 +102,7 @@ const HAZARD_GLOW_COLOR="#e5484d";
 export const AFTERMATH_CORPSE_DESATURATION=0.92;
 /** Full width (WU) of the pinned track GLB: its glass spans X ±2.1, including beneath the VR platform. */
 export const TRACK_WIDTH_WU=4.2;
+const TRACK_DEPTH_WU=72;
 /** Historical diagnostic export; VR no longer produces a join ramp. */
 export const TRACK_JOIN_RAMP_DEGREES=35;
 /** Keep glass above the reference-floor sea/land, but below the raised platform cap (metres). */
@@ -121,13 +122,13 @@ export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
  * floor or a rig hit-plane distance.
  * @param {Readonly<{radius:number,topHeight:number,trackJoin:Readonly<{bearing:number,width:number}>}>|null} floor Metres.
  * @param {Readonly<{position:Readonly<{x:number,y:number,z:number}>,yawDegrees:number,scale:number,hitPlaneDistanceM?:number}>|null} rig
- * @returns {Readonly<{edgeZ:number,nearZ:number,floorTopY:number,trackY:number,rampRunWU:number,rampDropWU:number,joinWidthWU:number,joinWidthM:number,radiusM:number,topHeightM:number,hitPlaneDistanceM:number,scale:number}>|null}
+ * @returns {Readonly<{edgeZ:number,nearZ:number,floorTopY:number,trackY:number,rampRunWU:number,rampDropWU:number,joinWidthWU:number,joinWidthM:number,depthWU:number,radiusM:number,topHeightM:number,hitPlaneDistanceM:number,scale:number}>|null}
  */
 export function xrTrackJoinGeometry(floor,rig){
   if(!floor||!rig||typeof rig.hitPlaneDistanceM!=="number"||!Number.isFinite(rig.hitPlaneDistanceM))return null;
   const s=rig.scale,edgeZ=(rig.hitPlaneDistanceM-floor.radius)*s,floorTopY=rig.position.y+floor.topHeight*s,trackY=Math.min(rig.position.y+XR_TRACK_REFERENCE_CLEARANCE_M*s,floorTopY-XR_TRACK_REFERENCE_CLEARANCE_M*s);
   const widthWU=Math.max(TRACK_WIDTH_WU,2.52*s);
-  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:widthWU,joinWidthM:widthWU/s,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
+  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:widthWU,joinWidthM:widthWU/s,depthWU:43.2*s,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
 }
 /** Legacy pure equipment-projection math only: active rendering uses the native directional
  *   shadow catcher, and neither equipment nor beats emit fake ground-shadow objects. */
@@ -218,7 +219,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   /** @type {AeroGameplaySceneObject[]} */ const objects=[];
   /** @type {AeroGameplaySceneObject[]} */ const feedback=[];
   /** @type {string[]} */ const culled=[];
-  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame),frame.xrTrackJoin?.joinWidth??TRACK_WIDTH_WU);
+  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame),frame.xrTrackJoin?.joinWidth??TRACK_WIDTH_WU,frame.xrTrackJoin?.depthWU??TRACK_DEPTH_WU);
   if(frame.colliderSettings===undefined)addTimingTiles(objects,frame,segments,tuning,presentationConfig,reach);
   const anchors=colliderSettings.colliderVisible||visibleWristObstacleRadius?normalizeEquipmentColliderAnchors(frame.equipmentColliderAnchors):{left:null,right:null};
   const equipmentPoses=normalizeColliderPoses(frame.equipmentColliderPoses,frame.presentation==="flow"?"flow":"boxing");
@@ -317,18 +318,18 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
 function trackSurfaceY(frame){return frame.xrTrackJoin?.trackY??TRACK_SURFACE_Y;}
 /** Ground marks stay above glass where possible, but their tops must stay below the opaque cap. @param {AeroGameplayFrame} frame @param {number} offset @param {number} halfHeight */
 function groundMarkY(frame,offset,halfHeight){const y=trackSurfaceY(frame)+offset;return frame.xrTrackJoin?Math.min(y,frame.xrTrackJoin.floorTopY-SURFACE_BIAS-halfHeight):y;}
-/** Place one 72-WU canonical GLB; only its X scale establishes the XR physical width. @param {AeroGameplaySceneObject[]} objects @param {number} extension @param {number} surfaceY @param {number} widthWU */
-function addTrack(objects,extension,surfaceY,widthWU){
-  const z=extension-36;
-  objects.push(sceneObject("track-0","track","neutral",null,{x:0,y:surfaceY,z},{x:widthWU/TRACK_WIDTH_WU,y:1,z:1},null,ASSET.track,0,1,null,false,false,null,null,z,24,null,null,null));
+/** Scale the canonical GLB around its centre and keep its near end fixed. @param {AeroGameplaySceneObject[]} objects @param {number} extension @param {number} surfaceY @param {number} widthWU @param {number} depthWU */
+function addTrack(objects,extension,surfaceY,widthWU,depthWU){
+  const z=extension-depthWU/2;
+  objects.push(sceneObject("track-0","track","neutral",null,{x:0,y:surfaceY,z},{x:widthWU/TRACK_WIDTH_WU,y:1,z:depthWU/TRACK_DEPTH_WU},null,ASSET.track,0,1,null,false,false,null,null,z,24,null,null,null));
 }
 /** @param {unknown} value */
 function isValidXrTrackJoin(value){
   if(value===null||typeof value!=="object"||Array.isArray(value))return false;
-  const keys=Reflect.ownKeys(value),expected=["nearZ","edgeZ","floorTopY","trackY","joinWidth"];
+  const keys=Reflect.ownKeys(value),expected=["nearZ","edgeZ","floorTopY","trackY","joinWidth","depthWU"];
   if(keys.length!==expected.length||!expected.every((key)=>keys.includes(key)))return false;
   const read=(key)=>{const descriptor=Object.getOwnPropertyDescriptor(value,key);return descriptor&&"value" in descriptor?descriptor.value:undefined;};
-  return expected.every((key)=>typeof read(key)==="number"&&Number.isFinite(read(key)))&&read("joinWidth")>0&&read("nearZ")>=read("edgeZ")&&read("trackY")<read("floorTopY");
+  return expected.every((key)=>typeof read(key)==="number"&&Number.isFinite(read(key)))&&read("joinWidth")>0&&read("depthWU")>0&&read("nearZ")>=read("edgeZ")&&read("trackY")<read("floorTopY");
 }
 /** @typedef {Readonly<{topRowReachWU:number,bottomRowReachWU:number}>} AeroFrameRowReach */
 /** Row-reach fractions for the `boxing_collider` presentation: reach rows 0/1/2 render at the shared `boxingColliderRowY` world Y. */
@@ -346,10 +347,10 @@ function presentationRowY(reach,row){return boxingColliderRowY(/** @type {0|1|2}
 function gridRowFromWorldY(worldY){return 2-Math.round(worldY);}
 /** Tile exact authoritative timing bounds directly onto the canonical presentation lanes. Boundary tiles are clipped, never stretched. @param {AeroGameplaySceneObject[]} objects @param {AeroGameplayFrame} frame @param {readonly AeroTimingZoneSegment[]} segments @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
 function addTimingTiles(objects,frame,segments,tuning,config,reach){
-  const nearLimit=frame.xrTrackJoin?.nearZ??Infinity;
+  const nearLimit=frame.xrTrackJoin?.nearZ??Infinity,farLimit=frame.xrTrackJoin?nearLimit-frame.xrTrackJoin.depthWU:-Infinity;
   const boxing=frame.presentation==="boxing_lanes"||frame.presentation==="boxing_collider";
   const lanes=boxing?boxingLanes(config):gameplayWorldGrid.columnX.map((x)=>({x,width:GAMEPLAY_CELL_SIZE}));
-  for(const segment of segments){let tileIndex=0;for(let cursor=segment.startZ;cursor<segment.endZ-1e-12;cursor+=TIMING_TILE_PITCH){const end=Math.min(segment.endZ,cursor+TIMING_TILE_PITCH),first=tileIndex===0,last=end>=segment.endZ-1e-12,visibleStart=cursor+(first?0:TIMING_TILE_GAP/2),visibleEnd=Math.min(nearLimit,end-(last?0:TIMING_TILE_GAP/2)),depth=visibleEnd-visibleStart;if(depth<=0)continue;for(const [laneIndex,lane] of lanes.entries())objects.push(sceneObject(`timing-${segment.name}-${tileIndex}-${laneIndex}`,"timing","neutral",null,{x:lane.x,y:groundMarkY(frame,SURFACE_BIAS,.004),z:(visibleStart+visibleEnd)/2},{x:lane.width,y:.008,z:depth},null,null,0,segment.alpha,null,false,true,null,null,(visibleStart+visibleEnd)/2,15,null,null,null,null,segment.color));tileIndex+=1;}}
+  for(const segment of segments){let tileIndex=0;for(let cursor=segment.startZ;cursor<segment.endZ-1e-12;cursor+=TIMING_TILE_PITCH){const end=Math.min(segment.endZ,cursor+TIMING_TILE_PITCH),first=tileIndex===0,last=end>=segment.endZ-1e-12,visibleStart=Math.max(farLimit,cursor+(first?0:TIMING_TILE_GAP/2)),visibleEnd=Math.min(nearLimit,end-(last?0:TIMING_TILE_GAP/2)),depth=visibleEnd-visibleStart;if(depth<=0)continue;for(const [laneIndex,lane] of lanes.entries())objects.push(sceneObject(`timing-${segment.name}-${tileIndex}-${laneIndex}`,"timing","neutral",null,{x:lane.x,y:groundMarkY(frame,SURFACE_BIAS,.004),z:(visibleStart+visibleEnd)/2},{x:lane.width,y:.008,z:depth},null,null,0,segment.alpha,null,false,true,null,null,(visibleStart+visibleEnd)/2,15,null,null,null,null,segment.color));tileIndex+=1;}}
 }
 /** Grid tiles render only the three reach rows when the grid is on. @param {AeroGameplaySceneObject[]} objects @param {AeroGameplayFrame} frame @param {AeroFrameRowReach} reach */
 function addPresentationFloor(objects,frame,reach){
@@ -469,12 +470,13 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning){
   }
   groups.push(...byIdentity.values());
   if(mode==="off")return Object.freeze({objects:Object.freeze([]),culledCount:0});
-  // Song rows use only mapped beats on the actual 72-WU track, including its near extension.
+  // Song rows use only mapped beats on the actual track, including its near extension.
   // Target-arrivals retains its existing lead/cadence and synthetic continuation behavior.
   const extension=frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4;
   const minMs=mode==="song_beat_grid"?frame.nowMs-extension/tuning.worldUnitsPerMs:frame.nowMs;
   const leadMs=config.normalSpawnDistanceWorldUnits/tuning.worldUnitsPerMs;
-  const maxMs=mode==="song_beat_grid"?frame.nowMs+(72-extension)/tuning.worldUnitsPerMs:frame.nowMs+leadMs;
+  const farZ=extension-(frame.xrTrackJoin?.depthWU??TRACK_DEPTH_WU);
+  const maxMs=mode==="song_beat_grid"?frame.nowMs-farZ/tuning.worldUnitsPerMs:frame.nowMs+leadMs;
   const cadenceMs=mode==="song_beat_grid"?0:leadMs/8;
   let anchors,cap;
   if(mode==="song_beat_grid"){
@@ -491,8 +493,8 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning){
     if(entries.length<MAX_GUIDANCE_CONTINUATION_BANDS)entries.push({z:timestampToWorldZ(timestamp,frame.nowMs,tuning.worldUnitsPerMs),alpha:.16,continuation:true});
     else{culled+=1;break;}
   }
-  // VR track join: no band past the track's (moved) near end.
-  const nearLimit=frame.xrTrackJoin?.nearZ??Infinity,kept=entries.filter((entry)=>entry.z<=nearLimit);culled+=entries.length-kept.length;
+  // Clip target continuations to the same XR substrate as the song grid.
+  const nearLimit=frame.xrTrackJoin?.nearZ??Infinity,kept=entries.filter((entry)=>entry.z<=nearLimit&&(!frame.xrTrackJoin||entry.z>=farZ));culled+=entries.length-kept.length;
   return Object.freeze({objects:Object.freeze(kept.map((entry,index)=>guidanceBand(frame,index,entry.z,entry.alpha))),culledCount:culled});
 }
 /** @param {AeroRenderableTarget} target */

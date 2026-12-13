@@ -1,7 +1,8 @@
 // Source-only native PlayCanvas transforms. No browser, GPU, or simulated scene model.
 import assert from 'node:assert/strict';
 import * as pc from 'playcanvas';
-import { createAeroPlayCanvasRenderer } from '../src/index.js';
+import { createAeroPlayCanvasRenderer, sampleTransitionCue } from '../src/index.js';
+import { TransitionSignComponent } from '../src/transition-sign-component.js';
 
 const epsilon=1e-5;
 const values=(v)=>[v.x,v.y,v.z];
@@ -116,6 +117,35 @@ for(const hosted of [false,true]){
     renderer.destroyGameplayLaneRoot();
   }else{
     console.log('GAP: destroyGameplayLaneRoot() not exposed; native matrix coverage only, lane disposal needs parent lifecycle QA.');
+  }
+  app.root.destroy();
+}
+// Compare the native pre-cut arrow to the real post-cut lane endpoint.
+// Retain the ink cache so only Canvas/GPU allocation is skipped.
+for(const hosted of [false,true]){
+  const {renderer,app,lane,roots}=fixture(hosted),track=roots[1],root=roots.at(-1);
+  renderer.xr={presenting:true};
+  const pivot={x:1,y:1.5,z:2},surfaceY=-2;
+  track.setLocalPosition(0,surfaceY,-49);track.setLocalScale(1,1,102/72);
+  const model={objects:[{kind:'track',position:track.getLocalPosition(),scale:track.getLocalScale()}]};
+  renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root});
+  for(const [from,to,kind] of [[30,60,'left'],[-30,-60,'right'],[150,-180,'left'],[-180,150,'right']]){
+    renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
+    const timeline=renderer.transitionCueTimeline,current={pivot,yawDegrees:from},destination={pivot,yawDegrees:to};
+    renderer.applyGameplayLaneFrame(current);
+    const before=matrix(lane);
+    for(const nowMs of [100,699,300,300]){
+      const {phase}=sampleTransitionCue(timeline,nowMs);
+      Object.assign(renderer.transitionSign,{theme:timeline.theme,drawnKey:`${timeline.theme}/${kind}/${phase}/${timeline.durations.boxing}`});
+      renderer.syncTransitionSign({nowMs,gameplayLaneFrame:current,transitionDestinationLaneFrame:destination},model);
+      near(matrix(lane),before,'arrow never moves current track early');
+    }
+    const arrow=root.getPosition().clone(),forward=root.forward.clone();
+    renderer.applyGameplayLaneFrame(destination);renderer.syncTransitionSign({nowMs:700,gameplayLaneFrame:destination},model);
+    assert.equal(root.enabled,false,'cut ends arrow');
+    const far=track.getWorldTransform().transformPoint(new pc.Vec3(0,0,-36));
+    assert.ok(Math.hypot(arrow.x-far.x,arrow.z-far.z)<.00005,'arrow centered over post-cut track end');
+    near(values(forward),values(track.forward),'arrow faces with destination lane');
   }
   app.root.destroy();
 }

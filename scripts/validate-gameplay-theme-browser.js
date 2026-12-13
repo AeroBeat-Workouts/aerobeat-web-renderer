@@ -115,7 +115,7 @@ try{
     const targets=[{id:"l",kind:"flow",hand:"left",family:"flow",cell:5,cells:[],lane:null,beatCenterMs:1500,direction:"up"},{id:"r",kind:"flow",hand:"right",family:"flow",cell:6,cells:[],lane:null,beatCenterMs:1800,direction:null}];
     const result=renderer.renderGameplayFrame({presentation:"flow",nowMs:1000,timingWindowBeforeMs:180,timingWindowAfterMs:180,targets,guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:Array.from({length:30},(_,i)=>500+i*250)});
     const describe=renderer.describe(),join=describe.xr.trackJoin;
-    const trackEntity=renderer.worldRoot.findByName("track-0"),trackNear=trackEntity?trackEntity.getLocalPosition().z+36:null;
+    const trackEntity=renderer.worldRoot.findByName("track-0"),trackNear=trackEntity?trackEntity.getLocalPosition().z+36*trackEntity.getLocalScale().z:null;
     // Actual staged GLB transform into host reference metres; authored bounds are checked by validate-gameplay-assets.
     const inv=new pc.Mat4().copy(rig.getWorldTransform()).invert(),toRig=(entity,x,y,z)=>{const world=entity.getWorldTransform().transformPoint(new pc.Vec3(x,y,z)),p=inv.transformPoint(world);return[p.x,p.y,p.z];};
     const rigVertices=[[-2.1,0,36],[2.1,0,36],[-2.1,0,-36],[2.1,0,-36]].map((p)=>toRig(trackEntity,...p));
@@ -131,11 +131,12 @@ try{
     // Exercise the native receiver through both real mode scales. Its top must
     // follow the staged glass, not remain at the historical flat-view height.
     const receiverSamples=[];
-    const sampleReceiver=(mode,cell)=>{
+    const sampleReceiver=(mode,cell,yaw=0)=>{
       const track=renderer.worldRoot.findByName("track-0"),receiver=renderer.shadowFloorEntity;
       if(!track||!receiver)throw new Error("Native track/receiver absent");
       const trackTopM=toRig(track,0,0,0)[1],receiverTopM=toRig(receiver,0,.5,0)[1];
-      receiverSamples.push({mode,cell,trackTopM,receiverTopM});
+      const endpoints=[1,-1].map((sign)=>({track:toRig(track,0,0,36*sign),receiver:toRig(receiver,0,.5,.5*sign)}));
+      receiverSamples.push({mode,cell,yaw,trackTopM,receiverTopM,endpoints});
     };
     sampleReceiver("flow",cell);
     const boxingCell=.4,boxingScale=1/boxingCell,boxingHit=.875*(1.6/2-.18);
@@ -143,6 +144,13 @@ try{
     renderer.renderGameplayFrame({presentation:"boxing_collider",nowMs:1000,targets:[{id:"vr-punch",kind:"punch",hand:"left",family:"straight",cell:5,cells:[],lane:"left",beatCenterMs:1100},{id:"vr-wall",kind:"obstacle",hand:"neutral",family:"obstacle",cell:null,cells:[1,5,9],gameplayGeometry:{schema:"aerobeat/obstacle_gameplay_geometry",version:1,coordinateSpace:"aerobeat_top_left_grid",x:1,y:0,width:1,height:3},lane:null,beatCenterMs:1100,intervalStartMs:1070,intervalEndMs:1250}]});
     sampleReceiver("boxing_collider",boxingCell);
     cam.setLocalPosition(2.4,.9,-1.6);cam.setLocalEulerAngles(-16,72,0);await frame();shots["vr-boxing-side"]=canvas.toDataURL("image/png");
+    // Switch back and forth with the actual gameplay lane rotated about the athlete.
+    for(const [mode,size,hit,yaw] of [["flow",cell,.9,30],["boxing_collider",boxingCell,boxingHit,-60],["flow",cell,.9,-60]]){
+      const position={x:0,y:1-1.45/size,z:hit/size};
+      renderer.setXrRig({position,yawDegrees:0,scale:1/size,hitPlaneDistanceM:hit});
+      renderer.renderGameplayFrame({presentation:mode,nowMs:1000,targets:[],gameplayLaneFrame:{pivot:position,yawDegrees:yaw}});
+      sampleReceiver(mode,size,yaw);
+    }
     // Ending the session hides the ramp and clears the join.
     await renderer.endXrPresentation();const afterEnd={trackJoin:renderer.describe().xr.trackJoin,rampEnabled:Boolean(renderer.trackRamp?.entity.enabled)};
     renderer.parkHosted();renderer.destroy();app.destroy();canvas.remove();
@@ -165,8 +173,15 @@ try{
   assert.ok(vr.bands.length>0&&vr.bands.every((z)=>z<=j.nearZ+1e-9),"guidance bands stop at the substrate end");
   assert.ok(vr.bandTops.length>0&&vr.bandTops.every((y)=>y<.012),"actual staged ground bands stay below platform cap");
   assert.ok(vr.trackDepth.length>0&&vr.trackDepth.every((r)=>r.depthTest===true),"track uses shared depth testing");
-  assert.equal(vr.receiverSamples.length,2,"both actual Flow and Boxing native receivers measured");
+  assert.equal(vr.receiverSamples.length,5,"both switch directions and yaw measured");
   for(const row of vr.receiverSamples){
+    const angle=row.yaw*Math.PI/180;
+    for(const [i,end] of row.endpoints.entries())for(const [name,point] of Object.entries(end)){
+      const label=`${row.mode} ${row.yaw}° ${name} ${i?"far":"near"}`;
+      close(point[0],-43.2*i*Math.sin(angle),`${label} X`);
+      close(point[2],-43.2*i*Math.cos(angle),`${label} Z`);
+      close(point[1],name==="track"?.001:.001-.001*row.cell,`${label} Y`);
+    }
     close(row.trackTopM,.001,`${row.mode} native track retains the real-floor clearance`);
     close(row.receiverTopM,row.trackTopM-.001*row.cell,`${row.mode} native receiver hugs visible glass above the opaque sea`);
     assert.ok(row.receiverTopM>0,`${row.mode} receiver cannot be buried under the depth-writing sea`);

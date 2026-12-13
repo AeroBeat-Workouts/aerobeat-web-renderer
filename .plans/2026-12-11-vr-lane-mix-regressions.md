@@ -2,7 +2,12 @@
 
 ## Current decision and next real check
 
-Approved by C4 for Derrick's Quest 2 playtest at23:30ET December11. Owner C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc; Coordinator session-43415b9f-d800-4133-977e-393b093a76a8. Bead `aerobeat-web-renderer-efh`. This is the current priority; knee53l and old69s remain open, not replaced.
+December 12 resume: C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc reports only to pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1. Bead `aerobeat-web-renderer-efh`. Knee 53l remains held and 69s open. This section supersedes the historical migration and Spark-C instructions below.
+
+1. DONE: diagnosis below. The human cache and packet remain unknown.
+2. Renderer ready for integration: verified workers `56974752-4fc9-418c-947b-dafb2e0d5a7a` (metric track, bounds and endpoint tests) and `00ed095d-adc5-4e85-ad05-9e46bb46d651` (native XR sign and source checks) both finished. Parent integrated the facade, receiver and native pre/post-cut comparison. Node validators validate-transition-sign-source, validate-renderer-facade and validate-gameplay-lane-frame passed source-only. Root 53e09c52 supplies destination. Apply only this patch via `git diff -U1 HEAD^ HEAD -- src scripts docs` against af66d00; verified isolated index because full context overlaps unrelated held knee types. Never intake the entire knee branch.
+3. ACTIVE: prepare isolated real 90/360 + Mix movie with Backend2 corrected charts. Spark-D only after explicit 7941 handoff and claim verification, 60 minutes CPUs 8–15, 16 GiB, software only, one browser, `/tmp/c19-efh-1212`, serial.lock and port 4819. Inspect then obtain two new independent artifact reviews, correct and recapture as needed.
+4. PENDING: Explorer evidence and authorized working review index button, tracker, push and report.
 
 First identify the actual latest-game build, live1.2.3 preset and today's Daily song/packet. Diagnose the observed path before changing product code. Backend2 owns chart reservation/turn grid/stance emission. C19 owns renderer yaw/sign/Mix geometry; Root467 owns served build, host mapping and integrated capture. Next passing check: a genuine affected faux-VR90/360 plus Mix run with video, then a NEW independent artifact reviewer. Source/component checks do not close this task.
 

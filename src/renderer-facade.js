@@ -440,7 +440,11 @@ export class AeroPlayCanvasRenderer {
     const config=this.testPresentationConfig,spawnDistance=config.normalSpawnDistanceWorldUnits+(config.skyMode==='prelude'?config.skyPreludeDurationMs*this.tuning.worldUnitsPerMs:0);
     let farthestZ=-spawnDistance;
     for(const object of model.objects)if(object.targetId&&['icon','obstacle'].includes(object.kind))farthestZ=Math.min(farthestZ,object.position.z-Math.abs(object.scale.z)/2);
-    this.transitionSign.update(this.transitionCueTimeline,frame.nowMs,farthestZ,this.xr?.presenting===true);
+    const track=this.xr?.presenting?model.objects.find(object=>object.kind==='track'):null;
+    this.transitionSign.update(this.transitionCueTimeline,frame.nowMs,farthestZ,track?{
+      farZ:track.position.z-36*track.scale.z,surfaceY:track.position.y,
+      currentLane:frame.gameplayLaneFrame,destinationLane:frame.transitionDestinationLaneFrame
+    }:null);
   }
   renderGameplayFrame(frame){return this.renderGameplayScene(frame,null,null,null);}
   renderGameplayFrameWithCursors(frame,cursors,options){return this.renderGameplayScene(frame,cursors,options,null);}
@@ -1115,8 +1119,9 @@ export class AeroPlayCanvasRenderer {
     const floor=this.shadowFloorEntity;if(!floor)return;
     let minZ=Infinity,maxZ=-Infinity,width=0,surfaceY=0,segments=0;
     for(const object of objects)if(object.kind==="track"){
-      minZ=Math.min(minZ,object.position.z-36);
-      maxZ=Math.max(maxZ,object.position.z+36);
+      const halfDepth=36*object.scale.z;
+      minZ=Math.min(minZ,object.position.z-halfDepth);
+      maxZ=Math.max(maxZ,object.position.z+halfDepth);
       width=4.2*object.scale.x;
       surfaceY=object.position.y;
       segments++;
@@ -1997,7 +2002,7 @@ function equipmentShadowDirectionsForFrame(equipment,presentation){
 function adaptResolvedEquipmentRecord(value){return isResolvedEquipmentPose(value)?value:null;}
 function plainData(value){return value!==null&&typeof value==="object"&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype&&Object.values(Object.getOwnPropertyDescriptors(value)).every((entry)=>"value"in entry);}
 /** The internal scene-model frame field for a VR track join, or undefined. @param {ReturnType<typeof xrTrackJoinGeometry>} join */
-function xrTrackJoinFrame(join){return join?Object.freeze({nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,trackY:join.trackY,joinWidth:join.joinWidthWU}):undefined;}
+function xrTrackJoinFrame(join){return join?Object.freeze({nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,trackY:join.trackY,joinWidth:join.joinWidthWU,depthWU:join.depthWU}):undefined;}
 function finiteNonNegative(value){return Number.isFinite(value)?Math.max(0,value):0;}
 function clamp(value,min,max){return Math.max(min,Math.min(max,value));}
 function normalizeRadians(value){const full=Math.PI*2;return((value+Math.PI)%full+full)%full-Math.PI;}

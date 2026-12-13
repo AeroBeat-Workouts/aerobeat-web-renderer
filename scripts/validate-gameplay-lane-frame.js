@@ -168,6 +168,15 @@ for(const hosted of [false,true]){
     assert.ok(Math.hypot(arrow.x-far.x,arrow.z-far.z)<.00005,'arrow centered over post-cut track end');
     near(values(forward),values(track.forward),'arrow faces with destination lane');
   }
+  // A cached turn must not leave subsequent MODE cues or flat play on the XR ink layer.
+  for(const [presenting,kind,expected] of [[true,'boxing',17],[true,'right',23],[false,'right',17]]){
+    renderer.xr.presenting=presenting;
+    renderer.setTransitionCueTimeline([{id:'reuse',kind,startMs:100,endMs:1600}]);
+    const timeline=renderer.transitionCueTimeline,{phase}=sampleTransitionCue(timeline,300);
+    Object.assign(renderer.transitionSign,{theme:timeline.theme,drawnKey:`${timeline.theme}/${kind}/${phase}/${timeline.durations.boxing}`});
+    renderer.syncTransitionSign({nowMs:300},model);
+    assert.deepEqual(ink.render.layers,[expected],`reused ${kind} ink (XR=${presenting})`);
+  }
   app.root.destroy();
 }
 // Directional score regression: execute production HUD placement with native

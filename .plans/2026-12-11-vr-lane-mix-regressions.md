@@ -2,7 +2,7 @@
 
 ## Current decision and next real check
 
-**December 14, 10:19 AM ET — In progress, not on Latest yet.** Per Derrick via the Coordinator, internal checks are not completion. Keep the combined-build hold. After Root467 supplies the approved candidate, verify both modes and stereo as below. Before closing, exercise the athlete path from latest-ui into the Latest game on the deployed URLs. Confirm track length, target continuity and clear warnings in both eyes there. Record the build and outcome for independent review. Root467 owns integration and publication; this requirement does not authorize a deployment.
+**December 14, 10:19 AM ET — In progress, not on Latest yet.** Per Derrick via the Coordinator, internal checks are not completion. Keep the combined-build hold. After Coordinator clearance and Root467’s approved candidate, verify both modes and stereo as below. For each visible Mixed target due after a turn, compare its lane before and after the switch. A note that approaches on the old lane and jumps to the destination fails continuity even if its ID and timing match. Quest 3 implementation still awaits separate routing. Before closing, exercise the athlete path from latest-ui into the Latest game on the deployed URLs. Confirm track length, target continuity and clear warnings in both eyes there. Record the build and outcome for independent review. Root467 owns integration and publication; this requirement does not authorize a deployment.
 
 December 12 resume: C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc reports only to pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1. Bead `aerobeat-web-renderer-efh`. Knee 53l remains held and 69s open. This section supersedes the historical migration and Spark-C instructions below.
 

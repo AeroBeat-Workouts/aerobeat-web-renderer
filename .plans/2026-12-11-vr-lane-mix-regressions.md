@@ -2,7 +2,25 @@
 
 ## Current decision and next real check
 
-**December 14, 10:19 AM ET — In progress, not on Latest yet.** Per Derrick via the Coordinator, internal checks are not completion. Keep the combined-build hold. After Coordinator clearance and Root467’s approved candidate, verify both modes and stereo as below. For each visible Mixed target due after a turn, compare its lane before and after the switch. A note that approaches on the old lane and jumps to the destination fails continuity even if its ID and timing match. Quest 3 implementation still awaits separate routing. Before closing, exercise the athlete path from latest-ui into the Latest game on the deployed URLs. Confirm track length, target continuity and clear warnings in both eyes there. Record the build and outcome for independent review. Root467 owns integration and publication; this requirement does not authorize a deployment.
+**December 14, 6:53 PM ET — Active, not verified on Latest.** The Coordinator cleared the Pico hold after R5.2 and routed eight items from Assembly’s `2026-12-14-quest3-playtest-feedback.md`. The WebSocket 1006 interruption cleared; provider and tools responded. Continue implementation now. Root467 owns integration and publication. Goal cap: Maximum safe integer.
+
+1. Complete: source checks and baseline diagnosis (16 selections, 72 Flow turns, 30 Mixed switches). Mode warnings do not prove stance warnings.
+2. In progress: `efh.3–.5` (#4–6). Trace earned Auto changes across songs, place turn signs at athlete height and check warnings before each Boxing stance change.
+3. In progress: `efh.6–.8` (#7–9). Place each target by its arrival lane even before the cut. Extend the new track from the platform and retract the old one. Check both directions including clock wrap. Matching IDs and times cannot excuse lane jumps.
+4. In progress: `efh.9–.10` (#10, #14) with UI92. Fade rays only over controls, from equipment during play and normal menu pose otherwise. Render real feedback above water on the correct side per approved Split HUD.
+5. Pending: hand isolated changes to 467. Check 43.2 m in both modes, target continuity and stereo signs including the six Aqua warnings, nearer notes and score clearance.
+6. Pending: exercise latest-ui and Latest game as an athlete; record builds, results and captures. Get fresh independent review and repair/retest any defects.
+7. Pending: deliver recordings through 467, update docs and plan, close verified Beads, push and report SHAs and results.
+
+### December 14 execution and next check
+
+All three coder launches verified running. `56ea6f7a-481c-49c7-a4ad-3ac9e34e0486` traces Auto selection in an isolated Assembly copy. `006fe6c6-bd28-4cc4-91fd-30644ec585ee` finished stance tracing: four local December 11 Mixed360 packets contained zero stance actions; 84/84 MODE and turn samples matched. Requested a real nonempty chart from Backend2. No synthetic stance on mode entry.
+
+`e3469f72-ebfc-44a1-98f7-1e180b9bb7ac` finished turn height. Problem: XR arrows above athlete. Cause: the component multiplied elevation as well as size by distance, giving Y 12.73 at depth −70 and floor −2. Destination rotation alone could not correct elevation. Both directions now use calibrated pivot Y. Parent reran the sign validator at −70 and −101; PASS source only. Check lower edge, text and nearer-target visibility in both eyes. Returned unused browser slot until combined build is available.
+
+Parent checked all 27 December 11 Mixed360 cuts against first rendered post-cut near/far heading within 0.01° (`direct-360-1797239829561`): 23 right and 4 left. All ten b7aa turns were right. This does not establish the December 13–14 routes. For #7–8, Assembly only previews the sign and the facade parents every icon and track to the same current lane. Test target world position across cut, not just ID. Next: separate destination placement by arrival time and animate track length without changing judge axes.
+
+### Historical baseline (superseded where noted above)
 
 December 12 resume: C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc reports only to pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1. Bead `aerobeat-web-renderer-efh`. Knee 53l remains held and 69s open. This section supersedes the historical migration and Spark-C instructions below.
 

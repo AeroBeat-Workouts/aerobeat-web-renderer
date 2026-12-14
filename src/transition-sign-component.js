@@ -32,10 +32,12 @@ export class TransitionSignComponent{
   if(!Number.isFinite(farthestNoteZ))throw new TypeError('Transition spawn depth invalid');
   // Size the V6 frame at its canonical depth before rotating; radius is 4.2.
   const depth=xrPlacement?.farZ??Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(depth)/20.2;
-  const localY=(xrPlacement?.surfaceY??0)+4.25*scale;
+  const turn=xrPlacement&&(sample.cue.kind==='left'||sample.cue.kind==='right');
+  const destination=turn?xrPlacement.destinationLane:null;
+  // XR turns center on the calibrated body plane; only the artwork scales with depth.
+  const localY=turn?(destination??xrPlacement.currentLane)?.pivot.y??0:(xrPlacement?.surfaceY??0)+4.25*scale;
   let x=0,z=depth,yaw=0;
-  const destination=xrPlacement?.destinationLane;
-  if(destination&&(sample.cue.kind==='left'||sample.cue.kind==='right')){
+  if(destination){
    // gameplayRoot already supplies current yaw about the same calibrated pivot.
    yaw=destination.yawDegrees-(xrPlacement?.currentLane?.yawDegrees??0);
    const {x:px,z:pz}=destination.pivot,angle=yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);

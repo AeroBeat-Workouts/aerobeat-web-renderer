@@ -108,10 +108,13 @@ try{
   for(let i=0;i<2;i++){
    component.update(arrow,1288,-81,placement);
    assert.deepEqual(root.euler,[0,yaw,0]);assert.deepEqual(root.scale,[k,k,k]);
-   assert.ok(Math.abs(root.position[0]-x)<1e-9&&root.position[1]===y&&Math.abs(root.position[2]-z)<1e-9,'paused arrow rotates once about the calibrated pivot');
+   assert.ok(Math.abs(root.position[0]-x)<1e-9&&root.position[1]===pivot.y&&Math.abs(root.position[2]-z)<1e-9,'paused arrow rotates once at athlete height');
   }
+  component.update(arrow,1288,-81,{...placement,farZ:-101,surfaceY:-3});
+  assert.equal(root.position[1],pivot.y,'track depth and floor do not lift the arrow');
+  assert.deepEqual(root.scale,[5,5,5]);
   component.update(arrow,1288,-81,{...placement,destinationLane:null});
-  assert.deepEqual(root.position,[0,y,-70]);assert.deepEqual(root.euler,[0,0,0]);
+  assert.deepEqual(root.position,[0,pivot.y,-70]);assert.deepEqual(root.euler,[0,0,0]);
   component.update(arrow,1288,-81,placement);
   component.update(arrow,1288,-56,null);
   assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2]);assert.deepEqual(root.euler,[0,0,0]);

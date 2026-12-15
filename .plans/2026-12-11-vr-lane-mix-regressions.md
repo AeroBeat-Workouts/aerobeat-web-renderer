@@ -16,7 +16,7 @@ Tracker `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`: `vr-auto-progression`, `
 
 ### December 14 execution and next check
 
-7:18 PM ET: verified coder `a50be1df-d8c0-4291-994e-af2b1a34bf7a` running on isolated #10 active host patch (enabled hover fade, preserve input). Parent owns renderer origins and #14.
+7:30 PM ET: #10 coder `a50be1df-d8c0-4291-994e-af2b1a34bf7a` finished isolated Assembly `/tmp/c19-rays.8vVZeA/rays.patch` on `49429e0e`. Enabled hover fades in over 120 ms; native aim remains authoritative. Menu tests 156/157 both trees, same runAfterSelect failure. Parent limited equipment to Playing, checked applicability and added world-space origins `878b21b`, then #14 physical-column placement `521c308`. Root467 received both via `review/c19-efh-xr-intake` tip `009fcba5fb8f1b53b0df03acb4d924014c53fe02` (parent `a029b3d`) and the host patch. Isolated lane and four-tier checks passed. Coordinator queued the next Pico browser slot. Notify Coordinator when 467 supplies the integrated candidate and wait for clearance before launch. Check actual alias, enabled hover, pause, simultaneous feedback, stereo water clearance and visibility against Split HUD. No Latest pass.
 
 All three coder launches verified running. `56ea6f7a-481c-49c7-a4ad-3ac9e34e0486` traces Auto selection in an isolated Assembly copy. `006fe6c6-bd28-4cc4-91fd-30644ec585ee` finished stance tracing: four local December 11 Mixed360 packets contained zero stance actions; 84/84 MODE and turn samples matched. Requested a real nonempty chart from Backend2. No synthetic stance on mode entry.
 

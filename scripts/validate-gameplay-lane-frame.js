@@ -167,7 +167,11 @@ for(const hosted of [false,true]){
   const ink={render:{layers:[17]}};
   renderer.xrTurnInkLayer={id:23};
   renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root,ink,layer:17});
-  for(const [from,to,kind] of [[30,60,'left'],[-30,-60,'right'],[150,-180,'left'],[-180,150,'right']]){
+  for(const [from,to,kind] of [
+    [30,60,'left'],[-30,-60,'right'],[150,-180,'left'],[-180,150,'right'],
+    // Native clock positions 11 ↔ 12 wrap between -330° and identity.
+    [-330,0,'right'],[0,-330,'left'],[-300,-30,'right'],[-30,-300,'left'],
+  ]){
     renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
     const timeline=renderer.transitionCueTimeline,current={pivot,yawDegrees:from},destination={pivot,yawDegrees:to};
     renderer.applyGameplayLaneFrame(current);
@@ -198,6 +202,7 @@ for(const hosted of [false,true]){
     near(matrix(note),approach,'same note world pose when ownership switches at cut');
     note.destroy();renderer.applyGameplayLaneFrame(current);
     const arrow=root.getPosition().clone(),forward=root.forward.clone();
+    assert.equal(Math.sign(forward.dot(lane.right)),kind==='right'?1:-1,'preview faces the indicated side of the current lane, including clock wrap');
     renderer.applyGameplayLaneFrame(destination);renderer.syncTransitionSign({nowMs:700,gameplayLaneFrame:destination},model);
     assert.equal(root.enabled,false,'cut ends arrow');
     const far=track.getWorldTransform().transformPoint(new pc.Vec3(0,0,-36));

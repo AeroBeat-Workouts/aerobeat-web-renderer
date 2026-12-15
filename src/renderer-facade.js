@@ -667,6 +667,17 @@ export class AeroPlayCanvasRenderer {
     }
     this.equipmentDiagnostics=Object.freeze({instanceCount:1,roles:Object.freeze([role]),modes:Object.freeze([`${role}:boxing`]),depthTest:true,depthWrite:Boolean(glbEntity),assetMode:glbEntity?"glb":"primitive"});
   }
+  /** Visual origin only. The host still aims and selects with the native XR pointer.
+   * @param {string} hand */
+  getXrEquipmentRayOrigin(hand){
+    if(!this.xr?.presenting||this.hosted?.parked||(hand!=="left"&&hand!=="right"))return null;
+    const role=`${hand}_wrist`,root=this.equipmentPoseRoots.get(role);
+    if(!root?.enabled)return null;
+    const visible=(asset)=>this.equipmentPools.get(`equipment/${asset}:${role}`)?.some((child,i)=>i>0&&child.enabled);
+    const point=visible("flow-saber-v1")?new pc.Vec3(saberGeometry.length,0,0):
+      visible("boxing-glove-v1")?new pc.Vec3(0,0,gloveGeometry.offsetZ):null;
+    return point?root.getWorldTransform().transformPoint(point):null;
+  }
   /** Two bounded role roots own all mode-specific GLB/fallback children. Resource-mode
    * transitions may retain one disabled GLB plus fallback children, but maps reuse those
    * identities and never grow after each role/mode combination has been staged once. */

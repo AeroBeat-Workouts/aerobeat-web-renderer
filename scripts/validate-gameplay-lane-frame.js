@@ -161,6 +161,24 @@ for(const hosted of [false,true]){
       assert.deepEqual(ink.render.layers,[23],'XR turn ink uses the post-scenery layer');
       near(matrix(lane),before,'arrow never moves current track early');
     }
+    const targets=[{id:'old',beatCenterMs:699},{id:'cut',beatCenterMs:700},{id:'future',beatCenterMs:1100}];
+    const previewAt=nowMs=>renderer.lanePreview({nowMs,targets,gameplayLaneFrame:current,transitionDestinationLaneFrame:destination});
+    const preview=previewAt(699);
+    assert.deepEqual([...preview.arriving],['cut','future']);
+    assert.equal(previewAt(700),null);
+    for(const [time,oldLength,newLength] of [[250,1,.5],[550,.5,1],[250,1,.5]]){
+      const tracks=renderer.previewTracks(model.objects,previewAt(time));
+      near(tracks.map(t=>t.scale.z*72),[102*oldLength,102*newLength],'extend then retract, including seek');
+      near(tracks.map(t=>t.position.z+36*t.scale.z),[2,2],'platform ends stay fixed');
+    }
+    const note=new pc.Entity('future',app);lane.addChild(note);
+    note.setLocalPosition(1.5,.4,-12);note.setLocalEulerAngles(0,0,45);
+    renderer.poseOnDestination(note,preview);
+    const approach=matrix(note);
+    renderer.applyGameplayLaneFrame(destination);
+    note.setLocalPosition(1.5,.4,-12);note.setLocalEulerAngles(0,0,45);
+    near(matrix(note),approach,'same note world pose when ownership switches at cut');
+    note.destroy();renderer.applyGameplayLaneFrame(current);
     const arrow=root.getPosition().clone(),forward=root.forward.clone();
     renderer.applyGameplayLaneFrame(destination);renderer.syncTransitionSign({nowMs:700,gameplayLaneFrame:destination},model);
     assert.equal(root.enabled,false,'cut ends arrow');

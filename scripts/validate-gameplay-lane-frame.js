@@ -209,6 +209,17 @@ for(const hosted of [false,true]){
     assert.ok(Math.hypot(arrow.x-far.x,arrow.z-far.z)<.00005,'arrow centered over post-cut track end');
     near(values(forward),values(track.forward),'arrow faces with destination lane');
   }
+  // Long Mixed 360 warnings must not stretch the extension across the whole cue.
+  for(const endMs of [3764,4114]){
+    renderer.setTransitionCueTimeline([{id:'long',kind:'right',startMs:0,endMs}]);
+    const frame={gameplayLaneFrame:{pivot,yawDegrees:-330},transitionDestinationLaneFrame:{pivot,yawDegrees:0},targets:[{id:'due',beatCenterMs:endMs}]};
+    for(const [nowMs,lengths] of [[0,[1]],[175,[1,.5]],[350,[1,1]],[endMs-350,[1,1]],[endMs-175,[.5,1]]]){
+      const preview=renderer.lanePreview({...frame,nowMs});
+      assert.ok(preview.arriving.has('due'),'cut note belongs to destination from cue onset');
+      const tracks=renderer.previewTracks(model.objects,preview);
+      near(tracks.map(t=>t.scale.z*72/102),lengths,'long cue uses bounded extension and retraction');
+    }
+  }
   // A cached turn must not leave subsequent MODE cues or flat play on the XR ink layer.
   for(const [presenting,kind,expected] of [[true,'boxing',17],[true,'right',23],[false,'right',17]]){
     renderer.xr.presenting=presenting;

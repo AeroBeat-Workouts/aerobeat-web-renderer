@@ -8,13 +8,15 @@
 2. In progress: `efh.3–.5` (#4–6). Trace earned Auto changes across songs, place turn signs at athlete height and check warnings before each Boxing stance change.
 3. In progress: `efh.6–.8` (#7–9). Place each target by its arrival lane even before the cut. Extend the new track from the platform and retract the old one. Check both directions including clock wrap. Matching IDs and times cannot excuse lane jumps.
 4. In progress: `efh.9–.10` (#10, #14) with UI92. Fade rays only over controls, from equipment during play and normal menu pose otherwise. Render real feedback above water on the correct side per approved Split HUD.
-5. In progress: 467 supplied local candidate `2f25bbfa` (renderer `009fcba5`, UI `0ef0fba8`). Prepare guest Flow and Boxing playing/paused captures. Check 43.2 m in both modes, target continuity and stereo signs including the six Aqua warnings, nearer notes and score clearance.
+5. In progress: 467 supplied local candidate `2f25bbfa` (renderer `009fcba5`, UI `0ef0fba8`). Guest Flow passed locally. Next capture Boxing after Coordinator clearance following 813. Derrick owns physical Mixed verification after 467 ships to Latest. Check 43.2 m in both modes, target continuity and stereo signs including the six Aqua warnings, nearer notes and score clearance.
 6. Pending: exercise latest-ui and Latest game as an athlete; record builds, results and captures. Get fresh independent review and repair/retest any defects.
 7. Pending: deliver recordings through 467, update docs and plan, close verified Beads, push and report SHAs and results.
 
 Tracker `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`: `vr-auto-progression`, `vr-destination-lane-far-sign`, `vr-mix-stance-change-signals`, `vr-destination-only-targets`, `vr-platform-track-animation`, `vr-mixed-360-directions`, `vr-interactable-rays`, `vr-split-hud-feedback`. Retain all historical checks. Both Latest paths required for this assignment.
 
 ### December 14 execution and next check
+
+7:59 PM ET: Guest Flow on `2f25bbfa` passed 272/272 local IWER steps, including HUD Pause, Resume, second Pause, Exit and Home on one XR session. Isolated source suites also passed 185/185. See `.c19-guest.c4hLfz/.tmp/integration-e2e/local-20261215-005435/` under the workspace: `rays-flow.json` and `round5-vr-flow-mouse-{playing,paused}-canvas.png`. Primary ray start matched saber 4/4 and paused controller 5/5, alpha rose from .635 and .423 to 1. The other paused ray points at Music minus. No feedback word in these stills. Browser released. Sent #4–9 headset checklist to 467: compare rating and actual levels across songs, check athlete-height signs, genuine foot switches, first-visible notes, platform animation, reach and left/right clock steps. No approved automated Mixed account; Derrick checks physical Mixed after publication.
 
 7:48 PM ET: Coordinator notified. Browser order: Icon, 467 lag trace, then C19 on clearance. Candidate `dist-q2-467/assets/integration-LP0tyxtm.js` contains the equipment, hover and destination track hooks. The isolated select fixture now registers a tracked source and rejects unknown input (157/157 menu checks); sent to 467. Next: observe native hover → Pause → Resume on the combined local build. The standard Mixed runner requires an admin account; requested a guest alternative from 467. No browser launched or installed result claimed.
 

@@ -287,8 +287,13 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   }
   const overlayObjects=colliderOverlayObjects(frame,sorted,colliderOverlay);
   objects.push(...overlayObjects);
-  const retainedFeedback=feedback.sort((a,b)=>(b.feedback?.elapsedMs??0)-(a.feedback?.elapsedMs??0)||a.id.localeCompare(b.id)).slice(-MAX_FEEDBACK).sort((a,b)=>(b.feedback?.elapsedMs??0)-(a.feedback?.elapsedMs??0)||a.id.localeCompare(b.id));
-  objects.push(...retainedFeedback);
+  feedback.sort((a,b)=>(b.feedback?.elapsedMs??0)-(a.feedback?.elapsedMs??0)||a.id.localeCompare(b.id));
+  if(frame.xrTrackJoin?.depthWU && feedback.length>1){
+    // Split XR has one anchor per side. A new result replaces the previous word there.
+    const latestBySide=new Map();
+    for(const word of feedback)latestBySide.set(Math.sign(word.position.x),word);
+    objects.push(...latestBySide.values());
+  }else objects.push(...feedback.slice(-MAX_FEEDBACK));
   const aftermathEntries=frame.aftermath??[];
   const bombGlow=hazardContactIntensity((frame.hazardContacts??[]).map((entry)=>frame.nowMs-entry.atMs),tuning);
   // 0.0.54 W1-C: state-driven wall vignette (pulse while the nose is inside an obstacle, decay

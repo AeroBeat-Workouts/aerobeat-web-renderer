@@ -141,6 +141,15 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
       assert.equal(color.toString(false),judgement==='hit'?'#ffd166':'#ffffff','gold Great tint resets for colored Miss texture');
     }
   }
+  // A late miss can still be visible when the next hit lands on the same side.
+  const concurrent = { ...frame(COMMIT_MS + 50, null), targets: [
+    { ...targetFor('miss','miss'), id:'old-left' },
+    { ...targetFor('hit','great'), id:'new-left', beatCenterMs:COMMIT_MS+50 },
+    { ...targetFor('miss','miss'), id:'right', cell:6 },
+  ] };
+  const words = model => model.objects.filter(o => o.kind === 'feedback').map(o => o.targetId).sort();
+  assert.deepEqual(words(buildGameplaySceneModel(concurrent)), ['new-left','old-left','right']);
+  assert.deepEqual(words(buildGameplaySceneModel({...concurrent,xrTrackJoin:xrJoin})), ['new-left','right']);
   // Keep exercising the low-anchor floor guard independently of split placement.
   const xrWord = {...split,position:{x:-.5,y:-1.6,z:0}};
   assert.equal(xrTrack.position.y, -2.6225, "clearance consumes the actual current model track top");

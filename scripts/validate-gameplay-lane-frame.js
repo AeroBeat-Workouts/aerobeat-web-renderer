@@ -56,6 +56,24 @@ function fixture(hosted){
   return {renderer,app,world,rig,camera,environment,lane,roots,tip};
 }
 
+{
+  const {renderer,tip,app}=fixture(true),root=tip.parent;
+  app.root._enabledInHierarchy=true;app.root._notifyHierarchyStateChanged(app.root,true);
+  renderer.xr={presenting:true};
+  renderer.applyGameplayLaneFrame({pivot:{x:1,y:1,z:2},yawDegrees:-60});
+  root.enabled=true;root.setLocalScale(.8,.8,.8);root.setLocalEulerAngles(0,55,10);
+  for(const [asset,x,z] of [['flow-saber-v1',.75,0],['boxing-glove-v1',0,.05]]){
+    renderer.equipmentPools.clear();
+    renderer.equipmentPools.set(`equipment/${asset}:left_wrist`,[root,tip]);
+    tip.enabled=true;tip.setLocalPosition(x,0,z);
+    near(values(renderer.getXrEquipmentRayOrigin('left')),values(tip.getPosition()),asset);
+    assert.equal(renderer.getXrEquipmentRayOrigin('right'),null);
+    tip.enabled=false;assert.equal(renderer.getXrEquipmentRayOrigin('left'),null);
+  }
+  tip.enabled=true;renderer.xr.presenting=false;
+  assert.equal(renderer.getXrEquipmentRayOrigin('left'),null);
+}
+
 for(const hosted of [false,true]){
   const {renderer,app,world,rig,camera,environment,lane,roots,tip}=fixture(hosted);
   const fixed=[world,rig,camera,environment];

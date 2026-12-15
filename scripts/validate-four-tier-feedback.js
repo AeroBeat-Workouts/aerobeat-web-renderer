@@ -77,6 +77,29 @@ const guard = { id: "tier-test", kind: "guard", hand: "both", family: "guard", c
   cells: [4, 7], lane: null, beatCenterMs: CENTER_MS, judgement: "miss", tier: "good", missCommitMs: COMMIT_MS };
 assert.deepEqual(parts(buildGameplaySceneModel(frame(COMMIT_MS, guard))).label?.position, { x: 0, y: 1, z: 0 }, "dual guard near label uses shared crossing midpoint");
 assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "perfect"))), /tier is invalid/);
+// Hosted words use filtered, outlined font textures once per tier, not five-row bitmap letters.
+{
+  const renderer = createAeroPlayCanvasRenderer(), draws = [];
+  const context = {
+    measureText: () => ({ actualBoundingBoxAscent: 72, actualBoundingBoxDescent: 2 }),
+    strokeText(...args) { draws.push(['stroke', ...args]); },
+    fillText(...args) { draws.push([this.fillStyle, ...args]); },
+    getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4) }; },
+  };
+  const canvas = { width: 64, height: 64, ownerDocument: { createElement: () => ({ getContext: () => context }) } };
+  const device = new pc.NullGraphicsDevice(canvas);
+  renderer.canvas = canvas; renderer.app = { graphicsDevice: device }; renderer.hosted = {};
+  for (const [word, color] of [['Great', '#ffffff'], ['Miss', '#e5484d']]) {
+    const texture = renderer.feedbackTextureFor(word);
+    assert.equal(renderer.feedbackTextureFor(word), texture);
+    assert.equal(texture.width / texture.height, 3);
+    assert.equal(texture.minFilter, pc.FILTER_LINEAR_MIPMAP_LINEAR);
+    assert.equal(texture.magFilter, pc.FILTER_LINEAR);
+    assert.deepEqual(draws.splice(0), [['stroke', word, 144, 83, 270], [color, word, 144, 83, 270]]);
+    texture.destroy();
+  }
+  device.destroy();
+}
 // J2: exercise the actual feedback staging and native plane transforms without a GPU/browser.
 // A legal low Boxer contact at -.7 previously put Great's bottom at -.973986864, through the -.8 track.
 {

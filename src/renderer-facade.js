@@ -1873,7 +1873,31 @@ export class AeroPlayCanvasRenderer {
       else material.diffuse.set(1,1,1);
       material.emissive.copy(material.diffuse);material.diffuseMap=texture;material.emissiveMap=texture;material.opacityMap=texture;material.opacityMapChannel="a";material.opacity=feedback.alpha;material.blendType=pc.BLEND_NORMAL;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.update();}entry.text=feedback.text;entry.apparentHeightPx=feedback.apparentHeightCssPx*feedback.scale;return entry.root;}
   createFeedbackGlyph(){const root=new pc.Entity(`feedback-${this.feedbackPool.length}`,this.app),quad=this.makeDetachedEntity("feedback-quad","plane");quad.setLocalEulerAngles(90,0,0);root.addChild(quad);root.enabled=false;this.gameplayRoot.addChild(root);return{root,quad,text:"",apparentHeightPx:0};}
-  feedbackTextureFor(text){let texture=this.feedbackTextures.get(text);if(texture)return texture;const width=Math.max(96,[...text].length*18+4),height=32,pixels=feedbackGlyphPixels(text,width,height),created=new pc.Texture(this.app.graphicsDevice,{name:`aero-feedback-${text.toLowerCase()}`,width,height,format:pc.PIXELFORMAT_RGBA8,mipmaps:false,minFilter:pc.FILTER_NEAREST,magFilter:pc.FILTER_NEAREST,addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});created.lock().set(pixels);created.unlock();this.feedbackTextures.set(text,created);return created;}
+  feedbackTextureFor(text){
+    const cached=this.feedbackTextures.get(text);
+    if(cached)return cached;
+    // Hosted Split HUD: rasterize once at prewarm, keeping the same quad bounds.
+    const canvas=this.hosted?this.canvas?.ownerDocument?.createElement("canvas"):null;
+    const scale=canvas?3:1,width=Math.max(96,text.length*18+4)*scale,height=32*scale;
+    let pixels;
+    if(canvas){
+      canvas.width=width;canvas.height=height;
+      const ctx=xrHudContext(canvas);
+      if(!ctx)throw new Error("Feedback canvas unavailable");
+      ctx.font='800 100px "Aqua Sans", sans-serif';
+      ctx.textAlign="center";ctx.textBaseline="alphabetic";
+      const metrics=ctx.measureText(text),y=(height+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
+      ctx.lineJoin="round";ctx.lineWidth=10;ctx.strokeStyle="#171a22";
+      ctx.strokeText(text,width/2,y,width-18);
+      ctx.fillStyle=text==="Great"?"#ffffff":text==="Good"?"#6ec6ff":text==="Almost"?"#facc15":"#e5484d";
+      ctx.fillText(text,width/2,y,width-18);
+      pixels=ctx.getImageData(0,0,width,height).data;
+    }else pixels=feedbackGlyphPixels(text,width,height);
+    const created=new pc.Texture(this.app.graphicsDevice,{name:`aero-feedback-${text.toLowerCase()}`,width,height,format:pc.PIXELFORMAT_RGBA8,
+      mipmaps:!!canvas,minFilter:canvas?pc.FILTER_LINEAR_MIPMAP_LINEAR:pc.FILTER_NEAREST,magFilter:canvas?pc.FILTER_LINEAR:pc.FILTER_NEAREST,
+      addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});
+    created.lock().set(pixels);created.unlock();this.feedbackTextures.set(text,created);return created;
+  }
   clearSceneObjects(){this.feedbackTextFrame=[];this.transitionSign?.hide();for(const entity of this.pool)entity.enabled=false;for(const entries of this.assetPools.values())for(const entity of entries)entity.enabled=false;for(const entries of this.aftermathAssetPools.values())for(const entity of entries)entity.enabled=false;for(const entity of this.colliderOverlayPrimitivePool??[])entity.enabled=false;for(const entity of this.flowColliderCapsulePool??[])entity.enabled=false;for(const entity of this.boxingColliderWirePool??[])entity.enabled=false;for(const entity of this.boxingColliderCylinderPool??[])entity.enabled=false;for(const entity of this.wristBombColliderPool??[])entity.enabled=false;for(const entity of this.colliderOverlayConePool??[])entity.enabled=false;for(const entry of this.feedbackPool)entry.root.enabled=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();}
   destroyPrimitiveEntity(entity){const material=this.entityMaterials.get(entity);if(material&&this.ownedMaterials.delete(material))material.destroy();entity.destroy();}
   destroyMarkerPool(){for(const entity of this.markerPool){const records=this.assetMaterials.get(entity)??[];for(const record of records)if(record.materialOwned)record.material.destroy();if(records.length)entity.destroy();else this.destroyPrimitiveEntity(entity);}this.markerPool=[];this.markerPoolMode="none";}

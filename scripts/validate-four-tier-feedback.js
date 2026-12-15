@@ -147,6 +147,15 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
   assert.deepEqual(ordinary.quad.getLocalPosition().toArray(), [0, 0, 0], "pooled glyph resets clearance at an ordinary safe anchor");
   // Parent's lowered XR track case must not be mistaken for the default flat floor.
   const xrJoin = { nearZ: 4, edgeZ: 0, floorTopY: -2.62, trackY: -2.6225, joinWidth: 6.3, depthWU: 108 };
+  // Latest guest Flow 1280×800: raised arrow reaches y325. The old word
+  // center was y348, with 80 horizontal pixels per 3.276 world units.
+  const flowJoin = { ...xrJoin, nearZ: 1.51, joinWidth: 4.2, depthWU: 72 };
+  for (const cell of [5, 6]) {
+    const missTarget = { ...targetFor('miss', 'miss'), cell };
+    const word = parts(buildGameplaySceneModel({ ...frame(COMMIT_MS, missTarget), xrTrackJoin: flowJoin })).label;
+    const centerY = 348 - (word.position.y - 3.528) * 80 / 3.276;
+    assert.ok(centerY + word.feedback.apparentHeightCssPx / 2 < 325, 'XR Miss clears the raised Flow arrow');
+  }
   const xrModel = buildGameplaySceneModel({ ...frame(CENTER_MS, { ...lowTarget, heightWorldY: -1.6 }), presentation: "boxing_collider", xrTrackJoin: xrJoin });
   const xrTrack = xrModel.objects.find((object) => object.kind === "track");
   const split = parts(xrModel).label;

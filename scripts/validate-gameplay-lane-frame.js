@@ -193,14 +193,25 @@ for(const hosted of [false,true]){
       near(tracks.map(t=>t.scale.z*72),[102*oldLength,102*newLength],'extend then retract, including seek');
       near(tracks.map(t=>t.position.z+36*t.scale.z),[2,2],'platform ends stay fixed');
     }
-    const note=new pc.Entity('future',app);lane.addChild(note);
-    note.setLocalPosition(1.5,.4,-12);note.setLocalEulerAngles(0,0,45);
-    renderer.poseOnDestination(note,preview);
+    // Identical local poses separate before the cut. The arriving note then
+    // takes the old slot without jumping or leaving a duplicate behind.
+    renderer.gameplayAssetLoader.describe=()=>({state:'ready',generation:renderer.assetPoolGeneration});
+    const icons=['old','cut'].map(targetId=>({kind:'icon',id:`icon:${targetId}`,targetId,
+      assetId:'any-note/outlined-circle-v1',position:{x:1.5,y:.4,z:-12},scale:{x:1,y:1,z:1},
+      rotationZRad:Math.PI/4,renderOrder:1,role:'left',alpha:1}));
+    renderer.updateSceneObjects(icons,{});
+    const [old,note]=renderer.assetPools.get(icons[0].assetId);
+    const original=matrix(old);
+    renderer.updateSceneObjects(icons,{},preview);
     const approach=matrix(note);
+    near(matrix(old),original,'old note stays on current heading');
+    assert.notDeepEqual(original,approach,'cut note changes heading early');
     renderer.applyGameplayLaneFrame(destination);
-    note.setLocalPosition(1.5,.4,-12);note.setLocalEulerAngles(0,0,45);
-    near(matrix(note),approach,'same note world pose when ownership switches at cut');
-    note.destroy();renderer.applyGameplayLaneFrame(current);
+    renderer.updateSceneObjects(icons.slice(1),{});
+    assert.equal(old.name,'icon:cut');
+    assert.equal(note.enabled,false,'no duplicate in the previous slot');
+    near(matrix(old),approach,'cut note keeps its world pose across pooled slot reuse');
+    renderer.applyGameplayLaneFrame(current);
     const arrow=root.getPosition().clone(),forward=root.forward.clone();
     assert.equal(Math.sign(forward.dot(lane.right)),kind==='right'?1:-1,'preview faces the indicated side of the current lane, including clock wrap');
     renderer.applyGameplayLaneFrame(destination);renderer.syncTransitionSign({nowMs:700,gameplayLaneFrame:destination},model);

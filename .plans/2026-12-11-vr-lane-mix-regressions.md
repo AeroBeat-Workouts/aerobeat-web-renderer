@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 15, 12:12 PM ET — Paired flat replay passed locally.** UI main `1aeeb8a` displays one result at a time. UI92’s private `paired400-0fuVSL` adds two. With synthetic grades over the event-6 scene, Great and Miss appeared together at (545,400) and (1055,400), then only Miss cleared. Both were above water. A note grazed the G. See `/media/derrick/gambit-sdxc/aerobeat-c19/hudAB/shots/flat-paired400-1-{0,1}.png` and `hudAB/pair.log`. Await published pair and genuine playback on both Latest paths. 467 confirmed no combined revision yet. Frozen release candidate stays separate.
+
 **December 15, 11:50 AM ET — Flat supplier confirmed.** UI92 pushed `1aeeb8a98fb13c26d4cc0e7274e07777a66b7cbe` to UI main and notified 467. Rebuilt with that exact UI source. The 170×80 Miss and Great regions in `hudAB/shots/flat-supplier-1-{0,1}.png` matched the reviewed trial pixel for pixel. Level still clips in this isolated replay; panels remain unchanged. Await 467’s combined intake and genuine playback. Neither local replay counts as installed verification.
 
 **December 15, 11:40 AM ET — Flat candidate sent to UI92.** In the isolated replay only, changing flat feedback Y from 600 to 400 design units keeps X and panels fixed. Both event-6 words end at y379 above water at y400 (1280×800). See `/media/derrick/gambit-sdxc/aerobeat-c19/hudAB/shots/flat-low-1-0.png` and `flat-low-1-1.png`. Browser clear. Await UI92 supplier confirmation and 467 playback; no installed pass.

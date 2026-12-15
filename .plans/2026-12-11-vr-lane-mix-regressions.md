@@ -20,6 +20,10 @@ All three coder launches verified running. `56ea6f7a-481c-49c7-a4ad-3ac9e34e0486
 
 Parent checked all 27 December 11 Mixed360 cuts against first rendered post-cut near/far heading within 0.01° (`direct-360-1797239829561`): 23 right and 4 left. All ten b7aa turns were right. This does not establish the December 13–14 routes. For #7–8, Assembly only previews the sign and the facade parents every icon and track to the same current lane. Test target world position across cut, not just ID. Next: separate destination placement by arrival time and animate track length without changing judge axes.
 
+December 14, 7:11 PM ET: #5 `3389eaa`, #7–8 `e3200b7`. Root467 received combined product-only `88c12e300b5325b6da5c164ce6b538de85382fe6` on `review/c19-efh-xr-intake` (parent `e70eadd` on `af66d00`, no held knee changes). The native facade rotates arriving targets relative to the active lane. Glass extends at warning start and retracts before the cut, each over at most 350 ms. The knee-free tree passed lane, facade and V6 sign validators including both directions, wrap, cut pose and seek. Next check in combined IWER: approaching notes from their first visible frame, animation and stereo occlusion. No installed pass.
+
+#4 worker confirmed that authored Mixed skipped adaptive preparation after choosing the first package. The isolated selection patch restored a previously earned rating but did not record results. Same worker continuing against Assembly `0ff341c9` to use existing rating path without credit for unplayed changes. UI92 confirmed that host owns hover and fade; SDK `9020d54` supplies the HUD controls. Renderer supplies equipment origins.
+
 ### Historical baseline (superseded where noted above)
 
 December 12 resume: C19/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc reports only to pico/session-bb753827-0df8-4e8c-ab91-f9a08e21b1d1. Bead `aerobeat-web-renderer-efh`. Knee 53l remains held and 69s open. This section supersedes the historical migration and Spark-C instructions below.

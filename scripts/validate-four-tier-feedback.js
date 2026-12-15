@@ -123,13 +123,25 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
   const ordinary = stage(great.label);
   assert.deepEqual(ordinary.quad.getLocalPosition().toArray(), [0, 0, 0], "pooled glyph resets clearance at an ordinary safe anchor");
   // Parent's lowered XR track case must not be mistaken for the default flat floor.
-  const xrJoin = { nearZ: 4, edgeZ: 0, floorTopY: -2.62, trackY: -2.6225, joinWidth: 6.3 };
+  const xrJoin = { nearZ: 4, edgeZ: 0, floorTopY: -2.62, trackY: -2.6225, joinWidth: 6.3, depthWU: 108 };
   const xrModel = buildGameplaySceneModel({ ...frame(CENTER_MS, { ...lowTarget, heightWorldY: -1.6 }), presentation: "boxing_collider", xrTrackJoin: xrJoin });
   const xrTrack = xrModel.objects.find((object) => object.kind === "track");
-  const xrWord = parts(xrModel).label;
+  const split = parts(xrModel).label;
+  assert.ok(split.position.x < -xrJoin.joinWidth/2 && split.position.y > 0 && split.position.z < 0);
+  for(const [cell,side,hand] of [[5,-1,'right'],[6,1,'left']]){
+    for(const judgement of ['hit','miss']){
+      const target={...targetFor(judgement,judgement==='hit'?'great':'miss'),cell,hand};
+      const label=parts(buildGameplaySceneModel({...frame(judgement==='hit'?CENTER_MS:COMMIT_MS,target),xrTrackJoin:xrJoin})).label;
+      assert.ok(label.position.x*side>xrJoin.joinWidth/2,'physical column wins over crossing hand');
+      assert.equal(label.position.y,split.position.y);
+      stage(label,xrTrack.position.y);
+    }
+  }
+  // Keep exercising the low-anchor floor guard independently of split placement.
+  const xrWord = {...split,position:{x:-.5,y:-1.6,z:0}};
   assert.equal(xrTrack.position.y, -2.6225, "clearance consumes the actual current model track top");
   assert.deepEqual(stage(xrWord, xrTrack.position.y).quad.getLocalPosition().toArray(), [0, 0, 0], "safe XR word is not spuriously raised toward the flat floor");
-  const penetratingXr = parts(buildGameplaySceneModel({ ...frame(CENTER_MS, { ...lowTarget, heightWorldY: -2.5 }), presentation: "boxing_collider", xrTrackJoin: xrJoin })).label;
+  const penetratingXr = {...split,position:{x:-.5,y:-2.5,z:0}};
   assert.ok(stage(penetratingXr, xrTrack.position.y).quad.getLocalPosition().y > 0, "real penetration still receives clearance at a lowered XR floor");
   const flatTrack = buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "great"))).objects.find((object) => object.kind === "track");
   renderer.acquirePrimitiveEntity = () => null; // unrelated track GPU staging is not part of this source-only check

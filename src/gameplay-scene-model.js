@@ -446,6 +446,18 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
     const tierAnimation=tier==="miss"?"shake":"bounce";
     const alpha=elapsedMs<=FEEDBACK_HOLD_MS?1:clamp(1-(elapsedMs-FEEDBACK_HOLD_MS)/FEEDBACK_FADE_MS,0,1),motion=feedbackMotion(tierAnimation,elapsedMs,tuning.feedbackDurationMs);
     const visual=Object.freeze({text:/** @type {"Great"|"Good"|"Almost"|"Miss"} */(tierText),holdMs:FEEDBACK_HOLD_MS,fadeMs:FEEDBACK_FADE_MS,totalMs:tuning.feedbackDurationMs,elapsedMs,alpha,faceColor:tierColor,separationColor:"#171a22",depthBias:nearContact?.5:.01,apparentHeightCssPx:tierHeight,offsetX:motion.x,offsetY:motion.y,scale:motion.scale,animation:/** @type {"bounce"|"shake"} */(tierAnimation)});
+    // In XR the contact plane is within arm's reach. Put words farther down
+    // the lane, outside its edges, using the note's column even on crossovers.
+    const join=frame.xrTrackJoin;
+    if(join?.depthWU){
+      const side=Math.sign(positions[0].x+positions[positions.length-1].x);
+      if(side){
+        const width=join.joinWidth,z=join.nearZ-4*width;
+        const position={x:side*.86*width,y:(frame.gameplayLaneFrame?.pivot.y??0)+.18*width,z};
+        feedbackObjects.push(sceneObject(`${target.id}:feedback:0`,"feedback",role,target.id,position,{x:1,y:1,z:1},null,null,0,alpha,state,false,true,null,null,z,40,null,null,removal,visual));
+      }
+      return{objects:icons,feedback:feedbackObjects};
+    }
     const crossingAnchor=hit||nearContact;
     const crossingPositions=crossingAnchor?(target.kind==="guard"?[{x:(positions[0].x+positions[positions.length-1].x)/2,y:positions[0].y}]:positions.slice(0,1)):[{x:target.hand==="right"?1.5:-1.5,y:1.5}];
     for(const [index,p] of crossingPositions.entries())feedbackObjects.push(sceneObject(`${target.id}:feedback:${index}`,"feedback",role,target.id,{x:p.x,y:p.y,z:crossingAnchor?0:1.5},{x:1,y:1,z:1},null,null,0,alpha,state,false,true,null,null,crossingAnchor?0:1.5,40,null,null,removal,visual));

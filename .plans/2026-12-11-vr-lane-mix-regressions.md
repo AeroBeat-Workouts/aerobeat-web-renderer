@@ -16,6 +16,22 @@ Tracker `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`: `vr-auto-progression`, `
 
 ### December 14 execution and next check
 
+**9:21 PM ET — #14 correction awaiting retest.** Sent 467 isolated renderer `01dabb48` (direct child of `009fcba5`). Branch `358caea` adds the regression test. Four-tier, gameplay lane and renderer facade checks passed on isolated product source. Repeat guest Flow when the paired build and browser are available. No visual pass yet.
+
+**9:17 PM ET — #14 visual failure, browser released.** Guest Flow on paired `688202b8` / UI `7abdcc6e` / renderer `009fcba5` passed 272/272 steps. Native Great and Miss both appeared on each side with zero visible UI labels. Approaching arrows hid parts of both Miss words and the right Great ran under the song panel. Correct renderer placement and styling, then repeat the capture. Evidence: `/media/derrick/gambit-sdxc/aerobeat-c19/54ca/flow.log` lines 232–236 and sibling `integration-e2e/local-20261215-021411/feedback-{0,1,2,3}.png`. Bundle `integration-Bo1qtzat.js` SHA256 `7220f322e1bdc436ce6d17d586fb1dab2c9f94219c87e481b579424323b206fd`.
+
+**#14 debugging record**
+
+- Problem / expected: readable split words beside the lane, clear of arrows and panels.
+- Observed symptom / minimal reproduction: in guest Flow let the first notes pass, then swing. Dual Miss at y≈414 intersects arrows. Right Great spans x≈660–793 and enters the panel starting at x≈760.
+- Root cause / execution path: judgements reach `buildGameplaySceneModel` at ±.86 lane widths and .18 widths high. `acquireFeedbackEntity` applies full flat sizing (48 px Great); the resulting glyph spans about twice the approved example’s 65 px. Its center shares the projected arrow path.
+- Evidence / alternatives: native opacity 1 and no shared label rule out fading and duplicate text. Arrow depth is correct; disabling it would hide notes. Great’s white bitmap also differs from approved gold.
+- Failed approaches: restoring native visibility fixed suppression; a world anchor outside the track did not guarantee projected clearance.
+- Verification test: compare projected glyph bounds on the same guest journey with arrows and panel edges, including simultaneous misses. Check flat behavior separately.
+- Corrective action: reduce only XR size, raise above the observed arrow path, and tint XR Great. Preserve depth, column ownership and flat sizing.
+- Related files/components: `gameplay-scene-model.js`, `renderer-facade.js`, `validate-four-tier-feedback.js`.
+- Remaining uncertainty: moving arrows, different headset heights and Boxing need real capture after the change.
+
 **8:49 PM ET — #6 needs authoring.** Backend2 reports that `selected-musical-baker.js:67` and `musical-variants.js:131` always emit an empty `stanceActions` array. This also affected the stored December 13 Mixed360 song `119ed` (heuristic 1.2.5). Changing difficulty cannot supply the missing cue. The Coordinator assigned Backend2 to author real foot switches. Existing charts await Derrick’s approval for regeneration. Do not invent a foot change from a mode transition.
 
 **9:07 PM ET — #6 consumer.** Tested six pure Boxing recipe combinations on `54ca2d16`. With either knee choice, 90 and 360 select only a heading plan. Lanes Off has no timeline and, without knees, no selected package request. Coordinator confirmed Mixed all lanes and pure Boxing 90/360 only. Leave pure Boxing Off unchanged. The bundled content validator assumes initial Flow for stance, so a Boxing-only initial state is insufficient. Selecting Mixed also requires both native charts. Requested a producer sample to verify the warning and stance commit.

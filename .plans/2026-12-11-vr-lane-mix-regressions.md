@@ -12,7 +12,7 @@
 6. Pending: exercise latest-ui and Latest game as an athlete; record builds, results and captures. Get fresh independent review and repair/retest any defects.
 7. Pending: deliver recordings through 467, update docs and plan, close verified Beads, push and report SHAs and results.
 
-Tracker `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`: `vr-auto-progression`, `vr-destination-lane-far-sign`, `vr-mix-stance-change-signals`, `vr-destination-only-targets`, `vr-platform-track-animation`, `vr-mixed-360-directions`, `vr-interactable-rays`, `vr-split-hud-feedback`. Retain all historical checks. Both Latest paths required for this assignment.
+Tracker `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`: `vr-auto-progression`, `vr-destination-lane-far-sign`, `vr-mix-stance-change-signals`, `vr-boxing-off-stance` (Derrick’s separate December 14 lanes-off requirement, 70 → 71 required checks), `vr-destination-only-targets`, `vr-platform-track-animation`, `vr-mixed-360-directions`, `vr-interactable-rays`, `vr-split-hud-feedback`. Retain all historical checks. Both Latest paths required for this assignment.
 
 ### December 14 execution and next check
 

@@ -9,6 +9,8 @@ function frameMesh(device,theme){
  const mesh=new pc.Mesh(device);mesh.setPositions(positions);mesh.setColors(colors);mesh.update(pc.PRIMITIVE_TRIANGLES);return mesh;
 }
 
+/** @typedef {{yawDegrees:number,pivot:{x:number,y:number,z:number}}} SignLane */
+
 /** One world-space sign. No timers, SDK dispatch, camera movement, or hidden rAF. */
 export class TransitionSignComponent{
  /** @param {pc.AppBase} app @param {pc.Entity} parent @param {number} [layer] Existing gameplay target layer keeps translucent walls composited in depth order. */
@@ -23,15 +25,26 @@ export class TransitionSignComponent{
   this.frame=new pc.Entity('aero-transition-sign-frame',app);this.root.addChild(this.frame);
   /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
- /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ @param {boolean} [xrPresenting] */
- update(timeline,nowMs,farthestNoteZ,xrPresenting=false){
+ /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
+  * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null,destinationLane?:SignLane|null}|null} [xrPlacement] */
+ update(timeline,nowMs,farthestNoteZ,xrPlacement=null){
   if(this.disposed)return;const sample=sampleTransitionCue(timeline,nowMs);this.active=sample;if(!sample){this.hide();return;}
   if(!Number.isFinite(farthestNoteZ))throw new TypeError('Transition spawn depth invalid');
-  // V6's plane -20.2 is the minimum. Real spawn may be farther away. Move the
-  // entire sign behind it and scale its proportions, without following the head.
-  // Flat signs sit above the lane floor; only XR needs the native score HUD lift.
- const z=Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(z)/20.2,localY=(xrPresenting?10:4.25)*scale;
-  this.root.setLocalPosition(0,localY,z);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
+  // Size the V6 frame at its canonical depth before rotating; radius is 4.2.
+  const depth=xrPlacement?.farZ??Math.min(-20.2,farthestNoteZ-4.2),scale=Math.abs(depth)/20.2;
+  const turn=xrPlacement&&(sample.cue.kind==='left'||sample.cue.kind==='right');
+  const destination=turn?xrPlacement.destinationLane:null;
+  // XR turns center on the calibrated body plane; only the artwork scales with depth.
+  const localY=turn?(destination??xrPlacement.currentLane)?.pivot.y??0:(xrPlacement?.surfaceY??0)+4.25*scale;
+  let x=0,z=depth,yaw=0;
+  if(destination){
+   // gameplayRoot already supplies current yaw about the same calibrated pivot.
+   yaw=destination.yawDegrees-(xrPlacement?.currentLane?.yawDegrees??0);
+   const {x:px,z:pz}=destination.pivot,angle=yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+   x=px*(1-c)+(depth-pz)*s;
+   z=pz+px*s+(depth-pz)*c;
+  }
+  this.root.setLocalPosition(x,localY,z);this.root.setLocalEulerAngles(0,yaw,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}
   const key=`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;
   const ctx=this.context;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1024,1024);ctx.setTransform(128,0,0,-128,512,512);paintTransitionSign(ctx,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing);this.texture.setSource(this.canvas);this.drawnKey=key;

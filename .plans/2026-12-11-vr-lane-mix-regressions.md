@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 15, 11:40 AM ET — Flat candidate sent to UI92.** In the isolated replay only, changing flat feedback Y from 600 to 400 design units keeps X and panels fixed. Both event-6 words end at y379 above water at y400 (1280×800). See `/media/derrick/gambit-sdxc/aerobeat-c19/hudAB/shots/flat-low-1-0.png` and `flat-low-1-1.png`. Browser clear. Await UI92 supplier confirmation and 467 playback; no installed pass.
+
 **December 15, 11:04 AM ET — Low feedback ready for integration.** Sent 467 renderer `03cff0aa2182dfed35951c3f1948be1e0950fd43` only. Regression `d08c086` and lane-frame checks passed. Kept X ±.78 widths and both panels, changed Y from 1.24 to .54. At 5195.465 and 6240.363 ms the words end near y319, above horizon y328. The arrow still crosses progress. Local QA `9d3885ab-ca99-4523-8133-147d74df385c` verified running then passed both eyes. See `aerobeat-web-ui/review/hud-compare/vr-low-1-{0,1}.png` and `hudAB/low.log`. The previous 116°×90° mono preview was not representative. Corrected replay uses asymmetric 752×800 eyes at 94°×98.25° from [native Quest 3 measurements](https://risa2000.github.io/hmdgdb/hmd_cfgs/MetaQuest3_Native_R72.html), not a physical Quest Browser trace. UI92 flat and 467 installed results remain pending.
 
 **December 15, 10:53 AM ET — Derrick chose current horizontal placement and only enough lift to clear water.** No high words or panel changes. Check event 6 at both times, preserve low gaze, compare the preview projection with Quest 3, then hand off to 467. UI92 owns flat. Research worker `c0180f42-7fa4-4983-a138-714f507f875c` verified running to locate measured eye projections. C19 owns VR and the isolated capture correction. Installed checks remain open.

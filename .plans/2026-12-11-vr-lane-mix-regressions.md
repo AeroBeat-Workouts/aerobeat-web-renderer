@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 15, 11:50 AM ET — Flat supplier confirmed.** UI92 pushed `1aeeb8a98fb13c26d4cc0e7274e07777a66b7cbe` to UI main and notified 467. Rebuilt with that exact UI source. The 170×80 Miss and Great regions in `hudAB/shots/flat-supplier-1-{0,1}.png` matched the reviewed trial pixel for pixel. Level still clips in this isolated replay; panels remain unchanged. Await 467’s combined intake and genuine playback. Neither local replay counts as installed verification.
+
 **December 15, 11:40 AM ET — Flat candidate sent to UI92.** In the isolated replay only, changing flat feedback Y from 600 to 400 design units keeps X and panels fixed. Both event-6 words end at y379 above water at y400 (1280×800). See `/media/derrick/gambit-sdxc/aerobeat-c19/hudAB/shots/flat-low-1-0.png` and `flat-low-1-1.png`. Browser clear. Await UI92 supplier confirmation and 467 playback; no installed pass.
 
 **December 15, 11:04 AM ET — Low feedback ready for integration.** Sent 467 renderer `03cff0aa2182dfed35951c3f1948be1e0950fd43` only. Regression `d08c086` and lane-frame checks passed. Kept X ±.78 widths and both panels, changed Y from 1.24 to .54. At 5195.465 and 6240.363 ms the words end near y319, above horizon y328. The arrow still crosses progress. Local QA `9d3885ab-ca99-4523-8133-147d74df385c` verified running then passed both eyes. See `aerobeat-web-ui/review/hud-compare/vr-low-1-{0,1}.png` and `hudAB/low.log`. The previous 116°×90° mono preview was not representative. Corrected replay uses asymmetric 752×800 eyes at 94°×98.25° from [native Quest 3 measurements](https://risa2000.github.io/hmdgdb/hmd_cfgs/MetaQuest3_Native_R72.html), not a physical Quest Browser trace. UI92 flat and 467 installed results remain pending.

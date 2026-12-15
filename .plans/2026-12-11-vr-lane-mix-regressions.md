@@ -2,7 +2,7 @@
 
 ## Current decision and next real check
 
-**December 15, 2:15 PM ET — RC source handed to 467.** UI `b99d5c73b0bda5f6c9b6dfa787bb22c2e7748252` on `f886ccaf` passed the SDK menu-kit suite including flat and XR material checks. Assembly `d9f87cd4` unchanged: 8/8 focused tests, 32/33 full gameplay adapter tests. Score order undefined vs 16 at line 316 also fails on the unmodified SDK. Await 467 recordings for Level, growing and fading hit/Miss, then independent review. Prepare a separate port for the paired Latest presenter.
+**December 15, 2:15 PM ET — RC source handed to 467.** UI `b99d5c73b0bda5f6c9b6dfa787bb22c2e7748252` on `f886ccaf` passed the SDK menu-kit suite including flat and XR material checks. Assembly `d9f87cd4` unchanged: 8/8 focused tests, 32/33 full gameplay adapter tests. Score order undefined vs 16 at line 316 also fails on the unmodified SDK. Await 467 recordings for Level, growing and fading hit/Miss, then independent review. At 2:18 PM ET the separate Latest port `f46e0cbc51a63483d70109a741a31ca843ec666d` on `a04172a` passed the SDK menu-kit suite for both flat words, Level and preserved VR depth. Sent to 467 for integration, not installed. Await UI92 demo result and combined Latest captures.
 
 **December 15, 2:13 PM ET — efh.12 urgent RC exception.** Coordinator approved isolated J2 and Level fixes only, UI f886ccaf and Assembly d9f87cd4. 467 owns integration; no publish, repin or general HUD raise. Port separately to Latest.
 

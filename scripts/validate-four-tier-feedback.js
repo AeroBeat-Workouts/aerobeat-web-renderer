@@ -147,14 +147,16 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
   assert.deepEqual(ordinary.quad.getLocalPosition().toArray(), [0, 0, 0], "pooled glyph resets clearance at an ordinary safe anchor");
   // Parent's lowered XR track case must not be mistaken for the default flat floor.
   const xrJoin = { nearZ: 4, edgeZ: 0, floorTopY: -2.62, trackY: -2.6225, joinWidth: 6.3, depthWU: 108 };
-  // Latest guest Flow 1280×800: raised arrow reaches y325. The old word
-  // center was y348, with 80 horizontal pixels per 3.276 world units.
+  // Guest Flow: eye at 1.6 m, lane origin at .798 m, .6 m per world unit.
+  // The full word must sit just above water without requiring an upward glance.
   const flowJoin = { ...xrJoin, nearZ: 1.51, joinWidth: 4.2, depthWU: 72 };
   for (const cell of [5, 6]) {
     const missTarget = { ...targetFor('miss', 'miss'), cell };
     const word = parts(buildGameplaySceneModel({ ...frame(COMMIT_MS, missTarget), xrTrackJoin: flowJoin })).label;
-    const centerY = 348 - (word.position.y - 3.528) * 80 / 3.276;
-    assert.ok(centerY + word.feedback.apparentHeightCssPx / 2 < 325, 'XR Miss clears the raised Flow arrow');
+    assert.equal(word.position.x, (cell === 5 ? -1 : 1) * .78 * flowJoin.joinWidth);
+    const elevation = Math.atan2(.798 + .6 * word.position.y - 1.6, .82 - .6 * word.position.z);
+    const clearance = 400 * .8492 * Math.tan(elevation) - word.feedback.apparentHeightCssPx / 2;
+    assert.ok(clearance > 0 && clearance < 12, 'XR Miss stays just above the Quest 3 horizon');
   }
   const xrModel = buildGameplaySceneModel({ ...frame(CENTER_MS, { ...lowTarget, heightWorldY: -1.6 }), presentation: "boxing_collider", xrTrackJoin: xrJoin });
   const xrTrack = xrModel.objects.find((object) => object.kind === "track");
@@ -166,7 +168,7 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
       const label=parts(buildGameplaySceneModel({...frame(judgement==='hit'?CENTER_MS:COMMIT_MS,target),xrTrackJoin:xrJoin})).label;
       assert.ok(label.position.x*side>xrJoin.joinWidth/2,'physical column wins over crossing hand');
       assert.equal(label.position.y,split.position.y);
-      assert.ok(label.position.y > .7*xrJoin.joinWidth,'lift split words above the observed arrow row');
+      assert.equal(label.position.y, .54*xrJoin.joinWidth, 'keep both sides at the low gaze height');
       assert.ok(label.feedback.apparentHeightCssPx <= 24,'keep split words inside the panel gap');
       const glyph=stage(label,xrTrack.position.y);
       const color=renderer.entityMaterials.get(glyph.quad).diffuse;

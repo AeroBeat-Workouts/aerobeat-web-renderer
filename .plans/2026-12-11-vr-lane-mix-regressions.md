@@ -8,11 +8,15 @@
 2. In progress: `efh.3–.5` (#4–6). Trace earned Auto changes across songs, place turn signs at athlete height and check warnings before each Boxing stance change.
 3. In progress: `efh.6–.8` (#7–9). Place each target by its arrival lane even before the cut. Extend the new track from the platform and retract the old one. Check both directions including clock wrap. Matching IDs and times cannot excuse lane jumps.
 4. In progress: `efh.9–.10` (#10, #14) with UI92. Fade rays only over controls, from equipment during play and normal menu pose otherwise. Render real feedback above water on the correct side per approved Split HUD.
-5. Pending: hand isolated changes to 467. Check 43.2 m in both modes, target continuity and stereo signs including the six Aqua warnings, nearer notes and score clearance.
+5. In progress: 467 has the isolated renderer and Auto changes for integration. Check 43.2 m in both modes, target continuity and stereo signs including the six Aqua warnings, nearer notes and score clearance.
 6. Pending: exercise latest-ui and Latest game as an athlete; record builds, results and captures. Get fresh independent review and repair/retest any defects.
 7. Pending: deliver recordings through 467, update docs and plan, close verified Beads, push and report SHAs and results.
 
+Tracker `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`: `vr-auto-progression`, `vr-destination-lane-far-sign`, `vr-mix-stance-change-signals`, `vr-destination-only-targets`, `vr-platform-track-animation`, `vr-mixed-360-directions`, `vr-interactable-rays`, `vr-split-hud-feedback`. Retain all historical checks. Both Latest paths required for this assignment.
+
 ### December 14 execution and next check
+
+7:18 PM ET: verified coder `a50be1df-d8c0-4291-994e-af2b1a34bf7a` running on isolated #10 active host patch (enabled hover fade, preserve input). Parent owns renderer origins and #14.
 
 All three coder launches verified running. `56ea6f7a-481c-49c7-a4ad-3ac9e34e0486` traces Auto selection in an isolated Assembly copy. `006fe6c6-bd28-4cc4-91fd-30644ec585ee` finished stance tracing: four local December 11 Mixed360 packets contained zero stance actions; 84/84 MODE and turn samples matched. Requested a real nonempty chart from Backend2. No synthetic stance on mode entry.
 
@@ -22,7 +26,7 @@ Parent checked all 27 December 11 Mixed360 cuts against first rendered post-cut 
 
 December 14, 7:11 PM ET: #5 `3389eaa`, #7–8 `e3200b7`. Root467 received combined product-only `88c12e300b5325b6da5c164ce6b538de85382fe6` on `review/c19-efh-xr-intake` (parent `e70eadd` on `af66d00`, no held knee changes). The native facade rotates arriving targets relative to the active lane. Glass extends at warning start and retracts before the cut, each over at most 350 ms. The knee-free tree passed lane, facade and V6 sign validators including both directions, wrap, cut pose and seek. Next check in combined IWER: approaching notes from their first visible frame, animation and stereo occlusion. No installed pass.
 
-#4 worker confirmed that authored Mixed skipped adaptive preparation after choosing the first package. The isolated selection patch restored a previously earned rating but did not record results. Same worker continuing against Assembly `0ff341c9` to use existing rating path without credit for unplayed changes. UI92 confirmed that host owns hover and fade; SDK `9020d54` supplies the HUD controls. Renderer supplies equipment origins.
+#4 worker confirmed that authored Mixed skipped adaptive preparation after choosing the first package. The isolated selection patch restored a previously earned rating but did not record results. Worker finished against Assembly `0ff341c9`. Final `/tmp/c19-auto-yJJUPU/mixed-auto.patch` uses existing rating path without credit for unplayed changes. Parent verified applicability and 28 adaptive plus two next-song cases. Full recipe suite has the same 15 failures before and after, starting with missing `requestRecalibration`. Sent to 467 at 7:14 PM ET; await integrated SHA and real two-song run. UI92 confirmed that host owns hover and fade; SDK `9020d54` supplies the HUD controls. Renderer supplies equipment origins.
 
 ### Historical baseline (superseded where noted above)
 

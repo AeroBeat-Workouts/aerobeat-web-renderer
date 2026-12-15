@@ -134,7 +134,11 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
       const label=parts(buildGameplaySceneModel({...frame(judgement==='hit'?CENTER_MS:COMMIT_MS,target),xrTrackJoin:xrJoin})).label;
       assert.ok(label.position.x*side>xrJoin.joinWidth/2,'physical column wins over crossing hand');
       assert.equal(label.position.y,split.position.y);
-      stage(label,xrTrack.position.y);
+      assert.ok(label.position.y > .7*xrJoin.joinWidth,'lift split words above the observed arrow row');
+      assert.ok(label.feedback.apparentHeightCssPx <= 24,'keep split words inside the panel gap');
+      const glyph=stage(label,xrTrack.position.y);
+      const color=renderer.entityMaterials.get(glyph.quad).diffuse;
+      assert.equal(color.toString(false),judgement==='hit'?'#ffd166':'#ffffff','gold Great tint resets for colored Miss texture');
     }
   }
   // Keep exercising the low-anchor floor guard independently of split placement.

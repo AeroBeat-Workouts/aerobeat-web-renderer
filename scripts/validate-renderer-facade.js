@@ -321,7 +321,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   for(const topHeight of[0,.012])for(const shoulder of[1.08,1.45,1.8])for(const [mode,cell,hit] of[["flow",.6,.9],["boxing_spatial_grid",1.7/4,.875*(1.7/2-.18)],["boxing_collider",.4,.875*(1.6/2-.18)],["boxing_lanes",.7,.875*(2.8/2-.18)]]){
     const floor={radius:1.5,topHeight,trackJoin:{bearing:0,width:2.52}},rig=rigFor(cell,hit,shoulder),join=xrTrackJoinGeometry(floor,rig);
     assert.ok(join,`${mode} join exists`);
-    const s=1/cell,floorTopY=rig.position.y+topHeight*s,widthWU=Math.max(4.2,2.52*s),widthM=widthWU/s;
+    const s=1/cell,floorTopY=rig.position.y+topHeight*s,widthM=2.52,widthWU=widthM*s;
     approximate(join.floorTopY,floorTopY,`${mode} preserves true floor top`);
     const glassRealY=Math.min(.001,topHeight-.001);
     approximate(join.trackY,rig.position.y+glassRealY*s,`${mode} glass clears reference-floor sea and stays below cap`);
@@ -329,26 +329,30 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     if(topHeight>.002)assert.ok(glassRealY>0&&glassRealY<topHeight,"glass cannot go underwater outside the platform");
     approximate(join.edgeZ/s-hit,-1.5,`${mode} front tangent remains truthful`);
     approximate(join.nearZ/s-hit,0,`${mode} endpoint is underneath body/platform centre`);
-    approximate(join.joinWidthWU,widthWU,`${mode} genuine mode scale preserves at least native4.2WU`);
-    approximate(join.joinWidthM,widthM,`${mode} full physical track width`);
-    assert.ok(widthM>=2.52-1e-9);assert.ok(widthWU>=4.2);
+    approximate(join.joinWidthWU,widthWU,`${mode} compensates for calibrated cell size`);
+    approximate(join.joinWidthM,widthM,`${mode} matches Flow physical track width`);
     assert.equal(join.rampRunWU,0);assert.equal(join.rampDropWU,0);
     approximate(xrTrackJoinGeometry({...floor,trackJoin:{bearing:0,width:1.2}},rig).joinWidthWU,widthWU,"old narrow descriptor cannot taper the physical track");
-    const frame={presentation:mode,nowMs:1000,...(mode==="boxing_lanes"?{timingWindowBeforeMs:120,timingWindowAfterMs:240}:{}),targets:[pendingNote("height-control","left",undefined)],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:[1000,1250,1500]};
-    const model=buildGameplaySceneModel({...frame,xrTrackJoin:{nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,trackY:join.trackY,joinWidth:join.joinWidthWU}});
+    const frame={presentation:mode,nowMs:1000,...(mode==="boxing_lanes"?{timingWindowBeforeMs:120,timingWindowAfterMs:240}:{}),targets:[pendingNote("height-control","left",undefined)],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:[1000,1250,1500,1000+(join.depthWU-join.nearZ-1)/.006,1000+(join.depthWU-join.nearZ+1)/.006]};
+    const model=buildGameplaySceneModel({...frame,xrTrackJoin:{nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,trackY:join.trackY,joinWidth:join.joinWidthWU,depthWU:join.depthWU}});
     const track=model.objects.find((object)=>object.kind==="track");assert.ok(track);
     approximate(track.position.y,join.trackY,`${mode} real scene uses floor-aligned surface`);
-    approximate(track.position.z+36,join.nearZ,`${mode} whole GLB extends under centre`);
-    approximate(track.scale.x,widthWU/4.2,`${mode} only track X compensates native mode scale`);
-    assert.ok(track.scale.x>=1,"never shrink authored track for large calibration");
-    assert.equal(track.scale.y,1);assert.equal(track.scale.z,1);
+    approximate(track.position.z+36*track.scale.z,join.nearZ,`${mode} whole GLB extends under centre`);
+    approximate(track.scale.x,widthWU/4.2,`${mode} track width compensates native mode scale`);
+    if(mode==="boxing_lanes")approximate(track.scale.x,2.52/2.94,"wide Boxing rig shrinks only the glass to Flow width");
+    assert.equal(track.scale.y,1);
+    approximate(join.depthWU,43.2*s,`${mode} metric depth`);
+    approximate((track.position.z-36*track.scale.z)/s-hit,-43.2,`${mode} far endpoint in metres`);
     approximate(4.2*track.scale.x/s,widthM,`${mode} actual staged track width meets physical minimum`);
     if(mode==="boxing_spatial_grid")approximate(4.2/s,1.785,"pre-fix unscaled Boxing track was1.785m at actual1.7m arm span");
     if(mode==="boxing_collider")approximate(4.2/s,1.68,"pre-fix default Boxing track was1.68m");
     renderer.syncShadowReceiverToTrack(model.objects);
     approximate(receiver.getLocalScale().x,widthWU,"actual native receiver width matches track");
     approximate(receiver.getLocalScale().y,.02,"receiver thickness unchanged");
-    approximate(receiver.getLocalScale().z,72,"receiver depth unchanged");
+    approximate(receiver.getLocalScale().z,43.2*s,"receiver depth follows metric track");
+    renderer.syncShadowReceiverToTrack([{...track,scale:{...track.scale,z:track.scale.z*.5}}]);
+    approximate(receiver.getLocalScale().z,21.6*s,"depth-only change invalidates cached receiver");
+    renderer.syncShadowReceiverToTrack(model.objects);
     approximate(receiver.getLocalPosition().y,track.position.y-.011,`${mode} receiver follows actual track height, not stale webcam height`);
     approximate(receiver.getLocalPosition().y+.01,track.position.y-.001,"receiver top stays just below the visible glass, not its submerged bottom");
     if(topHeight>.002)assert.ok((receiver.getLocalPosition().y+.01-rig.position.y)/s>0,`${mode} catcher must stay above the host's opaque sea at each real calibration`);
@@ -367,12 +371,15 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     assert.ok(marks.every((object)=>object.position.y+object.scale.y/2<floorTopY),"all ground marks remain below the opaque cap");
     if(topHeight>.002)assert.ok(marks.every((object)=>(object.position.y+object.scale.y/2-rig.position.y)/s>0),"ground-mark tops remain visible above sea/land");
     assert.ok(marks.every((object)=>object.position.z+ (object.kind==="timing"?object.scale.z/2:0)<=join.nearZ+1e-9),"ground marks stop at the substrate end");
+    const farZ=join.nearZ-join.depthWU;
+    approximate(Math.min(...marks.filter((o)=>o.kind==="guidance_band").map((o)=>o.position.z)),farZ+1,`${mode} last mapped beat inside metric track`);
     const actors=(objects)=>objects.filter((object)=>!["track","timing","guidance_band"].includes(object.kind));
     const control=actors(buildGameplaySceneModel(frame).objects);assert.ok(control.some((object)=>object.kind==="icon"));
     assert.deepEqual(actors(model.objects),control,"target positions, scales and appearance are unchanged");
     if(cell<=.6)assert.ok(widthM/2<1.47,"normal full physical-width centre endpoint fits the agreed flat platform cap");
   }
   renderer.syncShadowReceiverToTrack(buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[]}).objects);
+  approximate(receiver.getLocalScale().z,72,"flat/native depth restores after XR");
   approximate(receiver.getLocalScale().x,4.2,"flat/native receiver width restores after XR expansion");
   approximate(receiver.getLocalPosition().y,-.811,"flat/native receiver height restores after XR floor alignment");
   renderer.shadowFloorEntity=null;receiver.destroy();
@@ -381,10 +388,11 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   assert.equal(high?.rampRunWU,0);approximate(high?.nearZ??NaN,1.5,"track ends under centre, not tangent");
   approximate(high.trackY,-.001/.6,"glass capped below even a zero-height declared floor");
   assert.equal(xrTrackJoinGeometry(renderer.xrFloor,{position:{x:0,y:0,z:0},yawDegrees:0,scale:1}),null,"no join without hitPlaneDistanceM");
-  for(const bad of[{nearZ:0,edgeZ:1,floorTopY:0,trackY:-.01,joinWidth:1},{nearZ:1,edgeZ:0,floorTopY:0,trackY:-.01,joinWidth:0},{nearZ:1,edgeZ:0,floorTopY:0,trackY:0,joinWidth:1},{nearZ:1,edgeZ:0,floorTopY:0,trackY:NaN,joinWidth:1},{nearZ:1,edgeZ:0,floorTopY:0}])assert.throws(()=>buildGameplaySceneModel({presentation:"flow",nowMs:0,targets:[],xrTrackJoin:/** @type {never} */(bad)}),/XR track join is invalid/);
+  const validJoin={nearZ:1,edgeZ:0,floorTopY:0,trackY:-.01,joinWidth:1,depthWU:72};
+  for(const bad of[{...validJoin,edgeZ:2},{...validJoin,joinWidth:0},{...validJoin,trackY:0},{...validJoin,trackY:NaN},{nearZ:1,edgeZ:0,floorTopY:0,trackY:-.01,joinWidth:1},...[0,-1,Infinity,NaN,"72"].map((depthWU)=>({...validJoin,depthWU}))])assert.throws(()=>buildGameplaySceneModel({presentation:"flow",nowMs:0,targets:[],xrTrackJoin:/** @type {never} */(bad)}),/XR track join is invalid/);
   // Guidance bands never render past the moved near end.
   const beats=Array.from({length:40},(_,index)=>500+index*250),flowJoin=xrTrackJoinGeometry(renderer.xrFloor,rigFor(.6,.9,1.45));
-  const bands=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:beats,xrTrackJoin:{nearZ:flowJoin.nearZ,edgeZ:flowJoin.edgeZ,floorTopY:flowJoin.floorTopY,trackY:flowJoin.trackY,joinWidth:flowJoin.joinWidthWU}}).objects.filter((object)=>object.kind==="guidance_band");
+  const bands=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:beats,xrTrackJoin:{nearZ:flowJoin.nearZ,edgeZ:flowJoin.edgeZ,floorTopY:flowJoin.floorTopY,trackY:flowJoin.trackY,joinWidth:flowJoin.joinWidthWU,depthWU:flowJoin.depthWU}}).objects.filter((object)=>object.kind==="guidance_band");
   assert.ok(bands.length>0&&bands.every((band)=>band.position.z<=flowJoin.nearZ),"guidance bands stop at the track's near end");
   // Flat frames are unchanged (no xrTrackJoin): the track keeps its 4 WU extension and there is no ramp.
   const flat=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[]});assert.equal(flat.objects.find((object)=>object.kind==="track")?.position.z,-32);assert.equal(flat.objects.some((object)=>object.kind==="track_ramp"),false);
@@ -395,7 +403,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   renderer.setXrRig(rigFor(.6,.9,1.45));approximate(renderer.describe().xr.trackJoin?.nearZ??NaN,flowJoin.nearZ,"describe reports the join while presenting");
   const facadeTrack=renderer.renderGameplayFrame({presentation:"flow",nowMs:1000,targets:[]}).model.objects.find((object)=>object.kind==="track");
   approximate(facadeTrack.position.y,flowJoin.trackY,"actual facade propagates independent glass height, not floor top");
-  approximate(facadeTrack.position.z+36,flowJoin.nearZ,"actual facade propagates centre overlap");
+  approximate(facadeTrack.position.z+36*facadeTrack.scale.z,flowJoin.nearZ,"actual facade propagates centre overlap");
   renderer.setXrFloor(null);assert.equal(renderer.describe().xr.trackJoin,null,"no floor, no join");
   renderer.xr=null;renderer.destroy();
   console.log("m5ix.22 gameplay theme (validation, precedence, describe, appearanceColor ignored) and VR track join geometry (Flow/Boxing, no-ramp, guidance/timing clipping) passed.");

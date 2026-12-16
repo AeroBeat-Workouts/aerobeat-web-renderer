@@ -70,11 +70,12 @@ renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);renderer.clear();as
  const facade=createAeroPlayCanvasRenderer(),updates=[];
  facade.setTransitionCueTimeline(timeline);facade.app={};
  facade.transitionSign={update(...args){updates.push(args);},hide(){}};
- const model={objects:[{targetId:'far-note',kind:'icon',position:{z:-80},scale:{z:2}}]};
+ const model={objects:[{id:'track-0',kind:'track',position:{x:0,y:-2,z:-34},scale:{x:1,y:1,z:1}},{targetId:'far-note',kind:'icon',position:{z:-80},scale:{z:2}}]};
  facade.syncTransitionSign({nowMs:1288},model);
  facade.xr={presenting:true};facade.syncTransitionSign({nowMs:1288},model);
  facade.xr.presenting=false;facade.syncTransitionSign({nowMs:1288},model);
- assert.deepEqual(updates.map(args=>args.slice(1)),[[1288,-81,false],[1288,-81,true],[1288,-81,false]],'facade preserves actual target depth/song time and forwards current XR state, not retained mode');
+ assert.deepEqual(updates.map(args=>args.slice(1,3)),Array(3).fill([1288,-81]),'facade preserves actual target depth and song time');
+ assert.deepEqual(updates.map(([, , ,placement])=>placement?[placement.farZ,placement.surfaceY]:null),[null,[-70,-2],null],'only XR forwards the actual track end and floor');
  facade.app=null;facade.xr=null;facade.transitionSign=null;facade.destroy();
 }
 // Exercise production update/hide/dispose while recording resource operations.
@@ -89,15 +90,39 @@ try{
  const distanceScale=60.2/20.2;
  assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'flat cue is centered at the back of the lane without the VR HUD lift');
  assert.ok(root.position[1]-4.2*distanceScale>0,'full flat frame stays above the lane floor');
- component.update(prepared,1288,-56,true);
- assert.deepEqual(root.position,[0,10*distanceScale,-60.2],'XR retains the approved native LIVE score HUD clearance');
- component.update(prepared,1288,-56,false);
+ const pivot={x:2,y:1,z:3},xr={farZ:-70,surfaceY:-2,currentLane:{pivot,yawDegrees:30},destinationLane:{pivot,yawDegrees:120}};
+ const k=70/20.2,y=-2+4.25*k;
+ component.update(prepared,1288,-56,xr);
+ assert.deepEqual(root.position,[0,y,-70],'boxing stays at the track end despite a destination');
+ assert.ok(root.position[1]-4.2*k>xr.surfaceY);assert.deepEqual(root.scale,[k,k,k]);
+ component.update(prepared,1288,-56,null);
  assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'XR exit restores flat placement even at a paused cue time');
  assert.deepEqual(root.scale,[distanceScale,distanceScale,distanceScale],'original distance-proportional angular size retained');
  assert.deepEqual(root.euler,[0,0,0],'no cue/camera/head/world rotation');
  component.update(prepared,1288,-56);assert.equal(calls.filter(([key])=>key==='upload').length,1,'paused clock reuses uploaded ink');
  component.update(prepared,1000,-56);assert.equal(root.euler[1],0,'only the shared native gameplay lane parent rotates');assert.equal(root.position[0],0);assert.equal(component.active.phase,0,'seek/restart recomputes from true clock');
  assert.ok(calls.some(([key,text])=>key==='strokeText'&&text==='BOXING'));assert.ok(calls.some(([key,text])=>key==='fillText'&&text==='BOXING'));assert.ok(!calls.some(([key])=>key==='fillRect'||key==='strokeRect'),'no label backing or border');
+ for(const [kind,destinationYaw] of [['left',120],['right',-60]]){
+  const arrow=createTransitionCueTimeline([{...timeline[0],kind}]);
+  const placement={...xr,destinationLane:{pivot,yawDegrees:destinationYaw}};
+  for(let i=0;i<2;i++){
+   component.update(arrow,1288,-81,placement);
+   assert.deepEqual(root.euler,[0,0,0],'turn stays aligned with the departing lane');
+   assert.deepEqual(root.scale,[k*.75,k*.75,k*.75]);
+   assert.deepEqual(root.position,[0,pivot.y,-70],'paused arrow stays on the departing lane at athlete height');
+  }
+  component.update(arrow,1288,-81,{...placement,farZ:-101,surfaceY:-3});
+  assert.equal(root.position[1],pivot.y,'track depth and floor do not lift the arrow');
+  assert.deepEqual(root.scale,[3.75,3.75,3.75]);
+  component.update(arrow,1288,-81,{...placement,destinationLane:null});
+  assert.deepEqual(root.position,[0,pivot.y,-70]);assert.deepEqual(root.euler,[0,0,0]);
+  component.update(arrow,1288,-81,placement);
+  component.update(arrow,1288,-56,null);
+  assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2]);assert.deepEqual(root.euler,[0,0,0]);
+  component.update(arrow,1288,-81,placement);
+  component.update(prepared,1288,-81,placement);
+  assert.deepEqual(root.position,[0,y,-70]);assert.deepEqual(root.euler,[0,0,0]);
+ }
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
 }finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;}

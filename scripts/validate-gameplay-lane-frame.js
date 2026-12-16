@@ -1,7 +1,8 @@
 // Source-only native PlayCanvas transforms. No browser, GPU, or simulated scene model.
 import assert from 'node:assert/strict';
 import * as pc from 'playcanvas';
-import { createAeroPlayCanvasRenderer } from '../src/index.js';
+import { createAeroPlayCanvasRenderer, sampleTransitionCue } from '../src/index.js';
+import { TransitionSignComponent } from '../src/transition-sign-component.js';
 
 const epsilon=1e-5;
 const values=(v)=>[v.x,v.y,v.z];
@@ -116,6 +117,109 @@ for(const hosted of [false,true]){
     renderer.destroyGameplayLaneRoot();
   }else{
     console.log('GAP: destroyGameplayLaneRoot() not exposed; native matrix coverage only, lane disposal needs parent lifecycle QA.');
+  }
+  app.root.destroy();
+}
+// Actual PlayCanvas composition, without a graphics device or glow quad.
+{
+  const renderer=createAeroPlayCanvasRenderer(),layers=new pc.LayerComposition('turn-order');
+  const world=new pc.Layer({id:pc.LAYERID_WORLD,name:'World'});
+  layers.push(world);
+  renderer.app={scene:{layers}};
+  renderer.cameraEntity={camera:{layers:[world.id]}};
+  renderer.createHazardGlowQuad=()=>{};
+  renderer.createGameplayLayers();
+  const ink=renderer.xrTurnInkLayer;
+  assert.ok(layers.getTransparentIndex(world)<layers.getTransparentIndex(ink));
+  assert.ok(layers.getTransparentIndex(ink)<layers.getTransparentIndex(renderer.flowColliderOverlayLayer));
+  assert.equal(ink.clearDepthBuffer,false);
+  assert.ok(renderer.cameraEntity.camera.layers.includes(ink.id));
+  renderer.removeGameplayLayers();
+  assert.equal(layers.getTransparentIndex(ink),-1);
+  assert.deepEqual(renderer.cameraEntity.camera.layers,[world.id]);
+}
+// Compare the native pre-cut arrow to the real post-cut lane endpoint.
+// Retain the ink cache so only Canvas/GPU allocation is skipped.
+for(const hosted of [false,true]){
+  const {renderer,app,lane,roots}=fixture(hosted),track=roots[1],root=roots.at(-1);
+  renderer.xr={presenting:true};
+  const pivot={x:1,y:1.5,z:2},surfaceY=-2;
+  track.setLocalPosition(0,surfaceY,-49);track.setLocalScale(1,1,102/72);
+  const model={objects:[{kind:'track',position:track.getLocalPosition(),scale:track.getLocalScale()}]};
+  const ink={render:{layers:[17]}};
+  renderer.xrTurnInkLayer={id:23};
+  renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root,ink,layer:17});
+  for(const [from,to,kind] of [
+    [30,60,'left'],[-30,-60,'right'],[150,-180,'left'],[-180,150,'right'],
+    // Native clock positions 11 ↔ 12 wrap between -330° and identity.
+    [-330,0,'right'],[0,-330,'left'],[-300,-30,'right'],[-30,-300,'left'],
+  ]){
+    renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
+    const timeline=renderer.transitionCueTimeline,current={pivot,yawDegrees:from},destination={pivot,yawDegrees:to};
+    renderer.applyGameplayLaneFrame(current);
+    const before=matrix(lane);
+    for(const nowMs of [100,699,300,300]){
+      const {phase}=sampleTransitionCue(timeline,nowMs);
+      Object.assign(renderer.transitionSign,{theme:timeline.theme,drawnKey:`${timeline.theme}/${kind}/${phase}/${timeline.durations.boxing}`});
+      renderer.syncTransitionSign({nowMs,gameplayLaneFrame:current,transitionDestinationLaneFrame:destination},model);
+      assert.deepEqual(ink.render.layers,[23],'XR turn ink uses the post-scenery layer');
+      near(matrix(lane),before,'arrow never moves current track early');
+    }
+    const targets=[{id:'old',beatCenterMs:699},{id:'cut',beatCenterMs:700},{id:'future',beatCenterMs:1100}];
+    const previewAt=nowMs=>renderer.lanePreview({nowMs,targets,gameplayLaneFrame:current,transitionDestinationLaneFrame:destination});
+    const preview=previewAt(699);
+    assert.deepEqual([...preview.arriving],['cut','future']);
+    assert.equal(previewAt(700),null);
+    for(const [time,oldLength,newLength] of [[250,1,.5],[550,.5,1],[250,1,.5]]){
+      const tracks=renderer.previewTracks(model.objects,previewAt(time));
+      near(tracks.map(t=>t.scale.z*72),[102*oldLength,102*newLength],'extend then retract, including seek');
+      near(tracks.map(t=>t.position.z+36*t.scale.z),[2,2],'platform ends stay fixed');
+    }
+    // Identical local poses separate before the cut. The arriving note then
+    // takes the old slot without jumping or leaving a duplicate behind.
+    renderer.gameplayAssetLoader.describe=()=>({state:'ready',generation:renderer.assetPoolGeneration});
+    const icons=['old','cut'].map(targetId=>({kind:'icon',id:`icon:${targetId}`,targetId,
+      assetId:'any-note/outlined-circle-v1',position:{x:1.5,y:.4,z:-12},scale:{x:1,y:1,z:1},
+      rotationZRad:Math.PI/4,renderOrder:1,role:'left',alpha:1}));
+    renderer.updateSceneObjects(icons,{});
+    const [old,note]=renderer.assetPools.get(icons[0].assetId);
+    const original=matrix(old);
+    renderer.updateSceneObjects(icons,{},preview);
+    const approach=matrix(note);
+    near(matrix(old),original,'old note stays on current heading');
+    assert.notDeepEqual(original,approach,'cut note changes heading early');
+    renderer.applyGameplayLaneFrame(destination);
+    renderer.updateSceneObjects(icons.slice(1),{});
+    assert.equal(old.name,'icon:cut');
+    assert.equal(note.enabled,false,'no duplicate in the previous slot');
+    near(matrix(old),approach,'cut note keeps its world pose across pooled slot reuse');
+    renderer.applyGameplayLaneFrame(current);
+    const arrow=root.getPosition().clone(),forward=root.forward.clone();
+    const far=track.getWorldTransform().transformPoint(new pc.Vec3(0,0,-36));
+    assert.ok(Math.hypot(arrow.x-far.x,arrow.z-far.z)<.00005,'arrow centered over departing track end');
+    near(values(forward),values(track.forward),'arrow faces with departing lane, including clock wrap');
+    renderer.applyGameplayLaneFrame(destination);renderer.syncTransitionSign({nowMs:700,gameplayLaneFrame:destination},model);
+    assert.equal(root.enabled,false,'cut ends arrow');
+  }
+  // Long Mixed 360 warnings must not stretch the extension across the whole cue.
+  for(const endMs of [3764,4114]){
+    renderer.setTransitionCueTimeline([{id:'long',kind:'right',startMs:0,endMs}]);
+    const frame={gameplayLaneFrame:{pivot,yawDegrees:-330},transitionDestinationLaneFrame:{pivot,yawDegrees:0},targets:[{id:'due',beatCenterMs:endMs}]};
+    for(const [nowMs,lengths] of [[0,[1]],[175,[1,.5]],[350,[1,1]],[endMs-350,[1,1]],[endMs-175,[.5,1]]]){
+      const preview=renderer.lanePreview({...frame,nowMs});
+      assert.ok(preview.arriving.has('due'),'cut note belongs to destination from cue onset');
+      const tracks=renderer.previewTracks(model.objects,preview);
+      near(tracks.map(t=>t.scale.z*72/102),lengths,'long cue uses bounded extension and retraction');
+    }
+  }
+  // A cached turn must not leave subsequent MODE cues or flat play on the XR ink layer.
+  for(const [presenting,kind,expected] of [[true,'boxing',17],[true,'right',23],[false,'right',17]]){
+    renderer.xr.presenting=presenting;
+    renderer.setTransitionCueTimeline([{id:'reuse',kind,startMs:100,endMs:1600}]);
+    const timeline=renderer.transitionCueTimeline,{phase}=sampleTransitionCue(timeline,300);
+    Object.assign(renderer.transitionSign,{theme:timeline.theme,drawnKey:`${timeline.theme}/${kind}/${phase}/${timeline.durations.boxing}`});
+    renderer.syncTransitionSign({nowMs:300},model);
+    assert.deepEqual(ink.render.layers,[expected],`reused ${kind} ink (XR=${presenting})`);
   }
   app.root.destroy();
 }

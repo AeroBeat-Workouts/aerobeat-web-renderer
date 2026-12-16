@@ -2,6 +2,12 @@
 
 ## Current decision and next real check
 
+**December 16, 4:32 AM ET — #10 improved in one installed comparison; continuous animation not achieved.** Matched `integration-BwZsGy4A.js` under both locks. Guest Home → Daily → Preview on Pico, IWER Quest 3 and SwiftShader, 486 updates. Browser closed and CLEAR returned to 467. Both timing authorizations spent; no retry.
+
+- Versus saved `D6VDoceB` baseline, largest transition update gap fell from 1,597.5 to 637.7 ms (60.1%). Trigger to Preview was 313.2 → 170.4 ms; selection threshold 2,370.6 → 1,263.4 ms. Second callback still took 633.6 ms with just 6.9 ms thread CPU. Host load and game build differed. This does not isolate the SDK or predict Quest latency.
+- Modifiers and Workout first enabled at +873.6 and +923.0 ms. All 10 and 7 enabled parts respectively had canvas and texture. Each panel had at least one live unlocked target by +1,263.4 and +1,293.5 ms. Neither pixels nor a second click were tested.
+- Fresh reviewer `d90c5b2f-b545-47bf-ac98-77ccbcf21ec0` independently confirmed the remaining interruption, including consecutive 94.5 and 108 ms reveal gaps. Evidence: `/media/derrick/gambit-sdxc/aerobeat-c19/qr76l/` and `candidate-aa76f9a/`, each with `timing.cjs`, `out/frames.json` and `out/trace.json`. Await Derrick’s physical check before further changes. Renderer #4–6 integration and remaining R5.2 and RC019 checks stay open.
+
 **December 16, 4:16 AM ET — #10 installed on Latest, timing unverified.** UI92 published SDK `aa76f9ac` alone. 467 confirmed game `e0ab3eb5`, bundle `integration-BwZsGy4A.js`. Reported to Coordinator. No RC change. The separate `qr76l/candidate-aa76f9a/timing.cjs` passed offline syntax checks; its one-shot guard is unused. Wait for explicit 467 browser clearance. Compare against the saved baseline without rerunning it. First-visible texture counts and live target readiness are observations, not pixel or click proof.
 
 **December 16, 4:12 AM ET — #8 and #9 installed; #10 reviewed.** 467 confirmed Latest `e0ab3eb5`. Verified ancestry of HUD `ab85e90b` / `01f3d2c1` and calories `a08df30c`. Reported inclusion to Coordinator, not behavioral proof. Renderer #4–6 not yet integrated. UI92 independently passed the menu validator and cleared `aa76f9a` for Latest-only timing. 467 opened the SDK push window, not the browser slot. Wait for exact installed identity and explicit clearance after 06f3 and UI92. In the one comparison, observe both later panels’ first visible textures and target readiness without pressing a second control.

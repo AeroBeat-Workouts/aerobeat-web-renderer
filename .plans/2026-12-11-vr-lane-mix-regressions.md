@@ -2,7 +2,11 @@
 
 ## Current decision and next real check
 
-**5:03 PM ET — awaiting 467’s build confirmation.** Corrected observer ready. `game-ZUuB3CzV` stopped before input because Latest changed to `integration-b_Q5xhtb.js`. Both search and detail flags were false. Four GETs used; the final two remain unused. Resume with the confirmed script, not the previous build.
+**December 16, 12:11 AM ET — efh.11 waits for a current game script and shared CPU window.** Asked Coordinator. The 5:03 PM ET script was confirmed as 2bc81fec but superseded by at least c0905fcc per Assembly h09nk. Do not reuse either pin without confirmation. Keep the final two guest requests for one corrected trace, then independently review and report to 467 and Coordinator.
+
+**Webcam handoff — yapec/k3rix.** Latest 2bc81fec matches the submitted pause source and test. Per h09nk and jwr2w, the corrected Library replay reached countdown but lost tracking after a 782 ms camera gap, above the unchanged 750 ms limit. It did not exercise manual pause. On December 15 at 6:15 PM ET Coordinator deferred T-pose and scoring to Derrick’s real webcam. Neither passed automatically. Uncontended fixture follow-up: 5hlv4.
+
+**December 15, 5:03 PM ET — awaiting 467’s build confirmation.** Corrected observer ready. `game-ZUuB3CzV` stopped before input because Latest changed to `integration-b_Q5xhtb.js`. Both search and detail flags were false. Four GETs used; the final two remain unused. Resume with the confirmed script, not the previous build.
 
 **December 15, 5:02 PM ET — efh.11 final game check cleared.** Coordinator allowed one corrected trace, two anonymous BeatSaver GETs maximum (six total), no downloads or writes. Problem: Search drag produced `rows: []` until settled. The Preview selector fix proved selection but not motion. SDK `search-grid.js` places tiles through `scroll.js` movingPart, which writes design Y and disables busy targets while still drawing them. The observer excluded disabled targets and accepted an empty comparison. Route teardown can also remove tiles, but does not explain the grip gap on Search. Verify by recording live design Y, world Y and disabled state on rendered frames, including before input and after release. Require measurable continued movement with controller still and nonempty unchanged Search positions on trigger before Preview. No product change. Review and send results to 467 and Coordinator.
 

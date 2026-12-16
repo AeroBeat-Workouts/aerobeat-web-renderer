@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 16, 3:07 AM ET — Do not count the isolated 0.1.8 Library QA snapshot as Live-ready.** Assembly 6f88b279 lacks matching Auto 463eff15, debug c45d1c99 and paused-arrow 98dc2859 patches. Each passed an individual `git apply --check` without modifying the candidate. Notified 467 and Coordinator. Check the next authorized candidate, not just its version. HUD and calorie changes match the three integration commits ending at a08df30c by `git range-diff`; installation still unconfirmed.
+
 **December 16, 3:04 AM ET — Grip cleared. Daily lag still unexplained.** Assembly qr76l: the XR trigger calls the SDK selection handler synchronously. No release, dwell or repeat delay appeared in this path. All 23 trigger checks passed on 50778fc9. They do not measure headset frame stalls or the cost of scanning targets. No input change justified. Sent findings to 467, who owns the Daily selection through Preview check.
 
 Resume with 467’s next installed build report. Confirm departing signs, last-note retraction and equal widths (renderer efh.13–15), panel rotation (in98m) and transition calories (pluds). Report each inclusion separately from actual gameplay verification. Latest game a264804c and demo 46b3bec8 include Pause SDK b72aba8 (UI 2p4). No browser or playback retries. Await authorized evidence on both hosts, RC 0.1.8+ checks and fresh independent review. Physical Auto and Mixed remain Derrick’s checks.

@@ -2,6 +2,10 @@
 
 ## Current decision and next real check
 
+**December 16, 2:53 AM ET — Transition fix ready for Latest.** No approved calorie estimator exists. Per Coordinator, assembly pluds 50778fc9 hides missing estimates and preserves measured zero. Sent to 467. Three transition checks failed before; all 13 focused checks passed after. Separate video identity assertion failed before and after. Host suite could not import MOUSE_WORKOUT_NOTICE from the linked SDK.
+
+Latest game a264804c ancestry confirms Auto 463eff15, debug c45d1c99, paused arrows 98dc2859 and tip/beam 9ac030b3, 2a057b82 and a264804c. Inclusion is not visual verification. Next: investigate playlist lag with 467 and confirm renderer, rotation and calorie pins. No browser retries.
+
 **December 16, 2:49 AM ET — Grip cleared; work continues.** 467 confirmed Latest game a264804c and demo 46b3bec8 with SDK b72aba8 (Pause on score plane). The one approved non-Auto Guest check timed out before gameplay after preview. Browser released; no retry. See `/media/derrick/gambit-sdxc/aerobeat-c19/beam364/run.log`. No new pointer or Pause visual proof.
 
 Assembly in98m 94fade00 and 4fdb4d00 sent to 467. Score, song, Pause and targeting rotate together over the final 350 ms before a turn. Authored and XR checks: 147 passed, one skipped, including signed world position, hit, depth and menu return. Ten calibration harness failures reproduced on baseline. Await exact beam, lane and HUD inclusion and authorized installed review. Next: trace missing transition calories, coordinate playlist-of-the-day lag with 467. RC 0.1.8+ Auto, debug and arrows still need confirmation. Derrick alone checks physical Auto and Mixed.

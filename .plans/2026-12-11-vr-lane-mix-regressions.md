@@ -2,6 +2,11 @@
 
 ## Current decision and next real check
 
+**December 16, 4:05 AM ET — Daily Preview candidate ready for review, not installed.** Coordinator approved an isolated Latest-only change at 3:46 AM ET. C19 pushed SDK `aa76f9a` on `review/c19-pause-plane` (UI qea, Assembly qr76l). Playlist paints immediately. Modifiers and workout paint on successive hidden updates. Earlier redraws supersede pending work. Visible parts flush before rendering and removed parts skip pending paint. Reveal and input rules are unchanged.
+
+- UI 71b worker `a6623fe8-4f1b-4ee7-bbaf-9265c714e97f` supplied the failing regression. C19 added stagger and zero-delay flush cases. Preview-local scheduling interfered with the selected-sign-only repaint check; moving scheduling to the kit update resolved it. Full `validate-menu-kit-api.js` and `git diff --check` pass, source only.
+- Await UI92 review, then 467’s Latest bundle and browser slot. Compare **one** new Guest capture with the saved baseline below, no retry. SwiftShader waits may exaggerate Quest latency; Derrick confirms on device. No RC change. 06f3 owns the separate RC019 behavior run, not C19. Remaining Latest pins, both-host R5.2 checks and fresh artifact review are still open.
+
 **December 16, 3:43 AM ET — qr76l diagnosis and proposed fix, offline only.** The 1.59 s callback was almost entirely waiting, not CPU work on the browser main thread. Ask UI92 and 467 to consider staging Preview canvas painting by panel before any further capture. No change to shared timing.
 
 - **Problem and expected behavior:** Guest Home → Daily → Preview should animate continuously. In the only sample the next update took 1,597.5 ms. Repeatability on Quest is unknown.

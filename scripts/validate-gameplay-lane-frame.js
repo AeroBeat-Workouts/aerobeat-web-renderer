@@ -213,12 +213,11 @@ for(const hosted of [false,true]){
     near(matrix(old),approach,'cut note keeps its world pose across pooled slot reuse');
     renderer.applyGameplayLaneFrame(current);
     const arrow=root.getPosition().clone(),forward=root.forward.clone();
-    assert.equal(Math.sign(forward.dot(lane.right)),kind==='right'?1:-1,'preview faces the indicated side of the current lane, including clock wrap');
+    const far=track.getWorldTransform().transformPoint(new pc.Vec3(0,0,-36));
+    assert.ok(Math.hypot(arrow.x-far.x,arrow.z-far.z)<.00005,'arrow centered over departing track end');
+    near(values(forward),values(track.forward),'arrow faces with departing lane, including clock wrap');
     renderer.applyGameplayLaneFrame(destination);renderer.syncTransitionSign({nowMs:700,gameplayLaneFrame:destination},model);
     assert.equal(root.enabled,false,'cut ends arrow');
-    const far=track.getWorldTransform().transformPoint(new pc.Vec3(0,0,-36));
-    assert.ok(Math.hypot(arrow.x-far.x,arrow.z-far.z)<.00005,'arrow centered over post-cut track end');
-    near(values(forward),values(track.forward),'arrow faces with destination lane');
   }
   // Long Mixed 360 warnings must not stretch the extension across the whole cue.
   for(const endMs of [3764,4114]){

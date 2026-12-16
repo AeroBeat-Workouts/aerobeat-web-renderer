@@ -102,17 +102,18 @@ try{
  component.update(prepared,1288,-56);assert.equal(calls.filter(([key])=>key==='upload').length,1,'paused clock reuses uploaded ink');
  component.update(prepared,1000,-56);assert.equal(root.euler[1],0,'only the shared native gameplay lane parent rotates');assert.equal(root.position[0],0);assert.equal(component.active.phase,0,'seek/restart recomputes from true clock');
  assert.ok(calls.some(([key,text])=>key==='strokeText'&&text==='BOXING'));assert.ok(calls.some(([key,text])=>key==='fillText'&&text==='BOXING'));assert.ok(!calls.some(([key])=>key==='fillRect'||key==='strokeRect'),'no label backing or border');
- for(const [kind,destinationYaw,yaw,x,z] of [['left',120,90,-71,5],['right',-60,-90,75,1]]){
+ for(const [kind,destinationYaw] of [['left',120],['right',-60]]){
   const arrow=createTransitionCueTimeline([{...timeline[0],kind}]);
   const placement={...xr,destinationLane:{pivot,yawDegrees:destinationYaw}};
   for(let i=0;i<2;i++){
    component.update(arrow,1288,-81,placement);
-   assert.deepEqual(root.euler,[0,yaw,0]);assert.deepEqual(root.scale,[k,k,k]);
-   assert.ok(Math.abs(root.position[0]-x)<1e-9&&root.position[1]===pivot.y&&Math.abs(root.position[2]-z)<1e-9,'paused arrow rotates once at athlete height');
+   assert.deepEqual(root.euler,[0,0,0],'turn stays aligned with the departing lane');
+   assert.deepEqual(root.scale,[k*.75,k*.75,k*.75]);
+   assert.deepEqual(root.position,[0,pivot.y,-70],'paused arrow stays on the departing lane at athlete height');
   }
   component.update(arrow,1288,-81,{...placement,farZ:-101,surfaceY:-3});
   assert.equal(root.position[1],pivot.y,'track depth and floor do not lift the arrow');
-  assert.deepEqual(root.scale,[5,5,5]);
+  assert.deepEqual(root.scale,[3.75,3.75,3.75]);
   component.update(arrow,1288,-81,{...placement,destinationLane:null});
   assert.deepEqual(root.position,[0,pivot.y,-70]);assert.deepEqual(root.euler,[0,0,0]);
   component.update(arrow,1288,-81,placement);

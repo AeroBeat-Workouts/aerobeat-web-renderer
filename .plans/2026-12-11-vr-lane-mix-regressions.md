@@ -2,6 +2,10 @@
 
 ## Current decision and next real check
 
+**December 16, 2:49 AM ET — Grip cleared; work continues.** 467 confirmed Latest game a264804c and demo 46b3bec8 with SDK b72aba8 (Pause on score plane). The one approved non-Auto Guest check timed out before gameplay after preview. Browser released; no retry. See `/media/derrick/gambit-sdxc/aerobeat-c19/beam364/run.log`. No new pointer or Pause visual proof.
+
+Assembly in98m 94fade00 and 4fdb4d00 sent to 467. Score, song, Pause and targeting rotate together over the final 350 ms before a turn. Authored and XR checks: 147 passed, one skipped, including signed world position, hit, depth and menu return. Ten calibration harness failures reproduced on baseline. Await exact beam, lane and HUD inclusion and authorized installed review. Next: trace missing transition calories, coordinate playlist-of-the-day lag with 467. RC 0.1.8+ Auto, debug and arrows still need confirmation. Derrick alone checks physical Auto and Mixed.
+
 **December 16, 2:21 AM ET — Pointer and Pause ready for integration, not installed proof.** Assembly 2dc1f5f9 prevents fallback planes from showing a cursor or selecting a control. 364634fa replaces the one-pixel immediate line with a ribbon on the cursor layer. Sent both to 467 for pairing with SDK b72aba8 from UI92. XR 91/91 including beam width and endpoints. Menu 267/271; all four failures reproduced on 7346e3a3 (three Premium dwell checks and Recalibrate). Verify the visible line, hover marker, trigger and idle clearing in an approved non-Auto run. Next source work: rotate both panels and Pause with lane heading, including XR input and cursor, then transition calories and POTD lag.
 
 **December 16, 2:04 AM ET — Guest testing concluded; no more agent Auto runs.** After 467 review and release, Latest 9ac030b3 UI eb988df ran once with native IWER controller swings. Song 1 scored 33,700 from 202 hits at 55.6% accuracy. Rating fell from 2 to 1.31. No step earned. Stopped at song 2 Easy assertion; Results unobserved. Browser released and reported. Derrick confirms Auto physically.

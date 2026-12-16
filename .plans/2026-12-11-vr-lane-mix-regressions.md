@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 16, 4:12 AM ET — #8 and #9 installed; #10 reviewed.** 467 confirmed Latest `e0ab3eb5`. Verified ancestry of HUD `ab85e90b` / `01f3d2c1` and calories `a08df30c`. Reported inclusion to Coordinator, not behavioral proof. Renderer #4–6 not yet integrated. UI92 independently passed the menu validator and cleared `aa76f9a` for Latest-only timing. 467 opened the SDK push window, not the browser slot. Wait for exact installed identity and explicit clearance after 06f3 and UI92. In the one comparison, observe both later panels’ first visible textures and target readiness without pressing a second control.
+
 **December 16, 4:05 AM ET — Daily Preview candidate ready for review, not installed.** Coordinator approved an isolated Latest-only change at 3:46 AM ET. C19 pushed SDK `aa76f9a` on `review/c19-pause-plane` (UI qea, Assembly qr76l). Playlist paints immediately. Modifiers and workout paint on successive hidden updates. Earlier redraws supersede pending work. Visible parts flush before rendering and removed parts skip pending paint. Reveal and input rules are unchanged.
 
 - UI 71b worker `a6623fe8-4f1b-4ee7-bbaf-9265c714e97f` supplied the failing regression. C19 added stagger and zero-delay flush cases. Preview-local scheduling interfered with the selected-sign-only repaint check; moving scheduling to the kit update resolved it. Full `validate-menu-kit-api.js` and `git diff --check` pass, source only.

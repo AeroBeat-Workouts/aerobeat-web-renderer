@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 16, 1:05 PM ET — #9 account test repaired.** 467 reported two failing deletion tests on `39c2f706`. C19 reproduced both on `bf4c411f`. The test host lacked the real storage and calorie cleanup bindings. Assembly `3d8a4351` restores them in the fixture only. All 55 calibration and calorie tests passed. Accepted deletion clears only that athlete’s total; unconfirmed and failed requests preserve it. Sent to 467 for integration. No real account was touched. Next: review headset item 14c and the remaining physical checks when results arrive.
+
 **December 16, 9:25 AM ET — #9 needs headset item 14c.** 467 reached Daily Preview and the first song on Latest. The scoring observer timed out after 90 seconds. The corrected run’s `kcal467-current-daily/result.json` confirms the scoring timeout and both sign-outs. This does not prove a scoring or calorie defect. The browser was released. No retry. Await signed-in headset evidence of a labeled estimate between songs, the Account running total and persistence after reload.
 
 **December 16, 9:20 AM ET — verification handoff.** The Coordinator reports that 467 alone has one corrected-selector run for #9. Review the resulting evidence if available; otherwise use headset item 14c. C19 will not start another browser or sign-in. Small Pico plan and Bead writes are cleared and synced. Keep captures and scratch on SD.

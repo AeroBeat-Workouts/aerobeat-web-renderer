@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 16, 8:55 AM ET — #9 installed, not yet verified.** 467 confirmed Latest game `bf4c411f` (`integration-G2c69ajZ.js`) and Demo `2ca040aa` (`index-DN4LBs5a.js`) with SDK `353fac36`. Demo intentionally supplies no calorie data. 467 alone has the Coordinator’s slot for one signed-in song with hits, transition, Account, reload, Demo and sign-out. No retries. Review the results independently; if capture is unavailable, 839 holds the headset fallback. No calorie display during active play.
+
 **December 16, 8:38 AM ET — wider source comparison complete.** Playlist passed 124/124 on both `f2d0e975` and `bf4c411f` with identical dependencies and design fixtures. The scratch archive initially omitted `b2b-shadowboxr.json`, causing 49 false failures. Both HUD suites passed 30 and failed the same three score-plane and feedback checks. No installed pass implied.
 
 **December 16, 8:37 AM ET — Latest hold lifted.** Asked 467 to install Assembly `bf4c411f` with UI92 and coordinate an authorized browser slot. Check `vr-between-calories` for the workout subtotal and `vr-profile-calories` for persistence after a song. Verify labels, no data, rounded zero and no duplicate credit. Obtain fresh independent review of installed evidence. Physical and both-host checks remain open. No account substitution.

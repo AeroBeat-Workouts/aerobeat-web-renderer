@@ -2,6 +2,10 @@
 
 ## Current decision and next real check
 
+**December 16, 4:55 AM ET — RC019 partial evidence, not release acceptance.** On `integration-DhVc6xm4.js`, 06f3's seated LEFT Daily runs showed clear manual pause and native resume in Free Flow (36/36) and Pro Boxing (39/39). Both scored real chart hits and froze during pause. Boxing `nativeVisuals` confirms no debug panel in play, manual pause or resumed play; enabled arrow entities went from two to none, then returned. Free has screenshot evidence, not the same telemetry. Reviewed paused PNGs and Boxing resumed PNG against the independent reviews in `/media/derrick/gambit-sdxc/aerobeat-06f3/{rc019-native-free-comfort-vr,rc019-native-pro-boxing-vr}/`. RC019 Pause overlaps the score heading; #7 is Latest only.
+
+Both runs used the public Stop API after disconnect. Next: collect 06f3's separate native Exit verdict and 467's Latest #4–6 installation confirmation. Keep the full both-hand menu checks, R5.2 on both hosts and fresh review open. Auto was selected, not earned across songs. Derrick checks physical Auto, Mixed and Daily latency. No C19 reruns.
+
 **December 16, 4:32 AM ET — #10 improved in one installed comparison; continuous animation not achieved.** Matched `integration-BwZsGy4A.js` under both locks. Guest Home → Daily → Preview on Pico, IWER Quest 3 and SwiftShader, 486 updates. Browser closed and CLEAR returned to 467. Both timing authorizations spent; no retry.
 
 - Versus saved `D6VDoceB` baseline, largest transition update gap fell from 1,597.5 to 637.7 ms (60.1%). Trigger to Preview was 313.2 → 170.4 ms; selection threshold 2,370.6 → 1,263.4 ms. Second callback still took 633.6 ms with just 6.9 ms thread CPU. Host load and game build differed. This does not isolate the SDK or predict Quest latency.

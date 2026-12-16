@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 16, 9:25 AM ET — #9 needs headset item 14c.** 467 reached Daily Preview and the first song on Latest. The scoring observer timed out after 90 seconds. The corrected run’s `kcal467-current-daily/result.json` confirms the scoring timeout and both sign-outs. This does not prove a scoring or calorie defect. The browser was released. No retry. Await signed-in headset evidence of a labeled estimate between songs, the Account running total and persistence after reload.
+
 **December 16, 9:20 AM ET — verification handoff.** The Coordinator reports that 467 alone has one corrected-selector run for #9. Review the resulting evidence if available; otherwise use headset item 14c. C19 will not start another browser or sign-in. Small Pico plan and Bead writes are cleared and synced. Keep captures and scratch on SD.
 
 **December 16, 9:10 AM ET — #9 partial installed evidence.** 467’s single simulated VR run timed out selecting Daily before gameplay. Both sign-outs succeeded. The signed-in game Account had no stored estimate and showed no kcal row. Guest Demo also showed none. C19 and fresh reviewer `4c3ce28a` found no mismatch in `result.json`, `before.png` and `demo.png` under `/media/derrick/gambit-sdxc/aerobeat-467/dec16/kcal467/`. This does not establish a Daily product fault or verify a scored workout. No retry. 839 added item 14c to the Dec 16 headset checklist, not yet deployed at handoff. Keep both calorie rows open for the labeled transition, running total and reload after signed-in hits. A real estimate rounded to zero must remain visible.

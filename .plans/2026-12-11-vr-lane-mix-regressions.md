@@ -2,6 +2,16 @@
 
 ## Current decision and next real check
 
+**December 16, 12:40 AM ET — grip passed; Auto and debug awaiting installation.** Independent review of game-N8Kdxy4S confirmed tile 7 design Y 369.081 → 228.875 after release at stationary controller Y 1.556. All sampled Search layouts stayed fixed during trigger motion. Preview opened before release. World grab returned to false. With demo-Qtboy4tj this passes vr-grip-scroll on both installed hosts in emulation, not physical smoothness. Reported to 467 and Coordinator.
+
+Coordinator approved one deferred authored step without changing scores. Assembly c87de35a now starts Easy then Normal in the fresh four-song test (previously Easy twice). Four selection and 28 rating tests passed; full combined run timed out after 60 seconds. Sent to 467 with c45d1c99 for Latest and RC 0.1.8+. Verify both installed; Derrick confirms Auto physically. Next: trace the saber-tip ray and suppress retained targets at the hosted VR display boundary.
+
+**December 16, 12:33 AM ET — grip trace complete; review underway.** Coordinator confirmed D claim. The single bounded 72049352 run returned 0. Search 0–7 became 4–11, trigger on result 7 opened Preview 5677B, world grab recorded. Both remaining GETs consumed. Scratch removed. QA `cae23049-7cf8-4614-8561-dcd8df322c37` verified running on `/media/derrick/gambit-sdxc/aerobeat-c19/grip13/game-N8Kdxy4S`; check movement separately before declaring acceptance.
+
+**Auto g5kzp.** Four perfect 180-second authored songs from a fresh rating in source yielded Easy/Easy/Easy/Normal. Rating rose 2 → 2.64 → 2.88 → 3.02. Previous test began at 2.99. The authored path suppresses splices, then starts from the rating floor instead of carrying an earned step. Check real host selection and confirm the proposed one-step carry with Coordinator before changing policy.
+
+**0m2nh and h7wcr.** Debug coder delivered Assembly c45d1c99. Parent verified 120/120 with existing dependencies and sent to 467 for Latest/RC, not yet installed. Arrow research found frozen timeline targets still submitted before parking. RC016 screenshots labeled stopped actually show completed. Test display-only suppression through pause, resume and completion without touching poses or scoring.
+
 **December 16, 12:23 AM ET — active.** C19 owns Auto stuck Easy first (Assembly g5kzp). Trace a successful streak through the actual playlist difficulty selection on 72049352. In parallel, debug-panel coder `adb4ac7e-bee2-46c0-96fd-c4a694e36e50` (0m2nh) and paused/stopped arrow researcher `5c152167-36ba-461c-a9b6-14d29f4d396d` (h7wcr) verified running. Send all three to 467 for Latest and RC 0.1.8 or later. Report each installed fix; source alone is not acceptance.
 
 Next: saber-tip ray, departure-lane signs at 75% of mode sign size, last-note retraction, Boxing width matching Flow, Pause under and aligned with score, rotating score/song panels, blank transition calories and daily lag with 467. Check both Latest hosts against the Assembly Dec 14 playtest plan as corrected Dec 15.

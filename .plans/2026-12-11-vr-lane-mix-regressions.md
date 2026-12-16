@@ -2,6 +2,14 @@
 
 ## Current decision and next real check
 
+**December 16, 3:04 AM ET — Grip cleared. Daily lag still unexplained.** Assembly qr76l: the XR trigger calls the SDK selection handler synchronously. No release, dwell or repeat delay appeared in this path. All 23 trigger checks passed on 50778fc9. They do not measure headset frame stalls or the cost of scanning targets. No input change justified. Sent findings to 467, who owns the Daily selection through Preview check.
+
+Resume with 467’s next installed build report. Confirm departing signs, last-note retraction and equal widths (renderer efh.13–15), panel rotation (in98m) and transition calories (pluds). Report each inclusion separately from actual gameplay verification. Latest game a264804c and demo 46b3bec8 include Pause SDK b72aba8 (UI 2p4). No browser or playback retries. Await authorized evidence on both hosts, RC 0.1.8+ checks and fresh independent review. Physical Auto and Mixed remain Derrick’s checks.
+
+Acceptance owner: pico/session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc. Relevant tracker keys: `vr-grip-scroll`, `vr-earned-auto`, `vr-hide-debug`, `vr-clear-paused-arrows`, `vr-interactable-rays`, `vr-departure-sign`, `vr-last-note-retraction`, `vr-equal-lane-width`, `vr-pause-score-plane`, `vr-hud-turn`, `vr-between-calories`, `vr-daily-dispatch`. Historical evidence is not current-build proof.
+
+## Earlier checkpoints
+
 **December 16, 2:53 AM ET — Transition fix ready for Latest.** No approved calorie estimator exists. Per Coordinator, assembly pluds 50778fc9 hides missing estimates and preserves measured zero. Sent to 467. Three transition checks failed before; all 13 focused checks passed after. Separate video identity assertion failed before and after. Host suite could not import MOUSE_WORKOUT_NOTICE from the linked SDK.
 
 Latest game a264804c ancestry confirms Auto 463eff15, debug c45d1c99, paused arrows 98dc2859 and tip/beam 9ac030b3, 2a057b82 and a264804c. Inclusion is not visual verification. Next: investigate playlist lag with 467 and confirm renderer, rotation and calorie pins. No browser retries.

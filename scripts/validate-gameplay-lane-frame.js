@@ -170,10 +170,17 @@ for(const hosted of [false,true]){
     const preview=previewAt(699);
     assert.deepEqual([...preview.arriving],['cut','future']);
     assert.equal(previewAt(700),null);
-    for(const [time,oldLength,newLength] of [[250,1,.5],[550,.5,1],[250,1,.5]]){
+    for(const [time,oldLength,newLength] of [[250,1,.5],[550,1,1],[699,1,1],[250,1,.5]]){
       const tracks=renderer.previewTracks(model.objects,previewAt(time));
       near(tracks.map(t=>t.scale.z*72),[102*oldLength,102*newLength],'extend then retract, including seek');
       near(tracks.map(t=>t.position.z+36*t.scale.z),[2,2],'platform ends stay fixed');
+    }
+    for(const last of [{beatCenterMs:600},{intervalStartMs:440,intervalEndMs:600,beatCenterMs:520}]){
+      for(const [nowMs,length] of [[600,1],[650,.5],[675,.25],[550,1]]){
+        const late=renderer.lanePreview({nowMs,targets:[{id:'late',...last},targets[1]],gameplayLaneFrame:current,transitionDestinationLaneFrame:destination});
+        const tracks=renderer.previewTracks(model.objects,late);
+        near(tracks.map(t=>t.scale.z*72/102),[length,1],'retract only after the final departing beat or interval, including seek');
+      }
     }
     // Identical local poses separate before the cut. The arriving note then
     // takes the old slot without jumping or leaving a duplicate behind.

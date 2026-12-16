@@ -1178,8 +1178,13 @@ export class AeroPlayCanvasRenderer {
     if(!cue||(cue.kind!=='left'&&cue.kind!=='right'))return null;
     const yaw=destination.yawDegrees-(frame.gameplayLaneFrame?.yawDegrees??0);
     const rotation=new pc.Quat().setFromEulerAngles(0,yaw,0);
-    const arriving=new Set(frame.targets.filter(t=>(t.intervalStartMs??t.beatCenterMs)>=cue.endMs).map(t=>t.id));
-    return {rotation,pivot:new pc.Vec3().copy(destination.pivot),arriving,cue,nowMs:frame.nowMs};
+    const arriving=new Set();
+    let lastDepartureMs=cue.startMs;
+    for(const target of frame.targets){
+      if((target.intervalStartMs??target.beatCenterMs)>=cue.endMs)arriving.add(target.id);
+      else lastDepartureMs=Math.max(lastDepartureMs,target.intervalEndMs??target.endMs??target.beatCenterMs);
+    }
+    return {rotation,pivot:new pc.Vec3().copy(destination.pivot),arriving,cue,lastDepartureMs,nowMs:frame.nowMs};
   }
   // Keep the shared lane root and judgement on the active heading. Only the
   // approaching destination objects need a relative rotation before the cut.
@@ -1188,7 +1193,7 @@ export class AeroPlayCanvasRenderer {
     entity.setLocalPosition(preview.rotation.transformVector(offset).add(preview.pivot));
     entity.setLocalRotation(new pc.Quat().mul2(preview.rotation,entity.getLocalRotation()));
   }
-  previewTracks(objects,{cue,nowMs}){
+  previewTracks(objects,{cue,nowMs,lastDepartureMs}){
     const index=objects.findIndex(o=>o.kind==='track');
     if(index<0)return objects;
     const track=objects[index],duration=Math.min(350,(cue.endMs-cue.startMs)/2);
@@ -1199,7 +1204,9 @@ export class AeroPlayCanvasRenderer {
       return {...track,id,position:{...track.position,z:track.position.z+halfDepth*(1-length)},scale:{...track.scale,z:track.scale.z*length}};
     };
     const copy=objects.slice();
-    copy[index]=segment(track.id,(cue.endMs-nowMs)/duration);
+    // Shorten only the retraction window when a late note needs the full lane.
+    const retractMs=Math.min(duration,cue.endMs-lastDepartureMs);
+    copy[index]=segment(track.id,retractMs>0?(cue.endMs-nowMs)/retractMs:1);
     if(nowMs>cue.startMs)copy.splice(index+1,0,segment('track-destination',(nowMs-cue.startMs)/duration));
     return copy;
   }

@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 16, 9:10 AM ET — #9 partial installed evidence.** 467’s single simulated VR run timed out selecting Daily before gameplay. Both sign-outs succeeded. The signed-in game Account had no stored estimate and showed no kcal row. Guest Demo also showed none. C19 and fresh reviewer `4c3ce28a` found no mismatch in `result.json`, `before.png` and `demo.png` under `/media/derrick/gambit-sdxc/aerobeat-467/dec16/kcal467/`. This does not establish a Daily product fault or verify a scored workout. No retry. 839 added item 14c to the Dec 16 headset checklist, not yet deployed at handoff. Keep both calorie rows open for the labeled transition, running total and reload after signed-in hits. A real estimate rounded to zero must remain visible.
+
 **December 16, 8:55 AM ET — #9 installed, not yet verified.** 467 confirmed Latest game `bf4c411f` (`integration-G2c69ajZ.js`) and Demo `2ca040aa` (`index-DN4LBs5a.js`) with SDK `353fac36`. Demo intentionally supplies no calorie data. 467 alone has the Coordinator’s slot for one signed-in song with hits, transition, Account, reload, Demo and sign-out. No retries. Review the results independently; if capture is unavailable, 839 holds the headset fallback. No calorie display during active play.
 
 **December 16, 8:38 AM ET — wider source comparison complete.** Playlist passed 124/124 on both `f2d0e975` and `bf4c411f` with identical dependencies and design fixtures. The scratch archive initially omitted `b2b-shadowboxr.json`, causing 49 false failures. Both HUD suites passed 30 and failed the same three score-plane and feedback checks. No installed pass implied.

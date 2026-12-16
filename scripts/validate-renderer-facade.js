@@ -321,7 +321,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   for(const topHeight of[0,.012])for(const shoulder of[1.08,1.45,1.8])for(const [mode,cell,hit] of[["flow",.6,.9],["boxing_spatial_grid",1.7/4,.875*(1.7/2-.18)],["boxing_collider",.4,.875*(1.6/2-.18)],["boxing_lanes",.7,.875*(2.8/2-.18)]]){
     const floor={radius:1.5,topHeight,trackJoin:{bearing:0,width:2.52}},rig=rigFor(cell,hit,shoulder),join=xrTrackJoinGeometry(floor,rig);
     assert.ok(join,`${mode} join exists`);
-    const s=1/cell,floorTopY=rig.position.y+topHeight*s,widthWU=Math.max(4.2,2.52*s),widthM=widthWU/s;
+    const s=1/cell,floorTopY=rig.position.y+topHeight*s,widthM=2.52,widthWU=widthM*s;
     approximate(join.floorTopY,floorTopY,`${mode} preserves true floor top`);
     const glassRealY=Math.min(.001,topHeight-.001);
     approximate(join.trackY,rig.position.y+glassRealY*s,`${mode} glass clears reference-floor sea and stays below cap`);
@@ -329,9 +329,8 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     if(topHeight>.002)assert.ok(glassRealY>0&&glassRealY<topHeight,"glass cannot go underwater outside the platform");
     approximate(join.edgeZ/s-hit,-1.5,`${mode} front tangent remains truthful`);
     approximate(join.nearZ/s-hit,0,`${mode} endpoint is underneath body/platform centre`);
-    approximate(join.joinWidthWU,widthWU,`${mode} genuine mode scale preserves at least native4.2WU`);
-    approximate(join.joinWidthM,widthM,`${mode} full physical track width`);
-    assert.ok(widthM>=2.52-1e-9);assert.ok(widthWU>=4.2);
+    approximate(join.joinWidthWU,widthWU,`${mode} compensates for calibrated cell size`);
+    approximate(join.joinWidthM,widthM,`${mode} matches Flow physical track width`);
     assert.equal(join.rampRunWU,0);assert.equal(join.rampDropWU,0);
     approximate(xrTrackJoinGeometry({...floor,trackJoin:{bearing:0,width:1.2}},rig).joinWidthWU,widthWU,"old narrow descriptor cannot taper the physical track");
     const frame={presentation:mode,nowMs:1000,...(mode==="boxing_lanes"?{timingWindowBeforeMs:120,timingWindowAfterMs:240}:{}),targets:[pendingNote("height-control","left",undefined)],guidanceBandMode:"song_beat_grid",guidanceBeatTimestampsMs:[1000,1250,1500,1000+(join.depthWU-join.nearZ-1)/.006,1000+(join.depthWU-join.nearZ+1)/.006]};
@@ -340,7 +339,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     approximate(track.position.y,join.trackY,`${mode} real scene uses floor-aligned surface`);
     approximate(track.position.z+36*track.scale.z,join.nearZ,`${mode} whole GLB extends under centre`);
     approximate(track.scale.x,widthWU/4.2,`${mode} track width compensates native mode scale`);
-    assert.ok(track.scale.x>=1,"never shrink authored track for large calibration");
+    if(mode==="boxing_lanes")approximate(track.scale.x,2.52/2.94,"wide Boxing rig shrinks only the glass to Flow width");
     assert.equal(track.scale.y,1);
     approximate(join.depthWU,43.2*s,`${mode} metric depth`);
     approximate((track.position.z-36*track.scale.z)/s-hit,-43.2,`${mode} far endpoint in metres`);

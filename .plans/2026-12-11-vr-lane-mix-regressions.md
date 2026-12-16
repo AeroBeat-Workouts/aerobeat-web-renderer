@@ -2,6 +2,10 @@
 
 ## Current decision and next real check
 
+**December 16, 12:52 AM ET — four source fixes sent to 467; installed checks pending.** Assembly 4ad02c84 clears only hosted VR targets, sequences and aftermath behind paused and end menus. The regression first failed on a retained tracking-pause arrow. Transport passed 18/18 after the fix. Verify both hands and resume on Latest and RC 0.1.8+ alongside Auto and debug. Assembly 7346e3a3 (Latest only) fixes efh.9: the drawn line started at the tip but hover and trigger projected from the controller. The offset-tip regression missed before the fix. XR suites passed 90/90 including repeated imports. Check actual saber and glove hits, no line off controls and native paused pose. Coordinator assigned one bounded Pico IWER run after UI92 and 06f3, once both hosts have 98dc2859 plus 7346e3a3. Await explicit handoff from 467. No reuse of the grip window.
+
+Next: inspect both turn sign paths for departing-lane placement at 75% of the current mode sign size. Keep athlete height. Then retain the old lane through its last note, match Boxing width to Flow, align Pause and rotate both panels with lanes, restore transition calories and investigate POTD spikes with 467.
+
 **December 16, 12:40 AM ET — grip passed; Auto and debug awaiting installation.** Independent review of game-N8Kdxy4S confirmed tile 7 design Y 369.081 → 228.875 after release at stationary controller Y 1.556. All sampled Search layouts stayed fixed during trigger motion. Preview opened before release. World grab returned to false. With demo-Qtboy4tj this passes vr-grip-scroll on both installed hosts in emulation, not physical smoothness. Reported to 467 and Coordinator.
 
 Coordinator approved one deferred authored step without changing scores. Assembly c87de35a now starts Easy then Normal in the fresh four-song test (previously Easy twice). Four selection and 28 rating tests passed; full combined run timed out after 60 seconds. Sent to 467 with c45d1c99 for Latest and RC 0.1.8+. Verify both installed; Derrick confirms Auto physically. Next: trace the saber-tip ray and suppress retained targets at the hosted VR display boundary.

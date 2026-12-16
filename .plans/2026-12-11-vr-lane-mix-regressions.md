@@ -2,6 +2,12 @@
 
 ## Current decision and next real check
 
+**December 16, 12:23 AM ET — active.** C19 owns Auto stuck Easy first (Assembly g5kzp). Trace a successful streak through the actual playlist difficulty selection on 72049352. In parallel, debug-panel coder `adb4ac7e-bee2-46c0-96fd-c4a694e36e50` (0m2nh) and paused/stopped arrow researcher `5c152167-36ba-461c-a9b6-14d29f4d396d` (h7wcr) verified running. Send all three to 467 for Latest and RC 0.1.8 or later. Report each installed fix; source alone is not acceptance.
+
+Next: saber-tip ray, departure-lane signs at 75% of mode sign size, last-note retraction, Boxing width matching Flow, Pause under and aligned with score, rotating score/song panels, blank transition calories and daily lag with 467. Check both Latest hosts against the Assembly Dec 14 playtest plan as corrected Dec 15.
+
+**efh.11 pin resolved.** 467 confirmed 72049352/UI 29839ccd `integration-DcKgTfCo.js`; 06f3 has no conflict. Verify claim and backfill clearance before one Spark-D guest trace (CPU 4–7, nice 10, 8 GiB maximum, final two anonymous GETs, no downloads or writes). Use independent scratch and SD evidence, not the Latest test lane. Review independently and report.
+
 **December 16, 12:11 AM ET — efh.11 waits for a current game script and shared CPU window.** Asked Coordinator. The 5:03 PM ET script was confirmed as 2bc81fec but superseded by at least c0905fcc per Assembly h09nk. Do not reuse either pin without confirmation. Keep the final two guest requests for one corrected trace, then independently review and report to 467 and Coordinator.
 
 **Webcam handoff — yapec/k3rix.** Latest 2bc81fec matches the submitted pause source and test. Per h09nk and jwr2w, the corrected Library replay reached countdown but lost tracking after a 782 ms camera gap, above the unchanged 750 ms limit. It did not exercise manual pause. On December 15 at 6:15 PM ET Coordinator deferred T-pose and scoring to Derrick’s real webcam. Neither passed automatically. Uncontended fixture follow-up: 5hlv4.

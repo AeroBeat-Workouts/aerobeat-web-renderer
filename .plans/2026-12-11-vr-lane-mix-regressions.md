@@ -2,6 +2,36 @@
 
 ## Current decision and next real check
 
+**Dec 17 11:55 AM ET — restart handoff.** No active browser or login. After 12:30 PM ET, wait for explicit 467 CLEAR before Guest stereo B (integration-lQFs3e2J.js). Run DIAG=1 with run-picture.sh B under the existing lock and 8 GB/165 s limits. Confirm one near-water toggle, inspect both eyes, then fix the demonstrated depth cause and recapture in the same folder. Keep stance.cjs guarded until B passes and separate clearance arrives. The one manual Pro session is not for Auto.
+
+#1563/#17: 007b3bc0 finished. Fresh local-built review of integration-CZhUWQYS.js (digest 5a7cd2e3 verified) exercised bundled coordinator and scheduler in memory. Boxing rejected 4 and 6 s without mutation and accepted 8 s. Projected and judged punches agreed; retained score and cue times stayed intact. Mixed ordinary swap passed; a different conflicting fixture correctly made no change. No browser or earned Auto proof. Asked bb75 separately for permission for one local Auto check; not approved yet. No Latest changes.
+
+**Dec 17 11:49 AM ET.** Local Gameplay 8aa62ca now rejects conflicts before publishing the incoming notes. The regression failed before the fix (missing exception at line 630), then passed with the 7 s conflict rejected at 4 and 6 s and safe 9.5 s punch accepted at 8 s. Heading, live swap, seam and JSDoc checks passed. Assembly suite 28 pass, one optional skip. Rebuilt integration-CZhUWQYS.js and compared staged coordinator byte-for-byte. New independent QA 007b3bc0-7af6-4719-ac81-a18d4e8345d8 verified running, checking the rebuilt artifact and actual scheduler deferral. No browser, login or promotion.
+
+**Dec 17 11:47 AM ET.** Fresh QA a9ba899a found a Boxing timing defect. Hold #1563 for correction and rebuild.
+### Exact Observed Failure
+A 4 s swap accepted a 7 s punch on the locked 7 s turn. Initial admission rejects it with `authored_heading_cut_unsafe`.
+### Expected Behavior
+Reject the unsafe suffix without changing the running chart, then try a later bar.
+### Execution Path
+Assembly scheduleMixedChart → Gameplay applyLiveChartSwap → normalize, splice, publish without checking locked turns.
+### Most Likely Root Cause
+Single-stream publication omits validateHeadingCuts, unlike initial admission and Mixed.
+### Alternative Hypotheses
+Scheduler timing alone cannot explain native acceptance. No turn drift in the reproduction.
+### Why Previous Fixes Failed
+Repeated difficulty fixtures did not put a punch on a turn.
+### Unknowns
+Check that rejecting the earlier cut allows the 8 s splice.
+### Minimal Reproduction
+Use ninety(), Boxing punches at 7 and 10 s, 2 s lead and a 4 s switch.
+### Proposed Verification
+Assert rejection before mutation and acceptance at 8 s with the same plan.
+### Recommended Fix
+Check incoming spans against locked cuts with current collider settings before publication.
+### Debugging Record
+Problem: Boxing turn conflict. Observed symptom: punch on cut. Root cause: missing admission check. Evidence: QA cbe965d. Failed approaches: nonconflicting siblings only. Corrective action: reuse heading validation. Verification test: 4 s refused, 8 s admitted. Related files/components: session-coordinator.js. Remaining uncertainty: real athlete run.
+
 **December 17, 11:45 AM ET.** C19 awaits 467’s explicit Guest-only clearance for stereo Aqua isolation. No browser across the noon–12:30 PM ET restart. Pro remains locked; no Auto permission. The one manual session needs its own clearance after B is ready.
 
 Assembly #1563: local 4702d925 extends 853e06d4. Both Mixed and Boxing retain the 33 s note, switch at 36 s, judge Normal at 44 and 54 s and return to Easy at 107 s instead of Normal at 108 s. Continuous native playback through 109.1 s, synthetic adaptive inputs, no contact. The previous endpoint was inside the late window. Source tests: 28 pass, one optional fixture skipped (repeated2.log). This does not prove a real athlete run. Fresh QA a9ba899a-6e1c-4242-8725-9ef45a5ac533 verified running: inspect isolated integration-CXUoc9eN.js and the actual scheduling, visibility and scoring path for unsafe swaps or cue drift. No browser or login.

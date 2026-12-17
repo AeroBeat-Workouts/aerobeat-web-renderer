@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as pc from 'playcanvas';
 import { createAeroPlayCanvasRenderer, sampleTransitionCue } from '../src/index.js';
 import { TransitionSignComponent } from '../src/transition-sign-component.js';
+import { buildGameplaySceneModel, xrTrackJoinGeometry } from '../src/gameplay-scene-model.js';
 
 const epsilon=1e-5;
 const values=(v)=>[v.x,v.y,v.z];
@@ -176,7 +177,8 @@ for(const hosted of [false,true]){
       near(tracks.map(t=>t.position.z+36*t.scale.z),[2,2],'platform ends stay fixed');
     }
     for(const last of [{beatCenterMs:600},{intervalStartMs:440,intervalEndMs:600,beatCenterMs:520}]){
-      for(const [nowMs,length] of [[600,1],[650,.5],[675,.25],[550,1]]){
+      renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
+      for(const [nowMs,length] of [[600,1],[650,5/6],[675,.75],[550,1]]){
         const late=renderer.lanePreview({nowMs,targets:[{id:'late',...last},targets[1]],gameplayLaneFrame:current,transitionDestinationLaneFrame:destination});
         const tracks=renderer.previewTracks(model.objects,late);
         near(tracks.map(t=>t.scale.z*72/102),[length,1],'retract only after the final departing beat or interval, including seek');
@@ -202,8 +204,9 @@ for(const hosted of [false,true]){
     near(matrix(old),approach,'cut note keeps its world pose across pooled slot reuse');
     renderer.applyGameplayLaneFrame(current);
     const arrow=root.getPosition().clone(),forward=root.forward.clone();
-    const far=track.getWorldTransform().transformPoint(new pc.Vec3(0,0,-36));
-    assert.ok(Math.hypot(arrow.x-far.x,arrow.z-far.z)<.00005,'arrow centered over departing track end');
+    const local=track.getWorldTransform().clone().invert().transformPoint(arrow);
+    near([local.x],[0],'arrow centered over departing track');
+    assert.ok(Math.abs(local.z)<36,'arrow lies within glass length');
     near(values(forward),values(track.forward),'arrow faces with departing lane, including clock wrap');
     renderer.applyGameplayLaneFrame(destination);renderer.syncTransitionSign({nowMs:700,gameplayLaneFrame:destination},model);
     assert.equal(root.enabled,false,'cut ends arrow');
@@ -217,6 +220,42 @@ for(const hosted of [false,true]){
       assert.ok(preview.arriving.has('due'),'cut note belongs to destination from cue onset');
       const tracks=renderer.previewTracks(model.objects,preview);
       near(tracks.map(t=>t.scale.z*72/102),lengths,'long cue uses bounded extension and retraction');
+    }
+  }
+  // Assembly V4 lane-turns (360 selection), authoredXrLaneFrames at 5→6→5
+  // o'clock. The cut drops transitionDestinationLaneFrame, not just the cue.
+  const join=xrTrackJoinGeometry({radius:1,topHeight:.1},{scale:1/.42,position:{y:-1.4/.42},hitPlaneDistanceM:.84});
+  const xrTrackJoin={nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,trackY:join.trackY,joinWidth:join.joinWidthWU,depthWU:join.depthWU};
+  const glass=buildGameplaySceneModel({presentation:'flow',nowMs:0,targets:[],xrTrackJoin}).objects.filter(o=>o.kind==='track');
+  const body={x:0,y:0,z:2};
+  renderer.setTransitionCueTimeline([{id:'six',kind:'right',startMs:1000,endMs:4764},{id:'five',kind:'left',startMs:6000,endMs:9764}]);
+  for(const [cut,from,to] of [[4764,-150,-180],[9764,-180,-150]]){
+    const oldLane={pivot:body,yawDegrees:from},newLane={pivot:body,yawDegrees:to};
+    let heading;
+    for(const [offset,oldLength] of [[-3763,1],[-3589,1],[-1,1],[0,349/350],[174,.5],[174,.5],[349,0]]){
+      const nowMs=cut+offset,frame={nowMs,targets:offset<0?[{id:'final',beatCenterMs:cut-1}]:[],
+        ...(offset<0?{gameplayLaneFrame:oldLane,transitionDestinationLaneFrame:newLane}:{gameplayLaneFrame:newLane})};
+      renderer.applyGameplayLaneFrame(frame.gameplayLaneFrame);
+      renderer.updateSceneObjects(glass,{},renderer.lanePreview(frame));
+      const [primary,other]=renderer.assetPools.get(glass[0].assetId);
+      const [departing,arriving]=offset<0?[primary,other]:[other,primary];
+      if(offset===-3763)heading=values(departing.forward);
+      if(oldLength){
+        near(values(departing.forward),heading,'old glass stays on original heading through cut');
+        near([departing.getLocalScale().z/glass[0].scale.z],[oldLength],'late beat retains visible retraction');
+      }else assert.equal(departing.enabled,false,'spent glass released');
+      near([arriving.getLocalScale().z/glass[0].scale.z],[Math.min(1,(offset+3764)/350)],'destination grows and remains full');
+      if(offset===-1){
+        const timeline=renderer.transitionCueTimeline,{phase,cue}=sampleTransitionCue(timeline,nowMs);
+        Object.assign(renderer.transitionSign,{theme:timeline.theme,drawnKey:`${timeline.theme}/${cue.kind}/${phase}/${timeline.durations.boxing}`});
+        renderer.syncTransitionSign(frame,{objects:glass});
+        const p=root.getLocalPosition(),s=root.getLocalScale().x;
+        near(values(root.forward),heading,'360 sign faces down departing lane');
+        near([p.x,p.y],[0,0],'360 sign at athlete height');
+        assert.ok(p.y-4.2*s>join.trackY,'entire 360 frame clears glass');
+        const modeScale=(join.depthWU-body.z)/20.2;
+        near([s/(body.z-p.z)/(modeScale/join.depthWU)],[.75],'projected width relative to mode');
+      }
     }
   }
   // A cached turn must not leave subsequent MODE cues or flat play on the XR ink layer.

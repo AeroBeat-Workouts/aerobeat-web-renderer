@@ -431,7 +431,7 @@ export class AeroPlayCanvasRenderer {
    * @param {Parameters<typeof createTransitionCueTimeline>[0]} cues
    * @param {Parameters<typeof createTransitionCueTimeline>[1]} [options]
    */
-  setTransitionCueTimeline(cues,options){if(this.destroyed)return this.describe();this.transitionCueTimeline=createTransitionCueTimeline(cues,options);this.transitionSign?.hide();return this.describe();}
+  setTransitionCueTimeline(cues,options){if(this.destroyed)return this.describe();this.transitionCueTimeline=createTransitionCueTimeline(cues,options);this.departingGlass=null;this.transitionSign?.hide();return this.describe();}
   disposeTransitionSign(){this.transitionSign?.dispose();this.transitionSign=null;}
   /** @param {import('./gameplay-scene-model.js').AeroGameplayFrame} frame @param {import('./gameplay-scene-model.js').AeroGameplaySceneModel} model */
   syncTransitionSign(frame,model){
@@ -1173,7 +1173,14 @@ export class AeroPlayCanvasRenderer {
   useGameplayLayer(entity,kind){const layerId=kind==="grid"?this.gameplayGridLayer?.id:kind==="guidance"?this.gameplayGuidanceLayer?.id:kind==="target"?this.gameplayTargetLayer?.id:kind==="collider_overlay"?this.gameplayColliderOverlayLayer?.id:pc.LAYERID_WORLD;for(const component of entity.findComponents?.("render")??[])component.layers=[layerId??pc.LAYERID_WORLD];}
   lanePreview(frame){
     const destination=frame.transitionDestinationLaneFrame;
-    if(!this.xr?.presenting||!destination)return null;
+    if(!this.xr?.presenting)return null;
+    // Assembly drops the destination frame at the cut. Finish the old glass
+    // under the new parent, without rotating the player or the new notes.
+    if(!destination){
+      const tail=this.departingGlass;
+      if(!tail||frame.nowMs<tail.cut||frame.nowMs>=tail.end||frame.gameplayLaneFrame?.yawDegrees!==tail.yaw)return null;
+      return {...tail,nowMs:frame.nowMs,arriving:new Set(),outgoing:true};
+    }
     const cue=sampleTransitionCue(this.transitionCueTimeline,frame.nowMs)?.cue;
     if(!cue||(cue.kind!=='left'&&cue.kind!=='right'))return null;
     const yaw=destination.yawDegrees-(frame.gameplayLaneFrame?.yawDegrees??0);
@@ -1184,7 +1191,15 @@ export class AeroPlayCanvasRenderer {
       if((target.intervalStartMs??target.beatCenterMs)>=cue.endMs)arriving.add(target.id);
       else lastDepartureMs=Math.max(lastDepartureMs,target.intervalEndMs??target.endMs??target.beatCenterMs);
     }
-    return {rotation,pivot:new pc.Vec3().copy(destination.pivot),arriving,cue,lastDepartureMs,nowMs:frame.nowMs};
+    const duration=Math.min(350,(cue.endMs-cue.startMs)/2);
+    const pivot=new pc.Vec3().copy(destination.pivot);
+    // Projection drops spent notes. Remember the final beat through this
+    // warning, even when the next frame only contains destination targets.
+    const prior=this.departingGlass;
+    if(prior?.cue===cue)lastDepartureMs=Math.max(lastDepartureMs,prior.lastDepartureMs);
+    const end=Math.max(cue.endMs,lastDepartureMs+duration);
+    this.departingGlass={cue,pivot,duration,end,lastDepartureMs,cut:cue.endMs,yaw:destination.yawDegrees,rotation:rotation.clone().invert()};
+    return {rotation,pivot,arriving,cue,duration,end,nowMs:frame.nowMs};
   }
   // Keep the shared lane root and judgement on the active heading. Only the
   // approaching destination objects need a relative rotation before the cut.
@@ -1193,10 +1208,10 @@ export class AeroPlayCanvasRenderer {
     entity.setLocalPosition(preview.rotation.transformVector(offset).add(preview.pivot));
     entity.setLocalRotation(new pc.Quat().mul2(preview.rotation,entity.getLocalRotation()));
   }
-  previewTracks(objects,{cue,nowMs,lastDepartureMs}){
+  previewTracks(objects,{cue,nowMs,duration,end,outgoing}){
     const index=objects.findIndex(o=>o.kind==='track');
     if(index<0)return objects;
-    const track=objects[index],duration=Math.min(350,(cue.endMs-cue.startMs)/2);
+    const track=objects[index];
     // Scale the 72-unit glass about its platform end, not its centre.
     const segment=(id,fraction)=>{
       const length=Math.min(1,Math.max(0,fraction));
@@ -1204,10 +1219,12 @@ export class AeroPlayCanvasRenderer {
       return {...track,id,position:{...track.position,z:track.position.z+halfDepth*(1-length)},scale:{...track.scale,z:track.scale.z*length}};
     };
     const copy=objects.slice();
-    // Shorten only the retraction window when a late note needs the full lane.
-    const retractMs=Math.min(duration,cue.endMs-lastDepartureMs);
-    copy[index]=segment(track.id,retractMs>0?(cue.endMs-nowMs)/retractMs:1);
-    if(nowMs>cue.startMs)copy.splice(index+1,0,segment('track-destination',(nowMs-cue.startMs)/duration));
+    const remaining=(end-nowMs)/duration;
+    if(outgoing)copy.splice(index+1,0,segment('track-preview',remaining));
+    else {
+      copy[index]=segment(track.id,remaining);
+      if(nowMs>cue.startMs)copy.splice(index+1,0,segment('track-preview',(nowMs-cue.startMs)/duration));
+    }
     return copy;
   }
   updateSceneObjects(objects,guidance,preview=null){
@@ -1221,7 +1238,7 @@ export class AeroPlayCanvasRenderer {
       if(object.kneeHand&&mode!=="ready")continue;
       if(object.kind==="feedback"){const trackY=objects.find((entry)=>entry.kind==="track")?.position.y??gameplayWorldGrid.floorY-.08,drawOrder=object.renderOrder*100+drawIndex;if(object.feedback)this.feedbackTextFrame.push({object,drawOrder,trackY});if(!this.feedbackTextVisible){if(object.feedback)drawIndex++;continue;}entity=this.acquireFeedbackEntity(feedbackIndex++,object,trackY);if(entity)this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(entity)renderedCounts.set("world-feedback",(renderedCounts.get("world-feedback")??0)+1);continue;}if(object.kind==="aftermath"){const aftermathAsset=object.assetId??"any-note/outlined-circle-v1",index=aftermathCounts.get(aftermathAsset)??0;aftermathCounts.set(aftermathAsset,index+1);entity=mode==="ready"?this.acquireAftermathAssetEntity(aftermathAsset,index):this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;entity.enabled=true;entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);this.useGameplayLayer(entity,"target");this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(mode==="ready"&&object.aftermath?.sliceSign!=null)this.applyAftermathAppearance(object,entity);else if(mode==="ready")this.applyAftermathWholeAppearance(object,entity);else this.updateMaterial(entity,object.appearanceColor??this.roleColor(object.role),object.alpha,null,false,false);renderedCounts.set(aftermathAsset,(renderedCounts.get(aftermathAsset)??0)+1);continue;}if(object.kind==="collider_square"||object.kind==="collider_volume"||object.kind==="wrist_bomb_collider"||object.kind==="tolerance_cone"){entity=this.acquireColliderOverlayEntity(object,object.kind==="wrist_bomb_collider"?(wristBombIndex++):primitiveIndex++);if(!entity)continue;entity.enabled=true;entity.name=object.id;this.applyColliderOverlayAppearance(object,entity);
       this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(object.kind==="collider_volume"&&object.shape==="cylinder")this.stageBoxingColliderWire(object);renderedCounts.set(object.kind,(renderedCounts.get(object.kind)??0)+1);continue;}if(object.assetId){if(mode==="ready"){const index=assetCounts.get(object.assetId)??0;entity=this.acquireAssetEntity(object.assetId,index);assetCounts.set(object.assetId,index+1);}else if(mode==="fallback"){entity=this.acquirePrimitiveEntity(primitiveIndex++);fallbackCount+=1;}}else entity=this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;this.useGameplayLayer(entity,object.kind==="cell"||object.kind==="lane"||object.kind==="timing"?"grid":object.kind==="guidance_band"?"guidance":object.kind==="icon"?"target":"world");entity.enabled=true;entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);
-      if(preview&&(object.id==='track-destination'||preview.arriving.has(object.targetId)))this.poseOnDestination(entity,preview);
+      if(preview&&(object.id==='track-preview'||preview.arriving.has(object.targetId)))this.poseOnDestination(entity,preview);
       this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);const appearance=object.appearanceColor??this.roleColor(object.role);if(object.assetId&&mode==="ready"){this.applyAssetAppearance(entity,object.assetId,appearance,object.alpha,object.kind==="obstacle"&&object.tintMix>0);if(object.kneeHand)this.applyKneeHandAsset(entity,object);renderedCounts.set(object.assetId,(renderedCounts.get(object.assetId)??0)+1);}else this.updateMaterial(entity,appearance,object.alpha,null,object.state==="spent",false);}
     this.applyHazardGlow(objects.find((entry)=>entry.kind==="hazard_glow")??null);
     this.activeCount=[...renderedCounts.values()].reduce((sum,value)=>sum+value,0)+primitiveIndex;this.sceneDiagnostics=buildSceneDiagnostics(objects,guidance,mode,loader,renderedCounts,fallbackCount);

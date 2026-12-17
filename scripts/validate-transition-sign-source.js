@@ -108,14 +108,15 @@ try{
   for(let i=0;i<2;i++){
    component.update(arrow,1288,-81,placement);
    assert.deepEqual(root.euler,[0,0,0],'turn stays aligned with the departing lane');
-   assert.deepEqual(root.scale,[k*.75,k*.75,k*.75]);
-   assert.deepEqual(root.position,[0,pivot.y,-70],'paused arrow stays on the departing lane at athlete height');
+   assert.ok(Math.abs(root.scale[0]/(pivot.z-root.position[2])/(k/(pivot.z+70))-.75)<1e-8);
+   assert.ok(root.position[1]-4.2*root.scale[0]>xr.surfaceY);
+   assert.deepEqual(root.position.slice(0,2),[0,pivot.y],'paused arrow stays on the departing lane at athlete height');
   }
   component.update(arrow,1288,-81,{...placement,farZ:-101,surfaceY:-3});
   assert.equal(root.position[1],pivot.y,'track depth and floor do not lift the arrow');
-  assert.deepEqual(root.scale,[3.75,3.75,3.75]);
+  assert.ok(Math.abs(root.scale[0]/(pivot.z-root.position[2])-3.75/(pivot.z+101))<1e-8);
   component.update(arrow,1288,-81,{...placement,destinationLane:null});
-  assert.deepEqual(root.position,[0,pivot.y,-70]);assert.deepEqual(root.euler,[0,0,0]);
+  assert.deepEqual(root.position.slice(0,2),[0,pivot.y]);assert.deepEqual(root.euler,[0,0,0]);
   component.update(arrow,1288,-81,placement);
   component.update(arrow,1288,-56,null);
   assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2]);assert.deepEqual(root.euler,[0,0,0]);

@@ -135,6 +135,13 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
   const onBeat = positive[1];
   renderer.setFever(true, .5);
   assert.ok(positive[1] < onBeat);
+  renderer.setFever(true, 0, 0);
+  assert.equal(positive[0], 0, "entry starts at normal colour");
+  for (const active of [true, false]) {
+    renderer.setFever(active, 0, .5);
+    assert.equal(positive[0], .5, "entry and exit use the supplied blend");
+    assert.equal(positive[1], onBeat, "beat hue continues through exit");
+  }
   stage(miss.label);
   assert.equal(signal()[0], 0, "Miss stays red when reusing a Fever glyph");
   stage(low);

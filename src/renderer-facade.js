@@ -408,12 +408,13 @@ export class AeroPlayCanvasRenderer {
   setEnvironmentTransform(transform){if(!this.destroyed)this.environmentOwner.setTransform(transform);return this.describe();}
   setEnvironmentVisible(visible){if(!this.destroyed)this.environmentOwner.setVisible(visible);return this.describe();}
   /** Presentation only. Assembly supplies the active streak and fractional song beat before drawing.
-   * @param {boolean} active @param {number} [beatPhase] */
-  setFever(active,beatPhase=0){
+   * @param {boolean} active @param {number} [beatPhase] @param {number} [intensity] */
+  setFever(active,beatPhase=0,intensity=active?1:0){
     if(typeof active!=="boolean")throw new TypeError("Fever active must be boolean");
     if(this.destroyed)return;
-    const pulse=active&&Number.isFinite(beatPhase)?1-clamp(beatPhase,0,1):0;
-    this.feverSignal[0]=active?1:0;
+    const strength=Number.isFinite(intensity)?clamp(intensity,0,1):0;
+    const pulse=strength>0&&Number.isFinite(beatPhase)?1-clamp(beatPhase,0,1):0;
+    this.feverSignal[0]=strength;
     this.feverSignal[1]=.08*pulse*pulse;
   }
   /** Show only the native judgement words; never change feedback/gameplay state. @param {boolean} visible */

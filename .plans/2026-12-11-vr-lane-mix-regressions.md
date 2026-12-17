@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**Dec 17 12:35 PM ET — #1563 via bb75.** Asked “One Pro Auto test run?” Derrick answered “yes.” One local IWER Pro run on integration-CZhUWQYS.js: cached Clarity 242c9 Mixed360, knees off, Auto, controller hits then misses. 467 queued a separate slot after B, held until ready. Coder fe3d6e22-9b9d-428b-8f0c-370d2c6b6ef0 verified running: offline IWER pose inputs only. C19 owns the guarded driver, evidence and actual run. Return WebM, stills and actual result to bb75. No retries or account changes. Use RAM-only helper and verify both sign-outs. This does not change the manual B session. Guest stereo still awaits CLEAR.
+
 **Dec 17 11:55 AM ET — restart handoff.** No active browser or login. After 12:30 PM ET, wait for explicit 467 CLEAR before Guest stereo B (integration-lQFs3e2J.js). Run DIAG=1 with run-picture.sh B under the existing lock and 8 GB/165 s limits. Confirm one near-water toggle, inspect both eyes, then fix the demonstrated depth cause and recapture in the same folder. Keep stance.cjs guarded until B passes and separate clearance arrives. The one manual Pro session is not for Auto.
 
 #1563/#17: 007b3bc0 finished. Fresh local-built review of integration-CZhUWQYS.js (digest 5a7cd2e3 verified) exercised bundled coordinator and scheduler in memory. Boxing rejected 4 and 6 s without mutation and accepted 8 s. Projected and judged punches agreed; retained score and cue times stayed intact. Mixed ordinary swap passed; a different conflicting fixture correctly made no change. No browser or earned Auto proof. Asked bb75 separately for permission for one local Auto check; not approved yet. No Latest changes.

@@ -8,6 +8,10 @@ This package owns one PlayCanvas `Application` and graphics device per attached 
 
 It does not own media, CV, the calibrated athlete grid, gameplay input, score or judgement decisions, content loading, song time, transport, DOM presenters, or assembly policy. Every frame is derived from caller-owned absolute `nowMs` and resolved target records. Continuous walls consume the shared mode-neutral `aerobeat_top_left_grid` gameplay geometry (positive height downward) in Flow and Boxing Grid. Boxing Lanes and Collider use the same canonical wall and exact interval: each weave is one two-column-wide, full-three-row wall centered on its authored side, and each squat is one full-four-column wall extending from three rows above the grid through half the second row (4.5 rows total); configurable center separation is applied consistently to legacy timing tiles (when settings are absent), targets, and walls, and walls cast native directional shadows without fake floor geometry. Obstacle targets without normalized continuous geometry fail rather than falling back to the generic circle, and assembly does not layer static per-cell obstacle duplicates over these walls.
 
+## Settings Avatar preview
+
+Load `createActorPreview` from `@aerobeat/web-renderer/avatar-preview` when opening the editor. Pass a redraw callback that accepts the rendered canvas. Call `update(appearance, mode)` with the SDK appearance and `flow` or `boxing`, `tick(performance.now())` each frame, `rotate(delta)` in radians on drag, and `destroy()` on close. Vite bundles the fitted models and recordings from `assets/avatar` relative to the module. No host asset copy or gameplay scene change is needed.
+
 ## Public API
 
 - `createAeroPlayCanvasRenderer()` / `AeroPlayCanvasRenderer` create independent renderer instances with service identity `aero.renderer.playcanvas`.

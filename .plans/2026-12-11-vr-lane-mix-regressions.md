@@ -6,7 +6,7 @@
 
 The calibration snapshot was cancelled, with freshness and tracking false. Keep `eq7yd` #1558 and `cbzfi` #1560 open for live readiness after Up next and signed-in admin defaults/opt-in. 467 tracks Guest results under `uk8ic` #1816. Demo, off-control beam behavior, Pause after 180°, final-ten-second switches (`dtz`) and lowered feedback (`6y3`, Latest only) remain unverified.
 
-**Mixed (`i525s` #1563):** Counting six notes across short sections does not unlock the current song’s chart. A mid-song step must change the chart, movement mode and turn plan together at a safe future beat. Keep the isolated prototype out of Latest and RC 0.1.11. No Auto test, Live change or Quest 2 use.
+**Mixed (`i525s` #1563):** Counting six notes across short sections does not unlock the current song’s chart. A mid-song step must change the chart, movement mode and turn plan together at a safe future beat. Keep the isolated prototype out of Latest and release candidates. The RC 0.1.12 headset checklist (`6a896a5c`) includes the developer diagnostics fix but excludes Mixed and Auto changes. It is not a headset result or the signed-in Latest Account reload check (14c). No Auto test, Live change or Quest 2 use.
 
 Coordinator agreed to leave Latest unchanged for Home. 467 has the request to measure Home and VR entry with working tracking. Wait for Derrick’s video choice and saber markup before changing either.
 

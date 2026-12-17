@@ -2,7 +2,9 @@
 
 ## Current decision and next real check
 
-**December 17 — Installed QA pending.** Coordinator agreed to leave Latest unchanged for Home. 467 has the request to measure Home and VR entry with working tracking. Only the sparse Mixed fix `33284219` goes forward for Auto; keep live chart swaps isolated. Wait for Derrick’s video choice and saber markup before changing either.
+**December 17, 3:10 AM ET — Latest game manifest confirmed by 467; Demo and installed QA pending.** Game `c7805055`, SDK `93b14df0`, entry `integration-cAgnqUEr.js` include sparse Mixed `33284219`, 360/Pause, end-of-song and hit feedback fixes. This confirms inclusion only. Auto remains on hold; keep live chart swaps isolated. Do not use Quest 2.
+
+Coordinator agreed to leave Latest unchanged for Home. 467 has the request to measure Home and VR entry with working tracking. Wait for Derrick’s video choice and saber markup before changing either.
 
 Ownership reconciled with 839. C19 owns the fixes; 06f3 retains the installed retest. Assembly `h7wcr` (#1573): RC019 left-hand Pause was readable and resumed. Exit reached Results, but its black stopped frame cannot prove the arrows were gone. Check both hands with visible paused and stopped screens on the current build. For `k3rix` (#1579), calibration reached Play but score stayed zero; check real webcam scoring and tracking loss. `m5ix.10` (#116) remains deferred; do not use Quest 2. Profile calorie persistence after reload still needs check 14c. Review real installed evidence independently before closing.
 

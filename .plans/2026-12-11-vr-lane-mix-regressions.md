@@ -2,6 +2,66 @@
 
 ## Current decision and next real check
 
+**December 17, 11:45 AM ET.** C19 awaits 467’s explicit Guest-only clearance for stereo Aqua isolation. No browser across the noon–12:30 PM ET restart. Pro remains locked; no Auto permission. The one manual session needs its own clearance after B is ready.
+
+Assembly #1563: local 4702d925 extends 853e06d4. Both Mixed and Boxing retain the 33 s note, switch at 36 s, judge Normal at 44 and 54 s and return to Easy at 107 s instead of Normal at 108 s. Continuous native playback through 109.1 s, synthetic adaptive inputs, no contact. The previous endpoint was inside the late window. Source tests: 28 pass, one optional fixture skipped (repeated2.log). This does not prove a real athlete run. Fresh QA a9ba899a-6e1c-4242-8725-9ef45a5ac533 verified running: inspect isolated integration-CXUoc9eN.js and the actual scheduling, visibility and scoring path for unsafe swaps or cue drift. No browser or login.
+
+Session session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc retains the previous 84 required checks and adds eight Dec 17 local checks: we2-b-aspect, we2-b-tops, we2-b-width, we2-b-depth, we2-b-directions, we2-clarity-stance, i525s-mixed-auto, i525s-boxing-auto. B is integration-lQFs3e2J.js, not the Auto build or installed Latest.
+
+**December 17, 11:33 AM ET.** Guest slot released. B-1797525012244 left original shows aligned panel tops within ~3 px. Measured track width 2.52 m, depth 43.2 m, top 1 mm above water. Removing shadow catcher did not remove breaks. Corrected stereo Guest queued with 467. No Pro. #1563 worker returned local 853e06d4, 26 pass and one optional skip. Continuous misses follow both rendered charts across 36 s. Single Boxing score total by design.
+
+### Exact Observed Failure
+`No current valid XR capture frame` at picture.cjs:167 on first right still. Dry changed zero components.
+### Expected Behavior
+Both eyes have valid viewports; toggling the actual water changes one component.
+### Execution Path
+picture.cjs constructs IWER with defaults. XRDeviceBase.js:48,189–196 gives full width to left and zero to right. Feature media rejects zero width. Runtime aqs-glass identifies Aqua. Its index.js:346 creates near-water, not Aero shoreline-water.
+### Most Likely Root Cause
+Mono default explains invalid right eye and wide framing (horizontal projection 0.5625). Incorrect theme target explains ineffective isolation.
+### Alternative Hypotheses
+Recorder latency possible; changing catcher alone did not resolve gaps. Water depth interference remains unproven.
+### Why Previous Fixes Failed
+Changing selected view alone cannot enable stereo.
+### Unknowns
+Check actual viewports and dry comparison. Compare same projection with Latest before changing product geometry.
+### Minimal Reproduction
+Guest DIAG=1 on integration-lQFs3e2J.js.
+### Proposed Verification
+Require two nonzero eye widths, exactly one water toggle, inspect both restored eyes.
+### Recommended Fix
+Enable diagnostic stereo and target Aqua near-water. Do not alter product FOV.
+### Debugging Record
+Problem: invalid stereo diagnosis. Observed symptom: missing right frame, dry count zero. Root cause: mono and wrong theme. Evidence: runtime and IWER source above. Failed approaches: view selection alone. Corrective action: correct capture setup. Verification test: next cleared Guest slot. Related files/components: picture.cjs. Remaining uncertainty: water depth and Latest framing.
+
+**December 17, 11:25 AM ET — #1563 local only.** Assembly 29567ebb + Gameplay cbe965d built `integration-CXUoc9eN.js` separately from B. Used pre-video UI 90147e3 because default archive lacks two imports (see isolated1563/build-diagnosis.md). Runtime suite 26 pass, one private fixture skipped. Boxing check now reads the native swap before seek clears its history. Continuous-play QA coder 5fa44e45-bcad-4f91-99df-e80852df6870 verified running on Root judgement attribution tests. C19 retains repeated changes and Pro capture preparation. No paid Auto, release or browser run. Guest stereo still awaits 467 clearance.
+
+**December 17, 11:15 AM ET — #1563.** Collected local b8319ab2 and 3ddeb727. Root passes bar timing, uses the paired API for Mixed and native single-stream swap for Boxing. Runtime suite 25 pass, 1 skip before additional Boxing Root case.
+
+### Exact Observed Failure
+Boxing Root assertion at line 267: selectedVariant is Normal before 36 s; rendered package Easy. Mixed passed.
+### Expected Behavior
+Retained notes and scoring remain Easy. Future events become Normal at 36 s.
+### Execution Path
+Root schedules at 32 s → applyLiveChartSwap retains old event truth, appends future events and publishes next variant immediately (Gameplay lines 1166–1185). Mixed instead selects a segment at the cut.
+### Most Likely Root Cause
+The new test equated the single-stream loaded variant with the currently served difficulty. Gameplay uses per-event identity, not that field, for retained moves.
+### Alternative Hypotheses
+Early render change contradicted by package assertion. Incorrect partition remains possible until checked.
+### Why Previous Fixes Failed
+Mixed-only validation did not exercise single-stream semantics.
+### Unknowns
+Whether both event partitions match the rendered timeline. Check swap metadata, retained counts and native judgement tests.
+### Minimal Reproduction
+Run the Root Boxing Auto case in authored-transition-runtime.test.js.
+### Proposed Verification
+Compare from/to chart IDs at the exact switch, retained and incoming event counts, and served state. Keep Mixed assertion unchanged.
+### Recommended Fix
+Use the native swap record for the scheduled Boxing boundary, not the latest loaded variant alone.
+### Debugging Record
+Problem: Boxing Root mismatch. Observed symptom: early Normal metadata. Root cause: test assumed segment-based selection. Evidence: native event truth retained at lines 1169–1175. Failed approaches: reuse Mixed metadata. Corrective action: verify partition. Verification test: both Root cases. Related files/components: Assembly runtime test, Gameplay coordinator. Remaining uncertainty: athlete-visible behavior.
+
+**December 17, 11:07 AM ET.** First Guest stereo check stopped on an MP4 abort without headers. Released browser. Corrected response handler (4 branch checks passed) and distinguished the integration script from its similarly named stylesheet. Waiting for new Guest CLEAR; no Pro login. Assembly #1563 coder `ffa5387e-beeb-4143-975b-07df8c9d6b82` verified running on isolated authored-transition-runtime.js and focused tests: safe bar scheduling inside Mixed, preserving earlier events and fixed cues. C19 owns controller and Root integration.
+
 **December 17, 10:50 AM ET — C19, we2 #29.** Both cache gates passed: e5a4 verified all 76 Alt Rock Rush selectors and Clarity. Use 860 for multiple early signs. 467 confirmed local helper close verifies both sign-outs. Wait for explicit Guest CLEAR then separate Pro CLEAR. Acquire workspace browser lock first, then standing-pro lock for Pro only. UI eb2077c passed 2 alignment tests. The first build still pinned d405ed70. Corrected the isolated supplier pin to eb2077c and rebuilt integration-lQFs3e2J.js. Guest stereo diagnostic ready, awaiting 467 CLEAR. Pro driver remains guarded. New Divide source DAR 128:53 (1160×480, SAR 1536:1537) matches ~171×71 displayed. Keep aspect.
 
 ### Far lane diagnostic — December 17

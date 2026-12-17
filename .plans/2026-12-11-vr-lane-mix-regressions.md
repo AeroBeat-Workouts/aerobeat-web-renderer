@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 16, 11:34 PM ET — Offline Home experiment approved, no KTX2 or release changes.** Assembly srvsb: count actual texture uploads and reuse first, then compare staging and createImageBitmap. Local instrument `home-upload-count.mjs` syntax checked. Requested an isolated offline Chromium slot before launch. No hosted or sign-in retries. Renderer we2: coder `6d74fe49-c422-42a5-a325-fab3abd9fccf` verified running, then collected. Delivered raised, sign-height and wide overhead options in UI `review/vr-video-center/index.html` to Coordinator. Shared sign painter and target art, illustrative approach. JS syntax, 8-second H.264 loop and images checked; no headset or visual verdict. Await choice and saber markup. Shared UI main is dirty; keep local review assets separate.
+
 **December 16, 11:22 PM ET — Offline results sent for Coordinator review.** No product or release changes. Home changes await a decision. Next independent task: offline centered video options. 467 owns installed checks.
 
 - Mixed hbo: native conversion of local 78e Numb produced Normal, Hard and Expert. A manually authored cut at beat 190 failed the native one-second late window. At 190.75 (104.012 s), Normal Flow → Hard VR Boxing passed with matching rendered and scoring variants and event IDs before, at and after the cut. 218 outgoing and 185 incoming events. Single CPU sample: 3.47 ms paired preparation after sibling loading, 13.59 ms synchronous commit. That merits profiling before intake. Not an automatic catalog plan, live play or Quest result. Keep off Latest and RC011.

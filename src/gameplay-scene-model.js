@@ -457,8 +457,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
       const side=Math.sign(positions[0].x+positions[positions.length-1].x);
       if(side){
         const width=join.joinWidth,z=join.nearZ-4*width;
-        // Clear raised arrows vertically without moving the words into the side panels.
-        const position={x:side*.78*width,y:(frame.gameplayLaneFrame?.pivot.y??0)+1.24*width,z};
+        // Drop the XR anchor by 20 cm on the 2.52 m track; motion stays relative to it.
+        const position={x:side*.78*width,y:(frame.gameplayLaneFrame?.pivot.y??0)+(1.24-.2/2.52)*width,z};
         const splitVisual=Object.freeze({...visual,apparentHeightCssPx:tierHeight*.5,faceColor:tier==='great'?'#ffd166':tierColor});
         feedbackObjects.push(sceneObject(`${target.id}:feedback:0`,"feedback",role,target.id,position,{x:1,y:1,z:1},null,null,0,alpha,state,false,true,null,null,z,40,null,null,removal,splitVisual));
       }

@@ -23,6 +23,19 @@ const parts = (model) => ({
   icon: model.objects.find((entry) => entry.kind === "icon" && entry.targetId === "tier-test"),
 });
 
+// The XR track is 2.52 metres wide regardless of the rig's world-unit scale.
+for (const scale of [2, 4]) {
+  const xrTrackJoin = { nearZ: .6*scale, edgeZ: -.4*scale, floorTopY: 0, trackY: -.05*scale, joinWidth: 2.52*scale, depthWU: 43.2*scale };
+  for (const tier of ['great', 'good', 'almost', 'miss']) {
+    const hit = tier === 'great' || tier === 'good';
+    const source = frame(hit ? CENTER_MS : COMMIT_MS + 50, targetFor(hit ? 'hit' : 'miss', tier));
+    const { label } = parts(buildGameplaySceneModel({ ...source, xrTrackJoin }, undefined, defaultRendererTuning));
+    const flat = parts(buildGameplaySceneModel(source, undefined, defaultRendererTuning)).label;
+    assert.ok(Math.abs(label.position.y / scale - (1.24 * 2.52 - .20)) < 1e-6, `${tier} XR label is 20 cm lower`);
+    for (const key of ['offsetY', 'scale', 'alpha', 'animation']) assert.equal(label.feedback[key], flat.feedback[key]);
+  }
+}
+
 // A finalized qualifying near miss retains its intact note and authoritative miss state.
 for (const tier of ["almost"]) {
   for (const nowMs of [COMMIT_MS, COMMIT_MS + 50, COMMIT_MS + 179]) {
@@ -123,13 +136,17 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
   const ordinary = stage(great.label);
   assert.deepEqual(ordinary.quad.getLocalPosition().toArray(), [0, 0, 0], "pooled glyph resets clearance at an ordinary safe anchor");
   // Parent's lowered XR track case must not be mistaken for the default flat floor.
-  const xrJoin = { nearZ: 4, edgeZ: 0, floorTopY: -2.62, trackY: -2.6225, joinWidth: 6.3 };
+  const xrJoin = { nearZ: 4, edgeZ: 0, floorTopY: -2.62, trackY: -2.6225, joinWidth: 6.3, depthWU: 108 };
   const xrModel = buildGameplaySceneModel({ ...frame(CENTER_MS, { ...lowTarget, heightWorldY: -1.6 }), presentation: "boxing_collider", xrTrackJoin: xrJoin });
   const xrTrack = xrModel.objects.find((object) => object.kind === "track");
-  const xrWord = parts(xrModel).label;
+  const anchor = parts(xrModel).label;
+  assert.deepEqual(stage(anchor, xrTrack.position.y).quad.getLocalPosition().toArray(), [0, 0, 0]);
+  // XR words no longer follow low punches. Exercise clearance with explicit low anchors.
+  const atHeight = y => ({ ...anchor, position: { ...anchor.position, y } });
+  const xrWord = atHeight(-1.6);
   assert.equal(xrTrack.position.y, -2.6225, "clearance consumes the actual current model track top");
   assert.deepEqual(stage(xrWord, xrTrack.position.y).quad.getLocalPosition().toArray(), [0, 0, 0], "safe XR word is not spuriously raised toward the flat floor");
-  const penetratingXr = parts(buildGameplaySceneModel({ ...frame(CENTER_MS, { ...lowTarget, heightWorldY: -2.5 }), presentation: "boxing_collider", xrTrackJoin: xrJoin })).label;
+  const penetratingXr = atHeight(-2.5);
   assert.ok(stage(penetratingXr, xrTrack.position.y).quad.getLocalPosition().y > 0, "real penetration still receives clearance at a lowered XR floor");
   const flatTrack = buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "great"))).objects.find((object) => object.kind === "track");
   renderer.acquirePrimitiveEntity = () => null; // unrelated track GPU staging is not part of this source-only check

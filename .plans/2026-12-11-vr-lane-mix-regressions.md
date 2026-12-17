@@ -2,7 +2,9 @@
 
 ## Current decision and next real check
 
-**December 17, 3:10 AM ET — Latest game manifest confirmed by 467; Demo and installed QA pending.** Game `c7805055`, SDK `93b14df0`, entry `integration-cAgnqUEr.js` include sparse Mixed `33284219`, 360/Pause, end-of-song and hit feedback fixes. This confirms inclusion only. Auto remains on hold; keep live chart swaps isolated. Do not use Quest 2.
+**December 17 — Latest game `b5cd13d1`; Demo and installed QA pending.** 467 reports only phone framing changed since `c7805055` (SDK `93b14df0`, entry `integration-cAgnqUEr.js`). That manifest included sparse Mixed `33284219`, 360/Pause, end-of-song and hit feedback fixes. C19 reported no current installed passes for beam visibility, calibration/debug permissions, Pause after 180°, final-ten-second switches (`dtz`) or lowered feedback (`6y3`, Latest only).
+
+**Mixed (`i525s` #1563):** Counting six notes across short sections does not unlock the current song’s chart. A mid-song step must change the chart, movement mode and turn plan together at a safe future beat. Keep the isolated prototype out of Latest and RC 0.1.11. No Auto test, Live change or Quest 2 use.
 
 Coordinator agreed to leave Latest unchanged for Home. 467 has the request to measure Home and VR entry with working tracking. Wait for Derrick’s video choice and saber markup before changing either.
 

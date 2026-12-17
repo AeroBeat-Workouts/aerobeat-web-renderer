@@ -95,7 +95,11 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
 {
   const renderer = createAeroPlayCanvasRenderer();
   renderer.gameplayLaneRoot = new pc.Entity("feedback-clearance-fixture");
-  renderer.makeDetachedEntity = () => new pc.Entity("feedback-quad");
+  renderer.makeDetachedEntity = () => {
+    const quad = new pc.Entity("feedback-quad");
+    renderer.entityMaterials.set(quad, material);
+    return quad;
+  };
   renderer.feedbackTextureFor = (text) => ({ width: Math.max(96, text.length * 18 + 4), height: 32 });
   renderer.heightCssPx = 390;
   renderer.cameraEntity = { camera: { fov: 48 } };
@@ -105,8 +109,6 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
   const stage = (object, trackY = gameplayWorldGrid.floorY - .08) => {
     renderer.acquireFeedbackEntity(0, object, trackY);
     const entry = renderer.feedbackPool[0];
-    renderer.entityMaterials.set(entry.quad, material);
-    renderer.acquireFeedbackEntity(0, object, trackY);
     let bottom = Infinity;
     for (const x of [-.5, .5]) for (const z of [-.5, .5]) {
       bottom = Math.min(bottom, entry.quad.getWorldTransform().transformPoint(new pc.Vec3(x, 0, z)).y);
@@ -125,6 +127,20 @@ assert.throws(() => buildGameplaySceneModel(frame(CENTER_MS, targetFor("hit", "p
   const low = parts(buildGameplaySceneModel({ ...frame(CENTER_MS, lowTarget), presentation: "boxing_collider" })).label;
   assert.deepEqual(low.position, { x: -.5, y: -.7, z: 0 }, "actual contact model anchor is not relocated");
   const first = stage(low);
+  const signal = () => material.getParameter("uAeroFever").data;
+  const positive = signal();
+  assert.equal(positive[0], 0);
+  renderer.setFever(true, 0);
+  assert.equal(positive[0], 1);
+  const onBeat = positive[1];
+  renderer.setFever(true, .5);
+  assert.ok(positive[1] < onBeat);
+  stage(miss.label);
+  assert.equal(signal()[0], 0, "Miss stays red when reusing a Fever glyph");
+  stage(low);
+  assert.equal(signal(), positive, "positive word reuses the same Fever signal");
+  renderer.setFever(false);
+  assert.equal(signal()[0], 0, "loss restores already staged words");
   assert.ok(first.quad.getLocalPosition().y > .17, "demonstrated default-scale low contact receives only required clearance");
   for (const euler of [[0, 0, 0], [-30, 20, 0], [25, -15, 35], [0, 90, 80]]) {
     rotation = new pc.Quat().setFromEulerAngles(...euler);

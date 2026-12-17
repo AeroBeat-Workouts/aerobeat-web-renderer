@@ -1,3 +1,4 @@
+// @ts-check
 import * as pc from 'playcanvas';
 import { GhostActor } from './ghost-actor.js';
 

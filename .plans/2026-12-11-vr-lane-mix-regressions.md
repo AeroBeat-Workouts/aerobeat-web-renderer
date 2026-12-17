@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**Dec 17 1:49 PM ET — we2.** Guest 860 stereo B-1797532796049 showed far-track gaps in both eyes. Disabling only Aqua near-water removed them. Restoring water brought them back even without the shadow catcher. The original mono capture put the whole 1280×720 image into one eye; stereo gives each eye 640×720 with the same vertical field of view. No width or camera change in product. Local renderer 3f71c18 raises XR glass from 1 to 10 mm above water, still below the 12 mm platform. Facade, lane and feedback source checks passed. Built integration-BNigueXV.js. Next after separate 467 clearances: verify intact stereo Guest 860 and New Divide, then fresh review. Both Pro sessions unstarted.
+
 **Dec 17 12:59 PM ET.** Guest B-1797529489441 stopped before Workout: 12 Preview openers included 860, 5062 and 1d742 but not 2005. No stereo evidence. Released slot. Next after new 467 CLEAR: OPENER=860 DIAG=1, same locks and limits. e5a4 confirmed screened hash d0457c1dee4a78f5496c3b282f8b834ec45f75a8 without Chroma/Noodle flags. This does not replace final New Divide captures. Neither Pro session started. 839 confirmed #1563 quote posted. Collected fe3d6e22; controller and media scripts passed syntax only, pending guarded Auto integration.
 
 6y3 timing confirmed with 467: first Latest c7805055 built 3:09:19 AM ET and observed served by 3:10 AM ET. Renderer 68781a2b lowered words 20 cm before the 9:33 AM ET feedback. Additional 10 cm and foreground rendering remain local in B.

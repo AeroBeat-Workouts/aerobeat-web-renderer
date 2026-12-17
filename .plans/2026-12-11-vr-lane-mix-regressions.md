@@ -2,6 +2,39 @@
 
 ## Current decision and next real check
 
+**December 17, 10:50 AM ET — C19, we2 #29.** Both cache gates passed: e5a4 verified all 76 Alt Rock Rush selectors and Clarity. Use 860 for multiple early signs. 467 confirmed local helper close verifies both sign-outs. Wait for explicit Guest CLEAR then separate Pro CLEAR. Acquire workspace browser lock first, then standing-pro lock for Pro only. UI eb2077c passed 2 alignment tests. The first build still pinned d405ed70. Corrected the isolated supplier pin to eb2077c and rebuilt integration-lQFs3e2J.js. Guest stereo diagnostic ready, awaiting 467 CLEAR. Pro driver remains guarded. New Divide source DAR 128:53 (1160×480, SAR 1536:1537) matches ~171×71 displayed. Keep aspect.
+
+### Far lane diagnostic — December 17
+
+**Exact Observed Failure:** Derrick sees far background fighting the lane and a narrower playfield in B Guest stills.
+
+**Expected Behavior:** Continuous unobstructed glass and stable edges, same physical width and framing as Latest at matched eye projection.
+
+**Execution Path:** Assembly xrRendererRig → renderer xrTrackJoinGeometry → addTrack and hosted depth order → shared theme shoreline and shadow catcher → IWER eye.
+
+**Most Likely Root Cause:** The glass has only 1 mm nominal clearance above the reference plane. At grazing angles the water depth may compete. Framing may differ because these are 90° vertical field-of-view eye captures, not the flat camera.
+
+**Alternative Hypotheses:** Shadow receiver, land geometry, track line aliasing or a mismatched projection. Latest and B source both yield 2.52 m × 43.2 m after inverse rig scaling.
+
+**Why Previous Fixes Failed:** The earlier no-write cyan edge fix concerns the edge material, not rejection by an opaque surface. No confirmed far fix yet.
+
+**Unknowns:** Actual water world height, competing draw, stereo visibility and matched Latest projection.
+
+**Minimal Reproduction:** Guest Alt Rock Rush Flow 2 in local B, calibrated 1.6 m eye, straight and 20° right. Inspect the far lane during playback.
+
+**Proposed Verification:** Compare same-pose frames with water alone hidden then restored, separately isolate catcher, check both eyes and platform seam. Keep diagnostics out of review. Compare matched projection and physical geometry before changing scale.
+
+**Recommended Fix:** Only if confirmed, separate the conflicting surfaces with the smallest stable clearance, retaining platform cap and normal depth tests. Otherwise isolate the offending mesh first.
+
+**Debugging Record**
+
+- Problem: Far track continuity. Observed symptom: Background breakup.
+- Root cause: Unconfirmed. Evidence: 1 mm model gap, depth-writing water, catcher offset 0.001 world units.
+- Failed approaches: Edge fix does not cover background depth. Corrective action: Pending isolation.
+- Verification test: Guest stereo comparison then clean B recapture.
+- Related files/components: gameplay-scene-model.js, renderer-facade.js, shoreline.js.
+- Remaining uncertainty: Real headset behavior and matched Latest projection.
+
 **December 17, 10:40 AM ET — revised B and one local Pro session.** Derrick requests native New Divide aspect verification, aligned panel tops, normal Latest lane width, correction for far-lane flicker, and direction signs below the video. UI coder `87cae9bf-575c-4b3b-9963-174cd4904232` resumed for aspect and alignment. Research `aa090abe-a1da-43b8-b12c-9db224bfe9f4` resumed for lane geometry. C19 owns renderer, build and capture. Do not sign into Latest. Per bb75 use only the revised local B build with 467-confirmed helper and explicit CLEAR. First, the two manual Clarity runs below. Search has no video; do not attach one. Second, only if e5a4 confirms cached variants, one existing playlist CDN video song in Mix360 Easy knees off for 60–90 seconds to show signs. Otherwise skip it. Verify sign-out. No retries, Auto, account changes, generation or promotion. Update both review folders, get fresh review.
 
 **10:35 AM ET — Guest B captured, released to 467.** Both local IWER runs passed playback checks. The four current stills in UI `review/vr-video-center/B-current/` show native fit, Miss in front, straight and 20° right. Only the local response origin header changed. Fresh foreground QA approved showing these stills; historical footer clarified. Current Mix sign clearance remains untested. No repeat Guest. Gameplay coder returned local `cbe965d` with targeted checks passing; Assembly integration remains. Research `78101e65-726f-40ef-bc7a-bcb65ec8c9eb` verified running then collected: Preview automatically prepares intermediate variants. e5a4 confirmed all 19 stored objects including Easy for 242c9 version `bcc0c962634183d073129258e2967c8518d29df9`. Require matching Search result before Preview. Prepare bounded driver; wait for 467 CLEAR after Fever. Only 467 controls handoffs.

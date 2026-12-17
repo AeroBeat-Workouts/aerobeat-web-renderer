@@ -2,7 +2,9 @@
 
 ## Current decision and next real check
 
-**December 17 — Latest game `b5cd13d1`; Demo and installed QA pending.** 467 reports only phone framing changed since `c7805055` (SDK `93b14df0`, entry `integration-cAgnqUEr.js`). That manifest included sparse Mixed `33284219`, 360/Pause, end-of-song and hit feedback fixes. C19 reported no current installed passes for beam visibility, calibration/debug permissions, Pause after 180°, final-ten-second switches (`dtz`) or lowered feedback (`6y3`, Latest only).
+**December 17 — Installed Latest `b5cd13d1`, SDK `3be50727`: returning Guest passed in emulated VR.** Reviewed 467’s `rc0111/installed3be5-active.log` and `installed3be5-return-{home,playing}.png` (not the timed-out `return.log`). Reload reached Setup, then VR Home with saved calibration and no second T-pose. Both beams were on at Home and off in Flow Easy. Girly Cupid reached 0:02 without a debug overlay (`devMode false`).
+
+The calibration snapshot was cancelled, with freshness and tracking false. Keep `eq7yd` #1558 and `cbzfi` #1560 open for live readiness after Up next and signed-in admin defaults/opt-in. 467 tracks Guest results under `uk8ic` #1816. Demo, off-control beam behavior, Pause after 180°, final-ten-second switches (`dtz`) and lowered feedback (`6y3`, Latest only) remain unverified.
 
 **Mixed (`i525s` #1563):** Counting six notes across short sections does not unlock the current song’s chart. A mid-song step must change the chart, movement mode and turn plan together at a safe future beat. Keep the isolated prototype out of Latest and RC 0.1.11. No Auto test, Live change or Quest 2 use.
 

@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**December 16, 10:16 PM ET — #21 Renderer 6y3 sent to 467 for Latest only.** `68781a2` lowers the XR judgement anchor by 20 cm. All four tiers retain motion, scale and fading. Four-tier and lane-frame checks passed. The old floor test now supplies the required track depth and tests low anchors separately from the fixed XR position. Check arrow clearance on headset before release. Next: serial rerun of review-only live Mixed, then sibling compatibility.
+
 **December 16, 10:11 PM ET — #24 Gameplay dtz ready for Latest QA.** Assembly `55832338` sent to 467. Existing binaries include late cuts, so prepare one run plan before scoring and rendering. Keep switches with 10.001 seconds left, suppress at 10 seconds or less. No false cue or dependent Boxing stance. Both directions covered. Native Gameplay reproduced the wrong mode before the fix. Authored runtime, timeline and XR transport: 56 passed, one optional skip. Await installed identifiers for this, 360 signs/retraction and Pause. Next source work: lower VR feedback without changing its animation.
 
 **Auto intake correction:** ship only Gameplay `33284219` on `44bcfcd7`, not the earlier worker branch. Coordinator excluded live Mixed from RC011 and Latest. Review-only Assembly `9ab44590` and Gameplay `2d628e5` passed the paired native swap test. Three Preview timeouts passed in isolation. Still check real sibling IDs, timing, loading, cues and awards through the product before proposing intake.

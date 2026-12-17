@@ -2,6 +2,10 @@
 
 ## Current decision and next real check
 
+**Dec 17 12:59 PM ET.** Guest B-1797529489441 stopped before Workout: 12 Preview openers included 860, 5062 and 1d742 but not 2005. No stereo evidence. Released slot. Next after new 467 CLEAR: OPENER=860 DIAG=1, same locks and limits. e5a4 confirmed screened hash d0457c1dee4a78f5496c3b282f8b834ec45f75a8 without Chroma/Noodle flags. This does not replace final New Divide captures. Neither Pro session started. 839 confirmed #1563 quote posted. Collected fe3d6e22; controller and media scripts passed syntax only, pending guarded Auto integration.
+
+6y3 timing confirmed with 467: first Latest c7805055 built 3:09:19 AM ET and observed served by 3:10 AM ET. Renderer 68781a2b lowered words 20 cm before the 9:33 AM ET feedback. Additional 10 cm and foreground rendering remain local in B.
+
 **Dec 17 12:35 PM ET — #1563 via bb75.** Asked “One Pro Auto test run?” Derrick answered “yes.” One local IWER Pro run on integration-CZhUWQYS.js: cached Clarity 242c9 Mixed360, knees off, Auto, controller hits then misses. 467 queued a separate slot after B, held until ready. Coder fe3d6e22-9b9d-428b-8f0c-370d2c6b6ef0 verified running: offline IWER pose inputs only. C19 owns the guarded driver, evidence and actual run. Return WebM, stills and actual result to bb75. No retries or account changes. Use RAM-only helper and verify both sign-outs. This does not change the manual B session. Guest stereo still awaits CLEAR.
 
 **Dec 17 11:55 AM ET — restart handoff.** No active browser or login. After 12:30 PM ET, wait for explicit 467 CLEAR before Guest stereo B (integration-lQFs3e2J.js). Run DIAG=1 with run-picture.sh B under the existing lock and 8 GB/165 s limits. Confirm one near-water toggle, inspect both eyes, then fix the demonstrated depth cause and recapture in the same folder. Keep stance.cjs guarded until B passes and separate clearance arrives. The one manual Pro session is not for Auto.

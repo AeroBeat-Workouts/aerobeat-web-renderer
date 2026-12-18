@@ -307,6 +307,16 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   // startHostedFlat's native transforms; a below-glass-bottom catcher was submerged.
   const flatModel=buildGameplaySceneModel({presentation:"flow",nowMs:1000,targets:[]});
   const flatTrack=flatModel.objects.find((object)=>object.kind==="track");assert.ok(flatTrack);
+  for(const cell of [0,3]){
+    const frame={presentation:/** @type {const} */("flow"),nowMs:1000,targets:[{...pendingNote("outer","left",undefined),cell}]};
+    const tuning={...defaultRendererTuning,noteScaleFactor:2};
+    const enlarged=buildGameplaySceneModel(frame,undefined,tuning);
+    const track=enlarged.objects.find(o=>o.kind==="track"),icon=enlarged.objects.find(o=>o.kind==="icon");
+    assert.ok(track&&icon);
+    assert.ok(Math.abs(icon.position.x)+.39*icon.scale.x<=2.1*track.scale.x,"outer arrow mesh fits at 200% size");
+    const empty=buildGameplaySceneModel({...frame,targets:[]},undefined,tuning);
+    assert.equal(empty.objects.find(o=>o.kind==="track")?.scale.x,track.scale.x,"glass stays wide between targets");
+  }
   renderer.syncShadowReceiverToTrack(flatModel.objects);
   const hostRig=new pc.Entity("actual-flat-rig"),world=new pc.Entity("actual-flat-world");
   hostRig.setLocalPosition(0,1.6,0);hostRig.addChild(world);world.addChild(receiver);
@@ -321,7 +331,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
   for(const topHeight of[0,.012])for(const shoulder of[1.08,1.45,1.8])for(const [mode,cell,hit] of[["flow",.6,.9],["boxing_spatial_grid",1.7/4,.875*(1.7/2-.18)],["boxing_collider",.4,.875*(1.6/2-.18)],["boxing_lanes",.7,.875*(2.8/2-.18)]]){
     const floor={radius:1.5,topHeight,trackJoin:{bearing:0,width:2.52}},rig=rigFor(cell,hit,shoulder),join=xrTrackJoinGeometry(floor,rig);
     assert.ok(join,`${mode} join exists`);
-    const s=1/cell,floorTopY=rig.position.y+topHeight*s,widthM=2.52,widthWU=widthM*s;
+    const s=1/cell,floorTopY=rig.position.y+topHeight*s,widthM=Math.max(2.52,4.2*cell),widthWU=widthM*s;
     approximate(join.floorTopY,floorTopY,`${mode} preserves true floor top`);
     const glassRealY=Math.min(.001,topHeight-.001);
     approximate(join.trackY,rig.position.y+glassRealY*s,`${mode} glass clears reference-floor sea and stays below cap`);
@@ -339,7 +349,7 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     approximate(track.position.y,join.trackY,`${mode} real scene uses floor-aligned surface`);
     approximate(track.position.z+36*track.scale.z,join.nearZ,`${mode} whole GLB extends under centre`);
     approximate(track.scale.x,widthWU/4.2,`${mode} track width compensates native mode scale`);
-    if(mode==="boxing_lanes")approximate(track.scale.x,2.52/2.94,"wide Boxing rig shrinks only the glass to Flow width");
+    assert.ok(track.scale.x>=1,"glass never shrinks below its authored four columns");
     assert.equal(track.scale.y,1);
     approximate(join.depthWU,43.2*s,`${mode} metric depth`);
     approximate((track.position.z-36*track.scale.z)/s-hit,-43.2,`${mode} far endpoint in metres`);

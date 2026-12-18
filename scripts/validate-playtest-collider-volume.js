@@ -19,6 +19,19 @@ for(const presentation of ["boxing_collider","boxing_lanes"]){
   assert.equal(hidden.objects.some((object)=>object.kind==="timing"),false,"collider mode removes legacy timing tiles");
   const left=pose("left_wrist","boxing",{x:1.5,y:1.5,z:.45});
   const right=pose("right_wrist","boxing",{x:2.5,y:.6,z:.45},{x:0,y:90,z:0},2);
+  const punch={id:"jab",kind:"punch",family:"straight",hand:"left",cell:1,cells:[],lane:"left",beatCenterMs:1000,judgement:"pending"};
+  const rings=(nowMs,overrides={})=>buildGameplaySceneModel({...frame,webcamBoxing:true,nowMs,targets:[punch],equipmentColliderPoses:[left,right],colliderSettings:{...settings(false,1,1,2),colliderDepthBackwardAthleteFacing:true},...overrides}).objects.filter(o=>o.id.startsWith("boxing-contact-")).sort((a,b)=>a.role.localeCompare(b.role));
+  const before=rings(1026),contact=rings(1027);
+  assert.equal(before.length,2);
+  assert.ok(Math.abs(before[0].position.z-.16)<1e-12);
+  assert.equal(before[0].assetId,"knee-strike/grabber-v1");
+  assert.ok(contact[0].alpha>before[0].alpha);
+  assert.equal(contact[1].alpha,before[1].alpha);
+  assert.equal(rings(1200)[0].alpha,contact[0].alpha,"athlete-facing rear stays bright");
+  assert.equal(rings(1200,{colliderSettings:settings(false,1,1,0)})[0].alpha,before[0].alpha);
+  assert.equal(rings(1200,{webcamBoxing:false}).length,0);
+  assert.equal(rings(1200,{equipmentColliderPoses:[]}).length,0);
+  assert.equal(rings(1200,{targets:[]})[0].alpha,before[0].alpha);
   const shown=buildGameplaySceneModel({...frame,colliderSettings:settings(true,1,1,0),equipmentColliderPoses:[left,right]});
   assert.equal(boxes(shown).length,2);
   for(const object of boxes(shown)){assert.equal(object.shape,"cylinder");assert.equal(object.alpha,.16);}

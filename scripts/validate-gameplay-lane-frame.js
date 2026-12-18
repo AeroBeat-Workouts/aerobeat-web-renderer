@@ -252,7 +252,7 @@ for(const hosted of [false,true]){
         renderer.syncTransitionSign(frame,{objects:glass});
         const p=root.getLocalPosition(),s=root.getLocalScale().x;
         near(values(root.forward),heading,'360 sign faces down departing lane');
-        near([p.x,p.y],[body.x,body.y+.32*(body.z-p.z)],'360 sign centered above notes');
+        near([p.x,p.y],[body.x,body.y+.48*(body.z-p.z)],'360 sign centered above notes');
         assert.ok(p.y-4.2*s>join.trackY,'entire 360 frame clears glass');
         const modeScale=(join.depthWU-body.z)/20.2;
         near([s/(body.z-p.z)/(modeScale/join.depthWU)],[.75],'projected width relative to mode');

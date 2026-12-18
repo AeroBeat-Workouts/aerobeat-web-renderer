@@ -45,7 +45,7 @@ export class TransitionSignComponent{
    if(fraction>0){depth=eyeZ+(depth-eyeZ)*fraction;scale*=fraction;}
    localX=pivot?.x??0;
    // Keep the lower rim above the playfield as track depth changes.
-   localY=eyeY+.32*(eyeZ-depth);
+   localY=eyeY+.48*(eyeZ-depth);
   }
   this.root.setLocalPosition(localX,localY,depth);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}

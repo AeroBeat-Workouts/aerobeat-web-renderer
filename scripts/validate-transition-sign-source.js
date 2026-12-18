@@ -97,8 +97,8 @@ try{
  const distance=pivot.z-modePosition[2],radius=4.2*modeScale[0];
  assert.ok(Math.abs(modeScale[0]/distance-.75*k/73)<1e-8,'mode diameter is 75% of original');
  assert.equal(modePosition[0],pivot.x);
- assert.ok(modePosition[1]-radius>pivot.y+.15*distance,'lower rim above the playfield');
- assert.ok(modePosition[1]+radius<pivot.y+.5*distance,'upper rim below the video band');
+ assert.ok(modePosition[1]-radius>pivot.y+.31*distance,'lower rim above the incoming arrows');
+ assert.ok(modePosition[1]+radius<pivot.y+.65*distance,'upper rim below raised video band');
  component.update(prepared,1288,-56,null);
  assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'XR exit restores flat placement even at a paused cue time');
  assert.deepEqual(root.scale,[distanceScale,distanceScale,distanceScale],'original distance-proportional angular size retained');

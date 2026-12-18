@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**Dec 17 8:46 PM ET — next: one B 860 ebcd1452 visual check approved by bb75 after Auto, separate 467 CLEAR required.** Corrected Auto 5a7cd2e3 START be16649f, bash-527 exit 0, both sign-outs verified, RELEASE d8c32f2f. Cookie `auto-pro-run2` 18/18 verified. Fresh QA 2017483d-4dec-4727-bb28-91cc309f8f84 (verified running, collected) reviewed actual PNGs, clip and judgments. All 328 observations through 180.021s Easy, no swaps. Hit phase 25 Great, 1 Almost, 47 Miss, below qualifying accuracy. Sparse 342-frame recording is not an XR timing measurement. No Auto retry. Diagnose contact timing and turned targets offline; do not change thresholds.
+
 **Dec 17 8:36 PM ET — resumed after context recovery.** C19 returned the unused Auto window to 467 for 570 (bcb375f3). No browser or account activity. Fresh clearance requested for one local 5a7cd2e3 Clarity Mixed360 Auto run, knees off, corrected hits then misses. Send START before launch, verify both sign-outs and RELEASE, review the capture independently and copy results to Cookie. B Pro is consumed; ebcd1452 still needs separate approval for visual verification.
 
 **Dec 17 8:29 PM ET — Auto awaits 467 after installed Guest checks.** B orientation regression failed at 30° before the fix, then all 3 tests passed including 60/90/150/210° and return. Local UI b746b9d, isolated Assembly dist-facing integration-BKSLkATl.js SHA256 ebcd14521888773e03d13ffd9cc7d8574dbb3d6253359ab37ce61af4be9b5e83 built (bash-524). Not visually verified. No new B clearance. Retain prior failing build and captures.

@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**Dec 17 10:45 PM ET — i525s / hbo offline: neither run qualified for a rise.** C19 reconstructed all overlapping 12-judgment windows from both Clarity captures. Every window matched the accumulated tail. Of 149 unique entries per run, production scoring skips one ignored entry at 159.129s. Two consecutive qualifying sections require at least 12 counted notes together and 85% weighted accuracy. `live44/src/athlete-rating.js` `sectionResult` over every contiguous span of 12 or more (9,453 per order per run) peaked at 53.8% then 61.5% in observed order, 53.8% then 66.7% by due time. No choice of section boundaries in either ordering could reach the required pair. This explains Easy without testing a swap. Of 77 matched events under 90s, 40 missed both times and 30 changed outcome. No contact timestamps were recorded, so the underlying input cause remains unknown. No threshold change or Pro retry. Next: check available matched projection evidence and coordinate remaining review needs.
+
 **Dec 17 10:42 PM ET — milestone 7 handed off, not accepted.** Test-only 1070339 checks the full shaft. Both renderer checks passed locally and on Spark-D, UI 3/3 there. Bundle still 4d7044f0. Cookie `vr-video-center/fixed-B-4d7044f0` verified 17/17. Removed owned Spark-D clearance scratch. Combined review sent to bb75 (25f74c76). No new Mixed capture or installed credit. C19 milestone 8: resume offline i525s/hbo diagnosis with the second run's input and score times. Matched projection and outstanding installed review remain open.
 
 **Dec 17 10:40 PM ET — parked blade diagnosis (we2).**

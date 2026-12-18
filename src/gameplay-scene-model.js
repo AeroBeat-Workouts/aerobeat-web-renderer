@@ -115,7 +115,7 @@ export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
  * Floor-relative VR substrate. Presentation space (WU) puts the body/platform centre at x = 0,
  * z = hitPlaneDistanceM × scale. The unchanged full-width track ends underneath that centre, not at the
  * circle's front tangent. Its glass and ground bands sit just below the true theme floor top, independent
- * of shoulder height or mode cell scale. The track alone scales in X to the same 2.52m in Flow and Boxing;
+ * of shoulder height or mode cell scale. The track spans at least 2.52 m and never shrinks below four native columns;
  * targets keep their genuine calibrated geometry. No ramp or theme-join width changes the track. Legacy ramp
  * diagnostic fields remain zero; edgeZ still reports the physical front tangent. Returns null without a
  * floor or a rig hit-plane distance.
@@ -126,7 +126,7 @@ export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
 export function xrTrackJoinGeometry(floor,rig){
   if(!floor||!rig||typeof rig.hitPlaneDistanceM!=="number"||!Number.isFinite(rig.hitPlaneDistanceM))return null;
   const s=rig.scale,edgeZ=(rig.hitPlaneDistanceM-floor.radius)*s,floorTopY=rig.position.y+floor.topHeight*s,trackY=Math.min(rig.position.y+XR_TRACK_REFERENCE_CLEARANCE_M*s,floorTopY-XR_TRACK_REFERENCE_CLEARANCE_M*s);
-  const widthWU=2.52*s;
+  const widthWU=Math.max(TRACK_WIDTH_WU,2.52*s);
   return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:widthWU,joinWidthM:widthWU/s,depthWU:43.2*s,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
 }
 /** Legacy pure equipment-projection math only: active rendering uses the native directional
@@ -218,7 +218,12 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   /** @type {AeroGameplaySceneObject[]} */ const objects=[];
   /** @type {AeroGameplaySceneObject[]} */ const feedback=[];
   /** @type {string[]} */ const culled=[];
-  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame),frame.xrTrackJoin?.joinWidth??TRACK_WIDTH_WU,frame.xrTrackJoin?.depthWU??TRACK_DEPTH_WU);
+  // Reserve a scaled cell around the outermost possible centres, even between beats.
+  // Sizing from visible targets instead would make the glass pulse as notes arrive.
+  const centreSpan=Math.max(gameplayWorldGrid.columns-1,presentationConfig.boxingLaneSeparationWorldUnits);
+  const targetSpan=centreSpan+Math.max(tuning.noteScaleFactor,tuning.bombScaleFactor);
+  const width=Math.max(TRACK_WIDTH_WU,frame.xrTrackJoin?.joinWidth??0,targetSpan);
+  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame),width,frame.xrTrackJoin?.depthWU??TRACK_DEPTH_WU);
   if(frame.colliderSettings===undefined)addTimingTiles(objects,frame,segments,tuning,presentationConfig,reach);
   const anchors=colliderSettings.colliderVisible||visibleWristObstacleRadius?normalizeEquipmentColliderAnchors(frame.equipmentColliderAnchors):{left:null,right:null};
   const equipmentPoses=normalizeColliderPoses(frame.equipmentColliderPoses,frame.presentation==="flow"?"flow":"boxing");

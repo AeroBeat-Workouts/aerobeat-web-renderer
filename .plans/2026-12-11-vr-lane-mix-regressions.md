@@ -2,7 +2,13 @@
 
 ## Current decision and next real check
 
-**Dec 18 9:06 AM ET — awaiting Derrick’s choice via bb75.** Assembly 4tko4 #1921 / renderer we2 #29. Three private Game `25c0a28f` comparisons delivered to Cookie `/home/derrick/aerobeat-review/vr-signs-25/current/` with captions and 34/34 checksums verified. Do not publish or hand off to 467 before selection. Next: confirm chosen build with bb75, then review 467’s served manual Mixed+360 run. No C19 Pro run.
+**Dec 18 9:43 AM ET — centered B handed to 467 for Latest.** Derrick selected B at 9:21 AM ET via bb75 (Assembly 4tko4 #1921 / renderer we2 #29). Both suppliers pushed and verified on `review/4tko4-centered-vr-c19`: UI `4a9e8d42` defaults to B without a query; renderer `79197eb` shares the raised sign. Next: review 467’s single served Pro 860 manual Mixed+360 run after B and c99a’s compact panel. Report to bb75 and close only proven checks. No C19 Pro run.
+
+Local proof `4tko4-final-local`: Game `25c0a28f`, `integration-tNgLTvkj.js`, Chip `synthetic-1797604847375`. UI tests 3/3, renderer sign and lane validators passed. Guest synthetic Quest 3 emulation showed moving video, approaching notes and matching local depth, scale and 75% pivot ratio. Fresh review 62847306 confirmed roughly 11 px to video facing forward and 12–13 px to incoming arrows; no sampled note covered. During yaw the HUD shifts relative to the cue and briefly passes behind it. Eye-relative depth differed by 0.25%. Not installed or headset proof. Chip returned to e5a4 at 9:41 AM ET.
+
+Cookie `/home/derrick/aerobeat-review/vr-signs-25/final/`: 15/15 hashes verified. Three enlarged crops and nine wide PNGs. VP8 640×720 yuv420p + silent Vorbis, 10.684 s, ffprobe and full local decode passed. Cookie browser untested. Coordinator and c99a notified.
+
+Prior comparison: Game `25c0a28f` delivered to Cookie `/home/derrick/aerobeat-review/vr-signs-25/current/` (34/34 verified).
 
 **9:10 AM ET — Chip handed to e5a4.** Keep scratch for a later assigned slot only if needed after the A or B+raised decision. Acceptance tracker `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`: `4tko4-comparison` covers the private comparison; `4tko4-served` requires separate installed evidence. These two requirements bring the total from 94 to 96 without replacing prior rows.
 

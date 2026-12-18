@@ -34,8 +34,9 @@ export class TransitionSignComponent{
   let depth=xrPlacement?.farZ??Math.min(-20.2,farthestNoteZ-4.2);
   let scale=Math.abs(depth)/20.2;
   const surface=xrPlacement?.surfaceY??0;
-  let localY=surface+4.25*scale;
-  if(xrPlacement&&(sample.cue.kind==='left'||sample.cue.kind==='right')){
+  let localX=0,localY=surface+4.25*scale;
+  const kind=sample.cue.kind;
+  if(xrPlacement&&(kind==='left'||kind==='right'||kind==='boxing'||kind==='flow')){
    // Move in along the departing lane, not up into the sky. Shrink by the
    // same distance ratio from the athlete so projected width stays at 75%.
    const pivot=(xrPlacement.currentLane??xrPlacement.destinationLane)?.pivot;
@@ -45,8 +46,10 @@ export class TransitionSignComponent{
    const fraction=Math.min(1,Math.max(0,eyeY-surface)/(5*scale));
    if(fraction>0){depth=eyeZ+(depth-eyeZ)*fraction;scale*=fraction;}
    localY=Math.max(eyeY,surface+4.25*scale);
+   // Clear the incoming notes; put turns opposite the destination.
+   localX=(pivot?.x??0)+(kind==='left'?.65:-.65)*(eyeZ-depth);
   }
-  this.root.setLocalPosition(0,localY,depth);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
+  this.root.setLocalPosition(localX,localY,depth);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}
   const key=`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;
   const ctx=this.context;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1024,1024);ctx.setTransform(128,0,0,-128,512,512);paintTransitionSign(ctx,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing);this.texture.setSource(this.canvas);this.drawnKey=key;

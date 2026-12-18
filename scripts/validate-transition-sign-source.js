@@ -91,10 +91,15 @@ try{
  assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'flat cue is centered at the back of the lane without the VR HUD lift');
  assert.ok(root.position[1]-4.2*distanceScale>0,'full flat frame stays above the lane floor');
  const pivot={x:2,y:1,z:3},xr={farZ:-70,surfaceY:-2,currentLane:{pivot,yawDegrees:30},destinationLane:{pivot,yawDegrees:120}};
- const k=70/20.2,y=-2+4.25*k;
+ const k=70/20.2;
  component.update(prepared,1288,-56,xr);
- assert.deepEqual(root.position,[0,y,-70],'boxing stays at the track end despite a destination');
- assert.ok(root.position[1]-4.2*k>xr.surfaceY);assert.deepEqual(root.scale,[k,k,k]);
+ const modePosition=[...root.position],modeScale=[...root.scale];
+ const distance=pivot.z-modePosition[2],radius=4.2*modeScale[0];
+ assert.ok(Math.abs(modeScale[0]/distance-.75*k/73)<1e-8,'mode diameter is 75% of original');
+ assert.equal(modePosition[1],pivot.y);
+ assert.ok(modePosition[1]-radius>xr.surfaceY);
+ const offset=pivot.x-modePosition[0];
+ assert.ok(offset-radius>.46*distance && offset+radius<.85*distance,'mode clears notes and fits the eye');
  component.update(prepared,1288,-56,null);
  assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'XR exit restores flat placement even at a paused cue time');
  assert.deepEqual(root.scale,[distanceScale,distanceScale,distanceScale],'original distance-proportional angular size retained');
@@ -110,19 +115,23 @@ try{
    assert.deepEqual(root.euler,[0,0,0],'turn stays aligned with the departing lane');
    assert.ok(Math.abs(root.scale[0]/(pivot.z-root.position[2])/(k/(pivot.z+70))-.75)<1e-8);
    assert.ok(root.position[1]-4.2*root.scale[0]>xr.surfaceY);
-   assert.deepEqual(root.position.slice(0,2),[0,pivot.y],'paused arrow stays on the departing lane at athlete height');
+   assert.deepEqual(root.position.slice(1),modePosition.slice(1),'same height and depth for turn and mode');
+   assert.deepEqual(root.scale,modeScale,'same size for turn and mode');
+   assert.equal(root.position[0],pivot.x+(kind==='right'?-offset:offset));
   }
   component.update(arrow,1288,-81,{...placement,farZ:-101,surfaceY:-3});
   assert.equal(root.position[1],pivot.y,'track depth and floor do not lift the arrow');
   assert.ok(Math.abs(root.scale[0]/(pivot.z-root.position[2])-3.75/(pivot.z+101))<1e-8);
   component.update(arrow,1288,-81,{...placement,destinationLane:null});
-  assert.deepEqual(root.position.slice(0,2),[0,pivot.y]);assert.deepEqual(root.euler,[0,0,0]);
+  assert.deepEqual(root.position,[pivot.x+(kind==='right'?-offset:offset),pivot.y,modePosition[2]]);assert.deepEqual(root.euler,[0,0,0]);
   component.update(arrow,1288,-81,placement);
   component.update(arrow,1288,-56,null);
   assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2]);assert.deepEqual(root.euler,[0,0,0]);
   component.update(arrow,1288,-81,placement);
   component.update(prepared,1288,-81,placement);
-  assert.deepEqual(root.position,[0,y,-70]);assert.deepEqual(root.euler,[0,0,0]);
+  assert.deepEqual(root.position,modePosition);assert.deepEqual(root.euler,[0,0,0]);
+  component.update(createTransitionCueTimeline([{...timeline[0],kind:'flow'}]),1288,-81,placement);
+  assert.deepEqual(root.position,modePosition);assert.deepEqual(root.scale,modeScale);
  }
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);

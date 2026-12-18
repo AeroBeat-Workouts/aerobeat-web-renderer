@@ -2,6 +2,16 @@
 
 ## Current decision and next real check
 
+**Dec 17 10:42 PM ET — milestone 7 handed off, not accepted.** Test-only 1070339 checks the full shaft. Both renderer checks passed locally and on Spark-D, UI 3/3 there. Bundle still 4d7044f0. Cookie `vr-video-center/fixed-B-4d7044f0` verified 17/17. Removed owned Spark-D clearance scratch. Combined review sent to bb75 (25f74c76). No new Mixed capture or installed credit. C19 milestone 8: resume offline i525s/hbo diagnosis with the second run's input and score times. Matched projection and outstanding installed review remain open.
+
+**Dec 17 10:40 PM ET — parked blade diagnosis (we2).**
+
+- Problem / observed symptom: at 9.904s the prior blade crosses TURN. QA's 65px translation predicts continued rim overlap. The existing assertion checks drop, not clearance.
+- Expected / execution: the whole warning should miss the parked shaft. Assembly `authoredXrLaneState` uses shoulder-level y=0. `TransitionSignComponent.update` moves the frame closer to clear water. The actual eye is 0.802m above that pivot.
+- Cause / failed approach: translating only the drop ignores the increase in apparent vertical offset as depth decreases. Measured projection recovers the old center (89,427) and radius 55 within 2px. A different calibration could change this; actual Mixed pixels remain unknown.
+- Minimal reproduction / verification: use 860 left eye focal length 360, track surface −1.314, scale 0.6, hit plane 0.82m and eye 1.6m. Check distance from projected frame to the full measured blade (85,391)→(0,570), allowing 13px half-width. Prior gap −49px; new center (91,557), gap +9px. New mode top projects to y434. These are projections, not new images.
+- Corrective action: strengthen the existing source regression using that calibration instead of moving the sign again. Verify water, note corridor and the unchanged build. Mode and distant note overlap still needs Mixed pixel evidence; normal depth testing alone does not prove priority.
+
 **Dec 17 10:37 PM ET — we2 #29 active again.** Context preparation recovered. C19 collected both Spark-D checks for renderer ef1e1e8 + UI b746b9d, local B 4d7044f0. Guest Flow playback advanced head-on and at −20° (12 PNGs, two clips, no playback errors). Offline UI 3/3 and both renderer checks passed. These are separate checks: Guest cannot show Mixed signs. No Latest change or further Pro run.
 
 Fresh QA 00adb93e-f5c0-4e8f-9234-4302e82f4f64 (verified running, collected) reviewed Guest captures, offline tests and earlier Mixed frames. BOXING projects below the panel, but the turn drop alone may leave the rim touching the shaft. C19 next: test the full parked blade against the projected circle, preserve the note corridor and check note priority. Rebuild and repeat affected checks after changes, then send the combined review to bb75. Actual Mixed overlap remains unverified.

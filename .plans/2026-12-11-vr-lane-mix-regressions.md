@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**Dec 17 8:36 PM ET — resumed after context recovery.** C19 returned the unused Auto window to 467 for 570 (bcb375f3). No browser or account activity. Fresh clearance requested for one local 5a7cd2e3 Clarity Mixed360 Auto run, knees off, corrected hits then misses. Send START before launch, verify both sign-outs and RELEASE, review the capture independently and copy results to Cookie. B Pro is consumed; ebcd1452 still needs separate approval for visual verification.
+
 **Dec 17 8:29 PM ET — Auto awaits 467 after installed Guest checks.** B orientation regression failed at 30° before the fix, then all 3 tests passed including 60/90/150/210° and return. Local UI b746b9d, isolated Assembly dist-facing integration-BKSLkATl.js SHA256 ebcd14521888773e03d13ffd9cc7d8574dbb3d6253359ab37ce61af4be9b5e83 built (bash-524). Not visually verified. No new B clearance. Retain prior failing build and captures.
 
 **Dec 17 8:24 PM ET — fixed B capture failed orientation.** 467 CLEAR, START 2d18518e, bash-520 exit 0, both sign-outs verified, RELEASE and separate Auto request 196c3c47. Fresh QA 5836b079-9569-4177-87ea-839bd9d18a6b verified running then collected: inspected 12 stills, timeline and 6 clips (only 3 frames each). Cookie `fixed-B-24462bc1/pro-860` 19/19 SHA verified. RIGHT readable twice but saber crosses first sign at 10.981s. No concurrent note clearance proof. No B retry.

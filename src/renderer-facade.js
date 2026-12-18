@@ -115,6 +115,30 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
 /** VR rig: reference-space metres → presentation WU; optional hit-plane distance (m) from the body centre along facing. @typedef {Readonly<{position:Readonly<{x:number,y:number,z:number}>,yawDegrees:number,scale:number,hitPlaneDistanceM?:number}>} AeroXrRig */
 /** Glass emissive as a fraction of its diffuse (the authored mat/blue_glass ratio). */
 const TRACK_GLASS_EMISSIVE_GAIN=.2;
+
+// The pinned glass has no UVs. Use local X before XR widening or lane rotation.
+// Install once before prewarm; the renderer shares one mutable uniform across its pool.
+const FEVER_OFF=new Float32Array(2);
+/** @param {import('playcanvas').StandardMaterial} material @param {Float32Array} signal @param {boolean} word */
+function installFever(material,signal,word){
+  const chunks=material.shaderChunks.glsl;
+  chunks.set("litUserDeclarationVS","varying float vFeverX;\n");
+  chunks.set("litUserMainStartVS",`vFeverX = vertex_position.x / ${word?"1.0":"4.2"} + 0.5;\n`);
+  chunks.set("litUserDeclarationPS","varying float vFeverX;\nuniform vec2 uAeroFever;\n");
+  chunks.set("litUserMainEndPS",`
+    #if !defined(SHADOW_PASS) && !defined(PICK_PASS) && !defined(PREPASS_PASS)
+    if (uAeroFever.x > 0.0) {
+      vec3 wheel = fract(vFeverX + uAeroFever.y + vec3(0.0, 0.66667, 0.33333));
+      vec3 rainbow = clamp(abs(wheel * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+      // Leave the dark stroke and the texture's alpha intact.
+      float mask = ${word?"smoothstep(0.25, 0.7, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)))":"1.0"};
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, 0.16 + 0.84 * rainbow, mask * uAeroFever.x);
+    }
+    #endif
+  `);
+  material.setParameter("uAeroFever",signal);
+  material.update();
+}
 /** Authored mat/blue_glass linear base colour, emissive and opacity (track/blue-glass-v1 glTF factors); the join ramp copies the loaded glass and uses these only before it exists. */
 const TRACK_GLASS_AUTHORED=Object.freeze({diffuse:Object.freeze([.1,.58,.92]),emissive:Object.freeze([.02,.116,.184]),opacity:.52});
 /**
@@ -217,6 +241,7 @@ export class AeroPlayCanvasRenderer {
     this.contextAttributes=options.contextAttributes??{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:false};
     this.canvas=null;this.app=null;this.appStarted=false;this.cameraEntity=null;/** @type {import("playcanvas").Entity|null} Hosted mode: the gameplay world root under the host's XR rig. */ this.hostedWorldRoot=null;/** @type {{rig:import("playcanvas").Entity,parked:boolean,flat:{scale:number,anchor:{x:number,y:number,z:number},restore:{position:import("playcanvas").Vec3,euler:import("playcanvas").Vec3,fov:number},offUpdate:()=>void}|null,restore:{gammaCorrection:number,toneMapping:number,ambient:import("playcanvas").Color,exposure:number}}|null} */ this.hosted=null;this.fixedCamera=null;/** @type {{presenting:boolean,hosted?:boolean,requestedMode?:string,effectiveMode?:string|null,environmentBlendMode?:string|null,restoreClearColor?:import("playcanvas").Color|null,rejectStart?:((error:Error)=>void)|null,space:string|null,rig:any,fade?:any,onFrame:((info:{frame:unknown,timestampMs:number})=>void)|null,onEnd:(()=>void)|null,offUpdate:(()=>void)|null,offEnd:(()=>void)|null}|null} */ this.xr=null;/** @type {{lines:readonly string[],emphasis:"normal"|"countdown"}|null} */ this.xrHudRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrHud=null;/** @type {{lines:readonly string[]}|null} */ this.xrDevPanelRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrDevPanel=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayHazardGlowLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.shadowReceiverLayer=null;this.pool=[];this.assetPools=new Map();this.assetPoolGeneration=-1;this.aftermathAssetPools=new Map();this.assetMaterials=new WeakMap();this.kneeTrailSources=new WeakMap();this.materialStates=new WeakMap();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.activeCount=0;this.overlayEntities=[];this.entityMaterials=new WeakMap();this.ownedMaterials=new Set();this.sliceVariantMaterials=new Map();this.materialUidCounter=0;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.shadowLightEntity=null;
     this.iconAtlasData=null;this.iconEntries=new Map();this.iconTexture=null;this.iconAtlasError=null;this.atlasRestorePending=false;
+    this.feverSignal=new Float32Array(2);
     this.feedbackTextVisible=true;
     /** Current frame's word-only staging, retained for paused visibility changes. @type {{object:import("./gameplay-scene-model.js").AeroGameplaySceneObject,drawOrder:number,trackY:number}[]} */ this.feedbackTextFrame=[];
     this.transitionCueTimeline=createTransitionCueTimeline([]);
@@ -319,6 +344,7 @@ export class AeroPlayCanvasRenderer {
     return this.describe();
   }
   detach(){
+    this.setFever(false);
     // A parked world whose host application was destroyed (e.g. the menu rebuilt for another theme) is only forgotten.
     if(this.hosted&&!this.app?.graphicsDevice){this.forgetHostedWorld();return this.detach();}
     this.stopHostedFlat();
@@ -381,6 +407,16 @@ export class AeroPlayCanvasRenderer {
   setEnvironmentAsset(descriptor){if(this.destroyed)return this.describe();this.environmentLoadPromise=this.environmentOwner.setDescriptor(descriptor);return this.describe();}
   setEnvironmentTransform(transform){if(!this.destroyed)this.environmentOwner.setTransform(transform);return this.describe();}
   setEnvironmentVisible(visible){if(!this.destroyed)this.environmentOwner.setVisible(visible);return this.describe();}
+  /** Presentation only. Assembly supplies the active streak and fractional song beat before drawing.
+   * @param {boolean} active @param {number} [beatPhase] @param {number} [intensity] */
+  setFever(active,beatPhase=0,intensity=active?1:0){
+    if(typeof active!=="boolean")throw new TypeError("Fever active must be boolean");
+    if(this.destroyed)return;
+    const strength=Number.isFinite(intensity)?clamp(intensity,0,1):0;
+    const pulse=strength>0&&Number.isFinite(beatPhase)?1-clamp(beatPhase,0,1):0;
+    this.feverSignal[0]=strength;
+    this.feverSignal[1]=.08*pulse*pulse;
+  }
   /** Show only the native judgement words; never change feedback/gameplay state. @param {boolean} visible */
   setFeedbackTextVisible(visible){
     if(typeof visible!=="boolean")throw new TypeError("Feedback text visibility must be boolean");
@@ -1243,7 +1279,12 @@ export class AeroPlayCanvasRenderer {
     this.applyHazardGlow(objects.find((entry)=>entry.kind==="hazard_glow")??null);
     this.activeCount=[...renderedCounts.values()].reduce((sum,value)=>sum+value,0)+primitiveIndex;this.sceneDiagnostics=buildSceneDiagnostics(objects,guidance,mode,loader,renderedCounts,fallbackCount);
   }
-  acquireAssetEntity(assetId,index){let entries=this.assetPools.get(assetId);if(!entries){entries=[];this.assetPools.set(assetId,entries);}while(entries.length<=index){const resource=this.gameplayAssetLoader.resourceFor(assetId);if(!resource?.instantiateRenderEntity)return null;const entity=resource.instantiateRenderEntity({castShadows:nativeTargetShadowAssets.has(assetId),receiveShadows:false});entity.enabled=false;this.cloneAssetMaterials(entity);if(this.hosted&&assetId==="track/blue-glass-v1")applyHostedTrackDepthOrder(this.assetMaterials.get(entity)??[]);if(assetId==="wall/red-glass-v1")for(const record of this.assetMaterials.get(entity)??[]){record.material.opacityShadowDither=pc.DITHER_BAYER8;record.material.update();}this.gameplayRoot.addChild(entity);entries.push(entity);}return entries[index];}
+  acquireAssetEntity(assetId,index){let entries=this.assetPools.get(assetId);if(!entries){entries=[];this.assetPools.set(assetId,entries);}while(entries.length<=index){const resource=this.gameplayAssetLoader.resourceFor(assetId);if(!resource?.instantiateRenderEntity)return null;const entity=resource.instantiateRenderEntity({castShadows:nativeTargetShadowAssets.has(assetId),receiveShadows:false});entity.enabled=false;this.cloneAssetMaterials(entity);if(assetId==="track/blue-glass-v1"){
+      const records=this.assetMaterials.get(entity)??[];
+      if(this.hosted)applyHostedTrackDepthOrder(records);
+      for(const record of records)if(gameplayAssetMaterialRole(assetId,record.name)==="track_glass")installFever(record.material,this.feverSignal,false);
+    }
+    if(assetId==="wall/red-glass-v1")for(const record of this.assetMaterials.get(entity)??[]){record.material.opacityShadowDither=pc.DITHER_BAYER8;record.material.update();}this.gameplayRoot.addChild(entity);entries.push(entity);}return entries[index];}
   /** 0.0.58 B11c: acquire (or lazily create) an aftermath half/whole in a DEDICATED pool isolated from the live-icon `assetPools` slots. The 0.0.57 bug: aftermath halves were indexed into the same per-asset pool as live icons with a separate counter starting at 0, so a live arrow/orb and an aftermath half could map to the SAME pooled entity (index 0) and fight for it mid-frame — the last write to position/material/appearance won, and one or both halves could vanish from the frame (the 0/1/2-halves symptom). The dedicated pool gives every aftermath piece its own entity for the lifetime of the frame; live-icon/B10 material-restore logic is untouched (slice variants created on aftermath entities are never acquired by live icons). */
   acquireAftermathAssetEntity(assetId,index){let entries=this.aftermathAssetPools.get(assetId);if(!entries){entries=[];this.aftermathAssetPools.set(assetId,entries);}while(entries.length<=index){const resource=this.gameplayAssetLoader.resourceFor(assetId);if(!resource?.instantiateRenderEntity)return null;const entity=resource.instantiateRenderEntity({castShadows:false,receiveShadows:false});entity.enabled=false;this.cloneAssetMaterials(entity);this.gameplayRoot.addChild(entity);entries.push(entity);}return entries[index];}
   /** Draw each signed, real GLB mesh on this application's graphics device before the first
@@ -1891,11 +1932,15 @@ export class AeroPlayCanvasRenderer {
     const lift=Math.max(0,trackY+.006-(entry.root.getLocalPosition().y-halfExtentY));
     entry.quad.setLocalPosition(new pc.Quat().copy(rotation).invert().transformVector(new pc.Vec3(0,lift,0)));
     if(material){
+      material.setParameter("uAeroFever",feedback.text==="Miss"?FEVER_OFF:this.feverSignal);
       // Great has a white texture; other tiers already have colored faces.
       if(feedback.text==='Great')material.diffuse.fromString(feedback.faceColor);
       else material.diffuse.set(1,1,1);
       material.emissive.copy(material.diffuse);material.diffuseMap=texture;material.emissiveMap=texture;material.opacityMap=texture;material.opacityMapChannel="a";material.opacity=feedback.alpha;material.blendType=pc.BLEND_NORMAL;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.update();}entry.text=feedback.text;entry.apparentHeightPx=feedback.apparentHeightCssPx*feedback.scale;return entry.root;}
-  createFeedbackGlyph(){const root=new pc.Entity(`feedback-${this.feedbackPool.length}`,this.app),quad=this.makeDetachedEntity("feedback-quad","plane");quad.setLocalEulerAngles(90,0,0);root.addChild(quad);root.enabled=false;this.gameplayRoot.addChild(root);return{root,quad,text:"",apparentHeightPx:0};}
+  createFeedbackGlyph(){const root=new pc.Entity(`feedback-${this.feedbackPool.length}`,this.app),quad=this.makeDetachedEntity("feedback-quad","plane");
+    const material=this.entityMaterials.get(quad);
+    if(material)installFever(material,FEVER_OFF,true);
+    quad.setLocalEulerAngles(90,0,0);root.addChild(quad);root.enabled=false;this.gameplayRoot.addChild(root);return{root,quad,text:"",apparentHeightPx:0};}
   feedbackTextureFor(text){
     const cached=this.feedbackTextures.get(text);
     if(cached)return cached;
@@ -1921,7 +1966,7 @@ export class AeroPlayCanvasRenderer {
       addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});
     created.lock().set(pixels);created.unlock();this.feedbackTextures.set(text,created);return created;
   }
-  clearSceneObjects(){this.feedbackTextFrame=[];this.transitionSign?.hide();for(const entity of this.pool)entity.enabled=false;for(const entries of this.assetPools.values())for(const entity of entries)entity.enabled=false;for(const entries of this.aftermathAssetPools.values())for(const entity of entries)entity.enabled=false;for(const entity of this.colliderOverlayPrimitivePool??[])entity.enabled=false;for(const entity of this.flowColliderCapsulePool??[])entity.enabled=false;for(const entity of this.boxingColliderWirePool??[])entity.enabled=false;for(const entity of this.boxingColliderCylinderPool??[])entity.enabled=false;for(const entity of this.wristBombColliderPool??[])entity.enabled=false;for(const entity of this.colliderOverlayConePool??[])entity.enabled=false;for(const entry of this.feedbackPool)entry.root.enabled=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();}
+  clearSceneObjects(){this.setFever(false);this.feedbackTextFrame=[];this.transitionSign?.hide();for(const entity of this.pool)entity.enabled=false;for(const entries of this.assetPools.values())for(const entity of entries)entity.enabled=false;for(const entries of this.aftermathAssetPools.values())for(const entity of entries)entity.enabled=false;for(const entity of this.colliderOverlayPrimitivePool??[])entity.enabled=false;for(const entity of this.flowColliderCapsulePool??[])entity.enabled=false;for(const entity of this.boxingColliderWirePool??[])entity.enabled=false;for(const entity of this.boxingColliderCylinderPool??[])entity.enabled=false;for(const entity of this.wristBombColliderPool??[])entity.enabled=false;for(const entity of this.colliderOverlayConePool??[])entity.enabled=false;for(const entry of this.feedbackPool)entry.root.enabled=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();}
   destroyPrimitiveEntity(entity){const material=this.entityMaterials.get(entity);if(material&&this.ownedMaterials.delete(material))material.destroy();entity.destroy();}
   destroyMarkerPool(){for(const entity of this.markerPool){const records=this.assetMaterials.get(entity)??[];for(const record of records)if(record.materialOwned)record.material.destroy();if(records.length)entity.destroy();else this.destroyPrimitiveEntity(entity);}this.markerPool=[];this.markerPoolMode="none";}
   destroyEquipmentPools(){for(const entries of this.equipmentPools.values())for(const entity of entries.slice(1)){for(const record of this.assetMaterials.get(entity)??[])if(record.materialOwned)record.material.destroy();const material=this.entityMaterials.get(entity);if(material&&this.ownedMaterials.delete(material))material.destroy();}for(const root of this.equipmentPoseRoots.values())root.destroy();this.equipmentPools.clear();this.equipmentPoseRoots.clear();this.equipmentGlbEntities.clear();this.equipmentPrimitiveChildren.clear();}

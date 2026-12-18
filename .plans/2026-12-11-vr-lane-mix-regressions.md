@@ -2,7 +2,9 @@
 
 ## Current decision and next real check
 
-**Dec 18 9:43 AM ET — centered B handed to 467 for Latest.** Derrick selected B at 9:21 AM ET via bb75 (Assembly 4tko4 #1921 / renderer we2 #29). Both suppliers pushed and verified on `review/4tko4-centered-vr-c19`: UI `4a9e8d42` defaults to B without a query; renderer `79197eb` shares the raised sign. Next: review 467’s single served Pro 860 manual Mixed+360 run after B and c99a’s compact panel. Report to bb75 and close only proven checks. No C19 Pro run.
+**Dec 18 10:28 AM ET — centered B is on Latest.** 467 reports Game `2609a820` and Demo `adb14347`, both with UI `4a9e8d42`. Game’s renderer pin matches `79197eb0`. Publication alone does not prove clearance. The single Pro 860 run still awaits compact panel `kza2a` and Guest checks. Once 467 sends the actual run, verify its build, inspect motion and both cue stills, and obtain fresh independent review for `4tko4-served`.
+
+**Dec 18 9:43 AM ET — supplier handoff.** Derrick selected B at 9:21 AM ET via bb75 (Assembly 4tko4 #1921 / renderer we2 #29). Both suppliers pushed and verified on `review/4tko4-centered-vr-c19`: UI `4a9e8d42` defaults to B without a query; renderer `79197eb` shares the raised sign. Next: review 467’s single served Pro 860 manual Mixed+360 run after B and c99a’s compact panel. Report to bb75 and close only proven checks. No C19 Pro run.
 
 Local proof `4tko4-final-local`: Game `25c0a28f`, `integration-tNgLTvkj.js`, Chip `synthetic-1797604847375`. UI tests 3/3, renderer sign and lane validators passed. Guest synthetic Quest 3 emulation showed moving video, approaching notes and matching local depth, scale and 75% pivot ratio. Fresh review 62847306 confirmed roughly 11 px to video facing forward and 12–13 px to incoming arrows; no sampled note covered. During yaw the HUD shifts relative to the cue and briefly passes behind it. Eye-relative depth differed by 0.25%. Not installed or headset proof. Chip returned to e5a4 at 9:41 AM ET.
 

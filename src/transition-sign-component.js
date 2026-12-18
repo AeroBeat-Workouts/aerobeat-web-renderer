@@ -35,19 +35,17 @@ export class TransitionSignComponent{
   let scale=Math.abs(depth)/20.2;
   const surface=xrPlacement?.surfaceY??0;
   let localX=0,localY=surface+4.25*scale;
-  const kind=sample.cue.kind;
-  if(xrPlacement&&(kind==='left'||kind==='right'||kind==='boxing'||kind==='flow')){
-   // Move in along the departing lane, not up into the sky. Shrink by the
-   // same distance ratio from the athlete so projected width stays at 75%.
+  if(xrPlacement){
+   // Every cue shares the departing lane's center and projected size.
    const pivot=(xrPlacement.currentLane??xrPlacement.destinationLane)?.pivot;
    const eyeZ=pivot?.z??0,eyeY=pivot?.y??0;
    scale*=.75;
    // A 4.2-radius frame leaves 16% of athlete height clear above water.
    const fraction=Math.min(1,Math.max(0,eyeY-surface)/(5*scale));
    if(fraction>0){depth=eyeZ+(depth-eyeZ)*fraction;scale*=fraction;}
-   localY=Math.max(eyeY,surface+4.25*scale);
-   // Clear the incoming notes; put turns opposite the destination.
-   localX=(pivot?.x??0)+(kind==='left'?.65:-.65)*(eyeZ-depth);
+   localX=pivot?.x??0;
+   // Keep the lower rim above the playfield as track depth changes.
+   localY=eyeY+.32*(eyeZ-depth);
   }
   this.root.setLocalPosition(localX,localY,depth);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}

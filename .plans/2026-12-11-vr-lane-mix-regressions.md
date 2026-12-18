@@ -4,6 +4,8 @@
 
 **Dec 18 9:06 AM ET — awaiting Derrick’s choice via bb75.** Assembly 4tko4 #1921 / renderer we2 #29. Three private Game `25c0a28f` comparisons delivered to Cookie `/home/derrick/aerobeat-review/vr-signs-25/current/` with captions and 34/34 checksums verified. Do not publish or hand off to 467 before selection. Next: confirm chosen build with bb75, then review 467’s served manual Mixed+360 run. No C19 Pro run.
 
+**9:10 AM ET — Chip handed to e5a4.** Keep scratch for a later assigned slot only if needed after the A or B+raised decision. Acceptance tracker `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`: `4tko4-comparison` covers the private comparison; `4tko4-served` requires separate installed evidence. These two requirements bring the total from 94 to 96 without replacing prior rows.
+
 - A: Latest UI `1128c9a1`, raised sign `79197eb`, entry `integration-jPlu7cbf.js`. Right-panel video.
 - B: fixed center UI `580ab08b`, sign `2c88dc0`, entry `integration-BVJkq2yw.js`. Sign overlaps the video and incoming arrows. The first A with this same sign also overlapped notes. The camera sits above the pivot, leaving less space than the source tests predicted.
 - B+raised: bb75 approved raising only the private B video about 80 px. UI coder `7d95210b-3301-4043-92b5-e553cd86641d` verified running, delivered `ae094c74` (3 tests passed). Renderer `79197eb` raises the shared center from .32 to .48 times pivot distance. Both renderer validators passed. Entry `integration-zousXOYI.js` shows about 11 px between video and sign and 10–11 px to notes in sampled stills.

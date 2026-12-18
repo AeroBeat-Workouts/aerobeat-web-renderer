@@ -26,9 +26,11 @@ export class TransitionSignComponent{
   /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
  /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
-  * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null,destinationLane?:SignLane|null}|null} [xrPlacement] */
+  * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null,destinationLane?:SignLane|null,countdown?:{label:string,progress:number}|null}|null} [xrPlacement] */
  update(timeline,nowMs,farthestNoteZ,xrPlacement=null){
-  if(this.disposed)return;const sample=sampleTransitionCue(timeline,nowMs);this.active=sample;if(!sample){this.hide();return;}
+  if(this.disposed)return;
+  const countdown=xrPlacement?.countdown;
+  const sample=countdown?{cue:{kind:'countdown'},phase:countdown.progress}:sampleTransitionCue(timeline,nowMs);this.active=sample;if(!sample){this.hide();return;}
   if(!Number.isFinite(farthestNoteZ))throw new TypeError('Transition spawn depth invalid');
   // Size the V6 frame at its canonical depth before rotating; radius is 4.2.
   const depth=xrPlacement?.farZ??Math.min(-20.2,farthestNoteZ-4.2);
@@ -40,8 +42,18 @@ export class TransitionSignComponent{
   const localY=surface+4.25*scale;
   this.root.setLocalPosition(localX,localY,depth);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}
-  const key=`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;
-  const ctx=this.context;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1024,1024);ctx.setTransform(128,0,0,-128,512,512);paintTransitionSign(ctx,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing);this.texture.setSource(this.canvas);this.drawnKey=key;
+  const key=countdown?`countdown/${countdown.label}/${countdown.progress}`:`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;
+  const ctx=this.context;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1024,1024);
+  if(countdown){
+   ctx.save();ctx.translate(512,512);
+   ctx.beginPath();ctx.arc(0,0,356,-Math.PI/2,2*Math.PI*countdown.progress-Math.PI/2);
+   ctx.lineWidth=32;ctx.strokeStyle='#65eaff';ctx.stroke();
+   ctx.font='bold 600px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.strokeStyle='#05080c';ctx.strokeText(countdown.label,0,20);ctx.fillStyle='#fff';ctx.fillText(countdown.label,0,20);ctx.restore();
+  }else{
+   ctx.setTransform(128,0,0,-128,512,512);paintTransitionSign(ctx,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing);
+  }
+  this.texture.setSource(this.canvas);this.drawnKey=key;
  }
  hide(){this.root.enabled=false;this.active=null;}
  dispose(){if(this.disposed)return;this.disposed=true;this.root.destroy();this.mesh?.destroy();this.texture.destroy();this.material.destroy();this.frameMaterial.destroy();this.active=null;}

@@ -139,6 +139,13 @@ try{
   assert.deepEqual(root.position,modePosition);assert.deepEqual(root.scale,modeScale);
  }
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
+ const empty=createTransitionCueTimeline([]);
+ for(const label of ['3','2','1']){
+  component.update(empty,0,-56,{farZ:-72,surfaceY:-2,countdown:{label,progress:(3-Number(label))/3}});
+  assert.equal(root.enabled,true);assert.equal(root.position[2],-72);
+  assert.equal(calls.findLast(([key])=>key==='fillText')[1],label);
+ }
+ component.update(empty,0,-56);assert.equal(root.enabled,false);
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
 }finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;}
 console.log('PASS exact shared leaf compatibility identities/no web-ui root imports; all-theme shared geometry/native adapter positions/triangle-order/linear-RGBA parity; final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');

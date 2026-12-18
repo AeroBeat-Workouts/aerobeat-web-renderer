@@ -206,8 +206,8 @@ for(const hosted of [false,true]){
     const arrow=root.getPosition().clone(),forward=root.forward.clone();
     const local=track.getWorldTransform().clone().invert().transformPoint(arrow);
     near([root.getLocalPosition().x],[pivot.x],'arrow centered in departing lane');
-    assert.ok(root.getLocalPosition().y-4.2*root.getLocalScale().x>pivot.y,'arrow above departing track');
-    assert.ok(Math.abs(local.z)<36,'arrow lies within glass length');
+    assert.ok(root.getLocalPosition().y-4.2*root.getLocalScale().x>track.getLocalPosition().y,'arrow above departing track');
+    assert.ok(Math.abs(local.z+36)<.001,'arrow at the far edge of departing glass');
     near(values(forward),values(track.forward),'arrow faces with departing lane, including clock wrap');
     renderer.applyGameplayLaneFrame(destination);renderer.syncTransitionSign({nowMs:700,gameplayLaneFrame:destination},model);
     assert.equal(root.enabled,false,'cut ends arrow');
@@ -252,7 +252,7 @@ for(const hosted of [false,true]){
         renderer.syncTransitionSign(frame,{objects:glass});
         const p=root.getLocalPosition(),s=root.getLocalScale().x;
         near(values(root.forward),heading,'360 sign faces down departing lane');
-        near([p.x,p.y],[body.x,body.y+.32*(body.z-p.z)],'360 sign centered above notes');
+        near([p.x,p.y,p.z],[body.x,join.trackY+4.25*s,body.z-join.depthWU],'360 sign centered just above the far edge');
         assert.ok(p.y-4.2*s>join.trackY,'entire 360 frame clears glass');
         const modeScale=(join.depthWU-body.z)/20.2;
         near([s/(body.z-p.z)/(modeScale/join.depthWU)],[.75],'projected width relative to mode');

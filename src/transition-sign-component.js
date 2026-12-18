@@ -31,22 +31,13 @@ export class TransitionSignComponent{
   if(this.disposed)return;const sample=sampleTransitionCue(timeline,nowMs);this.active=sample;if(!sample){this.hide();return;}
   if(!Number.isFinite(farthestNoteZ))throw new TypeError('Transition spawn depth invalid');
   // Size the V6 frame at its canonical depth before rotating; radius is 4.2.
-  let depth=xrPlacement?.farZ??Math.min(-20.2,farthestNoteZ-4.2);
-  let scale=Math.abs(depth)/20.2;
+  const depth=xrPlacement?.farZ??Math.min(-20.2,farthestNoteZ-4.2);
+  const scale=Math.abs(depth)/20.2 * (xrPlacement ? .75 : 1);
   const surface=xrPlacement?.surfaceY??0;
-  let localX=0,localY=surface+4.25*scale;
-  if(xrPlacement){
-   // Every cue shares the departing lane's center and projected size.
-   const pivot=(xrPlacement.currentLane??xrPlacement.destinationLane)?.pivot;
-   const eyeZ=pivot?.z??0,eyeY=pivot?.y??0;
-   scale*=.75;
-   // A 4.2-radius frame leaves 16% of athlete height clear above water.
-   const fraction=Math.min(1,Math.max(0,eyeY-surface)/(5*scale));
-   if(fraction>0){depth=eyeZ+(depth-eyeZ)*fraction;scale*=fraction;}
-   localX=pivot?.x??0;
-   // Keep the lower rim above the playfield as track depth changes.
-   localY=eyeY+.32*(eyeZ-depth);
-  }
+  // The gameplay root already rotates with the lane. Anchor the rim to the
+  // far edge in that space, never to the athlete's height or head position.
+  const localX=xrPlacement?.currentLane?.pivot.x??0;
+  const localY=surface+4.25*scale;
   this.root.setLocalPosition(localX,localY,depth);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}
   const key=`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;

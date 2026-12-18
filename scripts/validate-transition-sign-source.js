@@ -97,7 +97,9 @@ try{
  const distance=pivot.z-modePosition[2],radius=4.2*modeScale[0];
  assert.ok(Math.abs(modeScale[0]/distance-.75*k/73)<1e-8,'mode diameter is 75% of original');
  assert.equal(modePosition[0],pivot.x);
- assert.ok(modePosition[1]-radius>pivot.y+.15*distance,'lower rim above the playfield');
+ assert.equal(modePosition[2],xr.farZ,'sign must be at the far edge, not projected near the athlete');
+ const gap=modePosition[1]-radius-xr.surfaceY;
+ assert.ok(gap>0&&gap<.02*radius,'lower rim sits immediately above the playfield');
  assert.ok(modePosition[1]+radius<pivot.y+.5*distance,'upper rim below the video band');
  component.update(prepared,1288,-56,null);
  assert.deepEqual(root.position,[0,4.25*distanceScale,-60.2],'XR exit restores flat placement even at a paused cue time');
@@ -119,7 +121,8 @@ try{
    assert.equal(root.position[0],pivot.x);
   }
   component.update(arrow,1288,-81,{...placement,farZ:-101,surfaceY:-3});
-  assert.ok(root.position[1]-4.2*root.scale[0]>pivot.y+.15*(pivot.z-root.position[2]),'deeper track stays clear');
+  assert.equal(root.position[2],-101);
+  assert.ok(Math.abs(root.position[1]-4.25*root.scale[0]+3)<1e-8,'deeper track keeps the same relative clearance');
   assert.ok(Math.abs(root.scale[0]/(pivot.z-root.position[2])-3.75/(pivot.z+101))<1e-8);
   component.update(arrow,1288,-81,{...placement,destinationLane:null});
   assert.deepEqual(root.position,modePosition);assert.deepEqual(root.euler,[0,0,0]);

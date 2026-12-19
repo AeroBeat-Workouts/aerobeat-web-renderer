@@ -2,6 +2,12 @@
 
 ## Current decision and next real check
 
+**Dec 19 2:01 PM ET — 37 in progress, source only.** Session resumed after three fetch failures. bb75 renewed the hold on `jnejm` #1970 while Pico recovers from the WiFi outage and Derrick considers the WiFi fix and R7.9. No runs, browsers or further coordination with 467 until bb75 clears them. A driver-base question was already queued when the hold arrived. Keep 872 excluded.
+
+The driver at `e3026ae8` still expects one press to cycle difficulty (lines 4425–4428). The current interaction requires opening the chooser and selecting `aerobeat-1`. After explicit clearance and claim confirmation, check that transition once signed out on Spark-D with emulated Quest. This does not authorize Premium testing. Native No Hop on both Latest paths and `f2bk9` intake remain outstanding.
+
+## Previous results
+
 **Dec 18 9:29 PM ET.** 36 complete: `wybyi-latest` passed the signed-out API replay on Latest Game `f4a4ce77` (`integration-zJkqXtuV.js`, UI `74202977`; 467 reports Renderer `28131af3`, stock Gameplay `27460161`). bb75 cleared fresh setup and fake camera only at 8:40 PM ET. Ran under the Spark-D lock without account or saves. Verified all 16 copied files and removed owned remote scratch.
 
 Evidence in `.c19-udx/webcam-proof/latest-f4a4ce77/`: `proof-R0AYI4` scored all six attempts Good **and all ten unattempted notes** from 2000 ms up to but excluding 24500 ms. No false-hit improvement. In `rings-VQ6PcE` the left ring brightened then dimmed (.32 → 1 → .32); right stayed dim. Review rejected the asynchronous No Hop images. Fresh review passed synchronized frames and telemetry in `proof-1iPSpH`: same pending 4000 ms left straight, 36 event times unchanged, bounce .4 → 0, Y 1.631 → 1.250. The on frame was 118 ms earlier. This is not an equal-time displacement or score comparison.

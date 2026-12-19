@@ -2,7 +2,9 @@
 
 ## Current decision and next real check
 
-**Dec 19 2:01 PM ET — 37 in progress, source only.** Session resumed after three fetch failures. bb75 renewed the hold on `jnejm` #1970 while Pico recovers from the WiFi outage and Derrick considers the WiFi fix and R7.9. No runs, browsers or further coordination with 467 until bb75 clears them. A driver-base question was already queued when the hold arrived. Keep 872 excluded.
+**Dec 19 2:01 PM ET — 37 in progress, source only.** Session resumed after three fetch failures. bb75 renewed the hold on `jnejm` #1970 while Pico recovers from the WiFi outage and Derrick considers the WiFi fix and R7.9. No runs, browsers or further coordination with 467 until bb75 clears them. Keep 872 excluded.
+
+**2:59 PM ET — 37a source comparison complete.** Answer to the previously queued question: 467 reports that `f4a4ce77` still has the pre-calibration driver. `f2bk9` #1945 is queued, not integrated. Keep `jnejm` separate atop the verified clean `e3026ae8` branch. Check fresh native input for both the chooser and the level button (`aerobeat-0` means Auto). This answer does not lift the hold.
 
 The driver at `e3026ae8` still expects one press to cycle difficulty (lines 4425–4428). The current interaction requires opening the chooser and selecting `aerobeat-1`. After explicit clearance and claim confirmation, check that transition once signed out on Spark-D with emulated Quest. This does not authorize Premium testing. Native No Hop on both Latest paths and `f2bk9` intake remain outstanding.
 

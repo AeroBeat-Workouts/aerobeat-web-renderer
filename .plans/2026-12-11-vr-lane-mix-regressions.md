@@ -2,7 +2,9 @@
 
 ## Current decision and next real check
 
-**Dec 18 8:08 PM ET.** 36: Await 467’s integrated Latest build and pins, then verify the served changes within clearance. No deployment or headset run. 33c complete: sent 467 Assembly `c3acd29e` and Renderer `e2daabd` only at 8:06 PM ET. Local `Bsv8G3rJ` used stock Gameplay `27460161`. No punch-motion gate.
+**Dec 18 8:37 PM ET.** 36 in progress: Latest Game `f4a4ce77` with UI `74202977` serves `integration-zJkqXtuV.js`. Verified HTML and bundle include No Hop, timing rings and athlete-facing collider code. 467 reports Renderer `28131af3` and stock Gameplay `27460161`. This is delivery evidence only. Asked bb75 whether signed-out Spark-D replay setup is cleared under the Guest hold. Premium Preview remains unverified. No deployment or headset run. For `jnejm`, 467 confirms the difficulty button opens a chooser; select `aerobeat-1` next. No rerun tonight.
+
+**Dec 18 8:08 PM ET.** 33c complete: sent 467 Assembly `c3acd29e` and Renderer `e2daabd` only at 8:06 PM ET. Local `Bsv8G3rJ` used stock Gameplay `27460161`. No punch-motion gate.
 
 Spark-C paired replay `proof-0IFfbR`: 6/6 attempts on both builds, no baseline miss to recover. Frozen hits stayed at 16/16, so an increase cannot be ruled out. Unattempted hits during movement rose from 8/10 to 10/10. bb75 accepted this tradeoff for handoff, not a false-hit fix. Reviewer bfa0f2ae confirmed replay and No Hop comparisons: `proof-mmYsr1` webcam note ~31 px lower, `nohop-1797642114457` stereo Flow note 28–29 px lower in both eyes. Schedules unchanged; not score parity. Fresh review of `rings-Qw7Gxy` confirmed left ring dim → bright → dim on synchronized frames while right stayed dim. Evidence under `.c19-udx/webcam-proof/`; tracker keys `wybyi-ungated`, `wybyi-rings`, `wybyi-nohop-webcam`, `wybyi-nohop-vr`, `wybyi-latest`.
 

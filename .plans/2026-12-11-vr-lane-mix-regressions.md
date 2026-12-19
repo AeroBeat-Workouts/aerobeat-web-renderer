@@ -2,7 +2,13 @@
 
 ## Current decision and next real check
 
-**Dec 18 7:30 PM ET.** 34 first: `f2bk9` #1945 test-only `e3026ae8` on `0da939dd` retains the measured squeeze before automatic Home. Both IWER tests pass. Baseline and patch each pass 149/158 with the same nine unrelated failures. One isolated Latest VR run queued on Spark-D at 7:19 PM ET (bash-83). Collect the journey log, request independent review and send the result to 467 and bb75. Keep Guest retries held.
+**Dec 18 7:57 PM ET.** 33c: bb75 excluded the punch-motion change and will take its tradeoff to Derrick. Test only Assembly `c3acd29e` and Renderer `e2daabd` with stock Gameplay `27460161` (`Bsv8G3rJ`). Spark-C `bash-135` runs the WqQaih replay and both No Hop comparisons. Report the change in idle hits separately. Capture rings on the rendered frame and obtain independent screenshot and stereo review. Send only the ungated changes to 467 if they pass. 36: Latest verification follows integration.
+
+33b stopped and reported. Six validators passed, but sustained movement `b6df39c` (`DI-cFnSm`) scored only 1/6 attempts, 0/16 idle and 0/10 unattempted versus 6/6, 16/16 and 8/10 on baseline. No late recovery. Reviewer 4391d3cd verified `proof-gnlKbd` and found the contact screenshot lagged its opacity sample. This does not prove a renderer defect. No Gameplay handoff.
+
+34: `f2bk9` #1945 test-only `e3026ae8` on `0da939dd` retains the measured squeeze before automatic Home. Both IWER tests pass. Baseline and patch each pass 149/158 with the same nine unrelated failures. One Spark-D Latest `e2a04749+` run passed squeeze, release, pre-Home measurement and automatic Home with content. Reviewer 737c34d9 confirmed the native events and fresh held measurement before tracking cleared. Sent to 467 and bb75. Keep Guest retries held.
+
+35: The same run failed later at Preview (130/131). Native trigger consumption passed but free difficulty did not cycle to 1. Filed `jnejm`, linked to `f2bk9` and owned by c19. Evidence: `.c19-udx/f2bk9-journey.log` lines 129–135. No rerun tonight or routing to held 872.
 
 33: bb75 approved sustained webcam movement at 7:14 PM ET. After 34, require consecutive measured updates toward the target, with regression coverage for webcam and unchanged XR. Same replay must score at least 5/6 attempts, at most 1/16 idle and zero unattempted notes. If it misses, report best numbers and stop. Webcam No Hop independently reviewed by f8eced96: `proof-u6dabT` shows the same 4-second note 48 px lower with bounce off. Both rings dim before reach; still need contact and release frames. No Boxing handoff yet.
 

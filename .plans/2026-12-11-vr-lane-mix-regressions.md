@@ -2,6 +2,8 @@
 
 ## Current decision and next real check
 
+**Dec 19 4:34 PM ET — calibration integrated; hold still applies.** Assembly `878a3fc7` and `e3026ae8` have the identical driver blob `8d34bd86`. Latest Game report `20261219-162540-game` marks pre-Home T-pose fixed, but still fails VR difficulty 1 (`jnejm` #1970) and flat camera-continue (137 pass, 2 fail). This was an incoming report, not a new run by this Lead. Calibration intake is complete; native Premium checks still need separate scope. bb75 confirmed 467 will file the pre-existing `premiumVisible` fixture failure separately. Await explicit clearance before implementation or runs; the estimated restart time is not clearance.
+
 **Dec 19 2:01 PM ET — 37 in progress, source only.** Session resumed after three fetch failures. bb75 renewed the hold on `jnejm` #1970 while Pico recovers from the WiFi outage and Derrick considers the WiFi fix and R7.9. No runs, browsers or further coordination with 467 until bb75 clears them. Keep 872 excluded.
 
 **2:59 PM ET — 37a source comparison complete.** Answer to the previously queued question: 467 reports that `f4a4ce77` still has the pre-calibration driver. `f2bk9` #1945 is queued, not integrated. Keep `jnejm` separate atop the verified clean `e3026ae8` branch. Check fresh native input for both the chooser and the level button (`aerobeat-0` means Auto). This answer does not lift the hold.

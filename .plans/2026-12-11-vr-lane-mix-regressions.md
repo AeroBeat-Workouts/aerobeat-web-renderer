@@ -2,7 +2,9 @@
 
 ## Current decision and next real check
 
-**Dec 18 7:57 PM ET.** 33c: bb75 excluded the punch-motion change and will take its tradeoff to Derrick. Test only Assembly `c3acd29e` and Renderer `e2daabd` with stock Gameplay `27460161` (`Bsv8G3rJ`). Spark-C `bash-135` runs the WqQaih replay and both No Hop comparisons. Report the change in idle hits separately. Capture rings on the rendered frame and obtain independent screenshot and stereo review. Send only the ungated changes to 467 if they pass. 36: Latest verification follows integration.
+**Dec 18 8:08 PM ET.** 36: Await 467’s integrated Latest build and pins, then verify the served changes within clearance. No deployment or headset run. 33c complete: sent 467 Assembly `c3acd29e` and Renderer `e2daabd` only at 8:06 PM ET. Local `Bsv8G3rJ` used stock Gameplay `27460161`. No punch-motion gate.
+
+Spark-C paired replay `proof-0IFfbR`: 6/6 attempts on both builds, no baseline miss to recover. Frozen hits stayed at 16/16, so an increase cannot be ruled out. Unattempted hits during movement rose from 8/10 to 10/10. bb75 accepted this tradeoff for handoff, not a false-hit fix. Reviewer bfa0f2ae confirmed replay and No Hop comparisons: `proof-mmYsr1` webcam note ~31 px lower, `nohop-1797642114457` stereo Flow note 28–29 px lower in both eyes. Schedules unchanged; not score parity. Fresh review of `rings-Qw7Gxy` confirmed left ring dim → bright → dim on synchronized frames while right stayed dim. Evidence under `.c19-udx/webcam-proof/`; tracker keys `wybyi-ungated`, `wybyi-rings`, `wybyi-nohop-webcam`, `wybyi-nohop-vr`, `wybyi-latest`.
 
 33b stopped and reported. Six validators passed, but sustained movement `b6df39c` (`DI-cFnSm`) scored only 1/6 attempts, 0/16 idle and 0/10 unattempted versus 6/6, 16/16 and 8/10 on baseline. No late recovery. Reviewer 4391d3cd verified `proof-gnlKbd` and found the contact screenshot lagged its opacity sample. This does not prove a renderer defect. No Gameplay handoff.
 

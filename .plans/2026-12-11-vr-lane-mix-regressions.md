@@ -2,7 +2,11 @@
 
 ## Current decision and next real check
 
-**Dec 18 8:37 PM ET.** 36 in progress: Latest Game `f4a4ce77` with UI `74202977` serves `integration-zJkqXtuV.js`. Verified HTML and bundle include No Hop, timing rings and athlete-facing collider code. 467 reports Renderer `28131af3` and stock Gameplay `27460161`. This is delivery evidence only. Asked bb75 whether signed-out Spark-D replay setup is cleared under the Guest hold. Premium Preview remains unverified. No deployment or headset run. For `jnejm`, 467 confirms the difficulty button opens a chooser; select `aerobeat-1` next. No rerun tonight.
+**Dec 18 9:29 PM ET.** 36 complete: `wybyi-latest` passed the signed-out API replay on Latest Game `f4a4ce77` (`integration-zJkqXtuV.js`, UI `74202977`; 467 reports Renderer `28131af3`, stock Gameplay `27460161`). bb75 cleared fresh setup and fake camera only at 8:40 PM ET. Ran under the Spark-D lock without account or saves. Verified all 16 copied files and removed owned remote scratch.
+
+Evidence in `.c19-udx/webcam-proof/latest-f4a4ce77/`: `proof-R0AYI4` scored all six attempts Good **and all ten unattempted notes** from 2000 ms up to but excluding 24500 ms. No false-hit improvement. In `rings-VQ6PcE` the left ring brightened then dimmed (.32 → 1 → .32); right stayed dim. Review rejected the asynchronous No Hop images. Fresh review passed synchronized frames and telemetry in `proof-1iPSpH`: same pending 4000 ms left straight, 36 event times unchanged, bounce .4 → 0, Y 1.631 → 1.250. The on frame was 118 ms earlier. This is not an equal-time displacement or score comparison.
+
+37 next: await native Premium Preview scope for No Hop and 467’s separate calibration driver intake (`f2bk9`). Both Latest athlete paths remain unproven for this change. No deployment or headset run. Hold `jnejm` tonight; when cleared, open the difficulty chooser and select `aerobeat-1`.
 
 **Dec 18 8:08 PM ET.** 33c complete: sent 467 Assembly `c3acd29e` and Renderer `e2daabd` only at 8:06 PM ET. Local `Bsv8G3rJ` used stock Gameplay `27460161`. No punch-motion gate.
 

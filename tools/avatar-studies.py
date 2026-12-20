@@ -19,6 +19,12 @@ STUDIES = {
     'return': (-.085,.08,.29,.015,.12,-.16,-.04,.4),
     'jab-drive': (-.035,.05,.265,-.47,-.81,-.17,-.02,.13),
     'jab': (-.095,.14,.26,-.56,-1.05,-.20,-.05,.17),
+    'lead-load': (-.155,.035,.355,-.16,-.15,-.2,-.14,.08),
+    'lead-arc': (-.055,.05,.295,-.39,-.55,-.16,-.055,.35),
+    'lead-hook': (.135,.085,.27,-.72,-1.07,-.155,.08,.70),
+    'lead-through': (.165,.06,.28,-.84,-1.24,-.16,.105,.83),
+    'lead-body-hook': (.125,.08,.575,-.73,-1.06,-.22,.095,.73),
+    'rear-body-hook': (-.17,.16,.575,.5,.79,-.23,-.1,.8),
     'lead-dip': (-.14,.04,.45,-.17,-.22,-.24,-.12,.19),
     'lead-upper': (.05,.085,.235,-.59,-1.02,-.09,.025,.05),
     'rear-dip': (.145,-.095,.45,-.49,-.77,-.22,.125,.05),
@@ -92,8 +98,9 @@ def study(rig, boxing, key, stance=1, sample=None):
         rear = s == stance
         angle = stance*(-.60 if rear else .12) if boxing else -s*.25
         base = Quaternion(Z,angle)
-        swivel = pivot if rear else 0
-        flat = Quaternion(Z,angle+stance*swivel)
+        lead_pivot = key in ('lead-load','lead-arc','lead-hook','lead-through','lead-body-hook')
+        swivel = pivot if rear != lead_pivot else 0
+        flat = Quaternion(Z,angle+s*swivel)
         foot = flat @ Quaternion(X,-.65*swivel)
         # Keep the ball of the foot still while the heel turns and lifts.
         anchor = V((s*(.48 if boxing else .61),-.46*s*stance if boxing else 0,0))*scale + Z*c.z
@@ -106,7 +113,9 @@ def study(rig, boxing, key, stance=1, sample=None):
         turn(prefix+'Foot',foot)
         turn(prefix+'ToeBase',flat)
         a,b,c = [rest[prefix+k] for k in ('Arm','ForeArm','Hand')]
-        attacking = boxing and rear and key in ('arc','hook','through','drive','cross')
+        hooking = boxing and ((rear and key in ('arc','hook','through','rear-body-hook')) or
+                              (not rear and lead_pivot and key != 'lead-load'))
+        attacking = hooking or (boxing and rear and key in ('drive','cross'))
         working = key.startswith('rear-' if rear else 'lead-')
         jab = not rear and key.startswith('jab')
         raised = attacking or jab
@@ -116,11 +125,12 @@ def study(rig, boxing, key, stance=1, sample=None):
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
         if not boxing:
             target = V(grips[int(s<0)])*scale
-        elif attacking and key not in ('drive','cross'):
-            # A rigid right angle in the shoulder plane, rotating across the target.
-            sweep = stance*{'arc':-.66,'hook':-.32,'through':.16}[key]
-            mid = start + (Quaternion(Z,sweep) @ Y)*(b-a).length
-            end = mid - stance*(Quaternion(Z,sweep) @ X)*(c-b).length
+        elif hooking:
+            # Keep the elbow behind the fist; bend the knees for body shots.
+            sweep = s*{'arc':-.66,'hook':-.32,'through':.16}[key.split('-')[-1]]
+            plane = Quaternion(Z,sweep) @ Quaternion(X,-.28 if 'body' in key else 0)
+            mid = start + (plane @ Y)*(b-a).length
+            end = mid - s*(plane @ X)*(c-b).length
             target = None
         elif attacking or jab:
             direction = (V((s*.13,1.85,3.03))*scale-start).normalized()
@@ -156,8 +166,8 @@ def study(rig, boxing, key, stance=1, sample=None):
         for name,q in [('Arm',upper),('ArmTwist',upper),('Elbow',upper.slerp(lower,.5)),
                        ('ForeArm',lower),('ForeArmTwist',twist),('Wrist',hand),('Hand',hand)]:
             turn(prefix+name,q)
-        if s>0:
-            print(key,'elbow',round(math.degrees((start-mid).angle(end-mid)),1),file=bp.log)
+        if s>0 or hooking:
+            print(key,prefix,'elbow',round(math.degrees((start-mid).angle(end-mid)),1),file=bp.log)
     delta = {}
     for b in bones:
         q = b.matrix_local.to_quaternion()

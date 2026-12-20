@@ -17,6 +17,19 @@ STUDIES = {
     'drive': (-.07,.06,.27,.17,.08,-.17,-.04,.45),
     'cross': (-.165,.19,.255,.43,.87,-.22,-.07,.74),
     'return': (-.085,.08,.29,.015,.12,-.16,-.04,.4),
+    'jab-drive': (-.035,.05,.265,-.47,-.81,-.17,-.02,.13),
+    'jab': (-.095,.14,.26,-.56,-1.05,-.20,-.05,.17),
+    'lead-dip': (-.14,.04,.45,-.17,-.22,-.24,-.12,.19),
+    'lead-upper': (.05,.085,.235,-.59,-1.02,-.09,.025,.05),
+    'rear-dip': (.145,-.095,.45,-.49,-.77,-.22,.125,.05),
+    'rear-upper': (-.145,.145,.245,.28,.53,-.08,-.05,.73),
+    'lead-high': (-.11,.035,.35,-.49,-.86,-.24,-.13,.09),
+    'rear-high': (.09,-.015,.35,.03,.26,-.24,.13,.45),
+    'lead-low': (-.14,.04,.43,-.49,-.78,-.19,-.22,.1),
+    'rear-low': (.135,-.03,.43,.055,.26,-.19,.22,.5),
+    'weave-rear': (.205,-.12,.315,-.56,-.87,-.16,.15,.05),
+    'weave-under': (0,.05,.68,-.125,-.21,-.24,0,.35),
+    'weave-lead': (-.205,.14,.315,.24,.44,-.16,-.15,.64),
     'ready': (0,0,.18,0,0,-.08,0,0),
     'reach': (.18,0,.145,-.25,-.49,-.045,.08,0),
     'slice': (.035,.06,.245,.085,.19,-.14,-.035,.13),
@@ -72,7 +85,10 @@ def study(rig, boxing, key, stance=1):
         turn(prefix+'ToeBase',flat)
         a,b,c = [rest[prefix+k] for k in ('Arm','ForeArm','Hand')]
         attacking = boxing and rear and key in ('arc','hook','through','drive','cross')
-        drop = -.075 if attacking else (.185 if boxing else .04)
+        working = key.startswith('rear-' if rear else 'lead-')
+        jab = not rear and key.startswith('jab')
+        raised = attacking or jab or (working and key.endswith('-high'))
+        drop = -.075 if raised else (.185 if boxing else .04)
         turn(prefix+'Shoulder',Quaternion(Z,yaw+s*.21) @ Quaternion(Y,s*drop))
         start = transforms[prefix+'Shoulder'] @ a
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
@@ -84,14 +100,27 @@ def study(rig, boxing, key, stance=1):
             mid = start + (Quaternion(Z,sweep) @ Y)*(b-a).length
             end = mid - stance*(Quaternion(Z,sweep) @ X)*(c-b).length
             target = None
-        elif attacking:
-            direction = (V((stance*.13,1.85,3.03))*scale-start).normalized()
-            reach = .81 if key=='drive' else .985
+        elif attacking or jab:
+            direction = (V((s*.13,1.85,3.03))*scale-start).normalized()
+            reach = .81 if key in ('drive','jab-drive') else .985
             target = start + direction*reach*((b-a).length+(c-b).length)
         else:
             head = transforms['Head'] @ rest['Head']
             forward = .48 if not rear and key in ('guard','load') else .26
             target = head + V((s*.365,forward,-.09))*scale
+            if working and key.endswith('-dip'):
+                target = head + V((s*.39,.44,-.44))*scale
+            elif working and key.endswith('-upper'):
+                target = head + V((s*.16,.88,.035))*scale
+                pole = V((s*.18,.08,-1))
+            elif working and key.endswith('-high'):
+                target = head + V((s*.38,.02,.18))*scale
+                pole = V((s*.25,1,.04))
+            elif working and key.endswith('-low'):
+                target = head + V((s*.32,.35,-.35))*scale
+                pole = V((s*.08,-.16,-1))
+            if key=='weave-lead':
+                target.y += .05*scale
             if key=='return' and rear:
                 target.y += .27*scale
         if target is not None:
@@ -100,7 +129,7 @@ def study(rig, boxing, key, stance=1):
         axis = (end-mid).normalized()
         if boxing:
             roll = 2.75 if 'female' in rig.name else 2.52
-            hand = Quaternion(axis,s*(roll-(.9 if attacking else 0))) @ lower
+            hand = Quaternion(axis,s*(roll-(.9 if attacking or jab else 0))) @ lower
             lower = Quaternion(axis,s*.85) @ lower
         else:
             trail = V(FLOW[key][2+int(s<0)]).normalized()

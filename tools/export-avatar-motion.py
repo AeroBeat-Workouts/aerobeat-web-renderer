@@ -23,12 +23,12 @@ def boxing(rig):
     bones = rig.data.bones
     sys.path.insert(0, str(Path.cwd()))
     poses = import_module('avatar-studies')
-    strikes = [('drive', 'cross', 'cross'), ('arc', 'hook', 'through')]
+    strikes = [('jab-drive', 'jab', 'jab'), ('drive', 'cross', 'cross'), ('arc', 'hook', 'through')]
     bar = 2 * len(strikes) + 4
     scale = bones['Neck'].head_local.z / 2.88
     keys = {}
     for m in (1, -1):
-        for name in ('guard','load','drive','cross','arc','hook','through','return'):
+        for name in ('guard','load','jab-drive','jab','drive','cross','arc','hook','through','return'):
             _, q = poses.study(rig, True, name, m)
             keys[m,name] = q, poses.shift, poses.STUDIES[name][-1]
     for frame in range(bar * FPS):
@@ -42,6 +42,8 @@ def boxing(rig):
             drive, hit, finish = strikes[strike]
             t = beat % bar - (3 + 2*strike)
             phases = [(-1,'guard'),(-.75,'load'),(-.27,drive),(0,hit),(.14,finish),(.27,hit),(.78,'return'),(1,'guard')]
+            if hit == 'jab':
+                phases = [(-1,'guard'),(-.68,'guard'),(-.26,drive),(0,hit),(.09,hit),(.39,drive),(.86,'guard'),(1,'guard')]
             for (a,p),(b,r) in zip(phases,phases[1:]):
                 if a <= t < b:
                     start_key, end_key = keys[m,p], keys[m,r]

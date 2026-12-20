@@ -27,9 +27,10 @@ STUDIES = {
     'rear-high': (.09,-.015,.35,.03,.26,-.24,.13,.45),
     'lead-low': (-.14,.04,.43,-.49,-.78,-.19,-.22,.1),
     'rear-low': (.135,-.03,.43,.055,.26,-.19,.22,.5),
-    'weave-rear': (.205,-.12,.315,-.56,-.87,-.16,.15,.05),
-    'weave-under': (0,.05,.68,-.125,-.21,-.24,0,.35),
-    'weave-lead': (-.205,.14,.315,.24,.44,-.16,-.15,.64),
+    'squat': (.035,-.04,.68,-.39,-.60,-.14,.025,.08),
+    'weave-rear': (.25,-.09,.415,-.43,-.66,-.15,.085,.08),
+    'weave-under': (.025,-.04,.57,-.39,-.60,-.14,0,.08),
+    'weave-lead': (-.25,.04,.415,-.33,-.54,-.15,-.085,.08),
     'ready': (0,0,.18,0,0,-.08,0,0),
     'reach': (.18,0,.145,-.25,-.49,-.045,.08,0),
     'slice': (.035,.06,.245,.085,.19,-.14,-.035,.13),
@@ -108,7 +109,7 @@ def study(rig, boxing, key, stance=1, sample=None):
         attacking = boxing and rear and key in ('arc','hook','through','drive','cross')
         working = key.startswith('rear-' if rear else 'lead-')
         jab = not rear and key.startswith('jab')
-        raised = attacking or jab or (working and key.endswith('-high'))
+        raised = attacking or jab
         drop = -.075 if raised else (.185 if boxing else .04)
         turn(prefix+'Shoulder',Quaternion(Z,yaw+s*.21) @ Quaternion(Y,s*drop))
         start = transforms[prefix+'Shoulder'] @ a
@@ -127,21 +128,18 @@ def study(rig, boxing, key, stance=1, sample=None):
             target = start + direction*reach*((b-a).length+(c-b).length)
         else:
             head = transforms['Head'] @ rest['Head']
-            forward = .48 if not rear and key in ('guard','load') else .26
+            keep_guard = key in ('guard','load','squat') or key.startswith(('lead-','rear-','weave-'))
+            forward = .48 if not rear and keep_guard else .26
             target = head + V((s*.365,forward,-.09))*scale
             if working and key.endswith('-dip'):
-                target = head + V((s*.39,.44,-.44))*scale
+                target = head + V((s*.34,.39,-.42))*scale
             elif working and key.endswith('-upper'):
-                target = head + V((s*.16,.88,.035))*scale
-                pole = V((s*.18,.08,-1))
-            elif working and key.endswith('-high'):
-                target = head + V((s*.38,.02,.18))*scale
-                pole = V((s*.25,1,.04))
-            elif working and key.endswith('-low'):
-                target = head + V((s*.32,.35,-.35))*scale
-                pole = V((s*.08,-.16,-1))
-            if key=='weave-lead':
-                target.y += .05*scale
+                target = head + V((s*.13,.48,-.05))*scale
+                pole = V((s*.06,.15,-1))
+            elif key.endswith(('-high','-low')):
+                high = key.endswith('-high')
+                target = head + V((s*.31,.43 if not rear else .36,.055 if high else -.105))*scale
+                pole = V((-s*.12,.14,-1))
             if key=='return' and rear:
                 target.y += .27*scale
         if target is not None:

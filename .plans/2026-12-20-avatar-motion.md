@@ -10,6 +10,8 @@ Private study: [FightCamp hook](https://blog.joinfightcamp.com/training/how-to-t
 
 Cookie: run `blender -b -t 2 --factory-startup --python-exit-code 1 -P avatar-studies.py --` from the fitted assembly scratch with `tools/avatar-studies.py` copied to its root. Both rigs: hook 90° from arc through finish, cross 160° at contact. Corrected early extension on A by measuring the drive relative to each arm length (now 108° on both). All 52 ankle targets reached to five decimals. No glove/helmet overlaps in the 16 Boxing poses. Original static gallery: `/home/derrick/.dsh/projects/aerobeat/.review/avatar-6mp/form-v2/index.html`. No moving acceptance implied.
 
+Sent form-v2 to bb75 at 12:21 PM ET. Independent static critic confirmed hook vs cross, requested more Flow hinge. Increased the hip hinge and rerendered both rigs before sending. Second critic still recommends a lower forward reach, especially B. Preserve this gallery for Derrick’s decision; keep any further static alternative separate. Animation remains on hold for review.
+
 ### Previous milestones
 
 1. Recovered: renderer 857d166 steps slices of two raw XR recordings. Keep its visibility, teardown and drag fixes. Assembly 47157840, `.plans/2026-12-15-avatar-animation.md`, contains approved jab, forward/back idle at 120 BPM, switch and cross, plus hook work. Use the equipped reels from v46kl.11 for Flow. Do not use private captures. Prior UI #421 proved interaction only.

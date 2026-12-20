@@ -32,12 +32,13 @@ FLOW = {
     'rise': ((.16,.8,2.24),(-1.02,.44,3.19),(.08,.73,-.54),(-.73,.41,.71)),
 }
 
-def study(rig, boxing, key):
+def study(rig, boxing, key, stance=1):
     global shift
     bones = rig.data.bones
     rest = {b.name:b.head_local for b in bones}
     scale = rest['Neck'].z / 2.88
     x,y,dip,hip,yaw,pitch,tilt,pivot = STUDIES[key]
+    x,hip,yaw,tilt = (v*stance for v in (x,hip,yaw,tilt))
     shift = V((x,y,-dip))*scale
     transforms, turns = {}, {}
     def turn(name,q):
@@ -53,13 +54,14 @@ def study(rig, boxing, key):
     turn('Head',Quaternion(Z,.08*yaw) @ Quaternion(X,-.18 if boxing else -.055))
     for prefix,s in SIDES:
         a,b,c,toe = [rest[prefix+k] for k in ('UpLeg','Leg','Foot','ToeBase')]
-        angle = (-.60 if s>0 else .12) if boxing else -s*.25
+        rear = s == stance
+        angle = stance*(-.60 if rear else .12) if boxing else -s*.25
         base = Quaternion(Z,angle)
-        swivel = pivot if s>0 else 0
-        flat = Quaternion(Z,angle+swivel)
+        swivel = pivot if rear else 0
+        flat = Quaternion(Z,angle+stance*swivel)
         foot = flat @ Quaternion(X,-.65*swivel)
         # Keep the ball of the foot still while the heel turns and lifts.
-        anchor = V((s*(.48 if boxing else .61),-.46*s if boxing else 0,0))*scale + Z*c.z
+        anchor = V((s*(.48 if boxing else .61),-.46*s*stance if boxing else 0,0))*scale + Z*c.z
         ankle = anchor + base @ (toe-c) - foot @ (toe-c) - shift
         start = transforms['Hips'] @ a
         mid,end = two_bone(a,b,c,start,ankle,flat @ Y + X*s*.12)
@@ -69,7 +71,7 @@ def study(rig, boxing, key):
         turn(prefix+'Foot',foot)
         turn(prefix+'ToeBase',flat)
         a,b,c = [rest[prefix+k] for k in ('Arm','ForeArm','Hand')]
-        attacking = boxing and s>0 and key in ('arc','hook','through','drive','cross')
+        attacking = boxing and rear and key in ('arc','hook','through','drive','cross')
         drop = -.075 if attacking else (.185 if boxing else .04)
         turn(prefix+'Shoulder',Quaternion(Z,yaw+s*.21) @ Quaternion(Y,s*drop))
         start = transforms[prefix+'Shoulder'] @ a
@@ -78,19 +80,19 @@ def study(rig, boxing, key):
             target = V(FLOW[key][int(s<0)])*scale
         elif attacking and key not in ('drive','cross'):
             # A rigid right angle in the shoulder plane, rotating across the target.
-            sweep = {'arc':-.66,'hook':-.32,'through':.16}[key]
+            sweep = stance*{'arc':-.66,'hook':-.32,'through':.16}[key]
             mid = start + (Quaternion(Z,sweep) @ Y)*(b-a).length
-            end = mid - (Quaternion(Z,sweep) @ X)*(c-b).length
+            end = mid - stance*(Quaternion(Z,sweep) @ X)*(c-b).length
             target = None
         elif attacking:
-            direction = (V((.13,1.85,3.03))*scale-start).normalized()
+            direction = (V((stance*.13,1.85,3.03))*scale-start).normalized()
             reach = .81 if key=='drive' else .985
             target = start + direction*reach*((b-a).length+(c-b).length)
         else:
             head = transforms['Head'] @ rest['Head']
-            forward = .48 if s<0 and key in ('guard','load') else .26
+            forward = .48 if not rear and key in ('guard','load') else .26
             target = head + V((s*.365,forward,-.09))*scale
-            if key=='return' and s>0:
+            if key=='return' and rear:
                 target.y += .27*scale
         if target is not None:
             mid,end = two_bone(a,b,c,start,target,pole)

@@ -2,7 +2,8 @@
 import json
 import struct
 import sys
-from math import pi, sin, cos
+from importlib import import_module
+from math import pi, sin
 from pathlib import Path
 import bpy
 from mathutils import Quaternion, Vector, Matrix
@@ -20,29 +21,40 @@ TO_GLTF = Matrix.Rotation(-pi / 2, 3, 'X').to_quaternion()
 def boxing(rig):
     # Two beats per strike and two for the planted switch at 120 BPM.
     bones = rig.data.bones
-    strikes = ('', 'cross-', 'hook-')
+    sys.path.insert(0, str(Path.cwd()))
+    poses = import_module('avatar-studies')
+    strikes = [('drive', 'cross', 'cross'), ('arc', 'hook', 'through')]
     bar = 2 * len(strikes) + 4
-    poses = {(m, move, p): bp.stance(rig, True, (move+p if p != 'base' else p, m))
-             for m in (1, -1) for move in strikes for p in bp.JAB}
+    scale = bones['Neck'].head_local.z / 2.88
+    keys = {}
+    for m in (1, -1):
+        for name in ('guard','load','drive','cross','arc','hook','through','return'):
+            _, q = poses.study(rig, True, name, m)
+            keys[m,name] = q, poses.shift, poses.STUDIES[name][-1]
     for frame in range(bar * FPS):
         beat = frame * 2 / FPS
         switch = beat - (bar-2) if beat < bar else 2*bar - beat
-        left, right = (poses[m, '', 'base'][1] for m in (1, -1))
-        upper = ease((switch - .32) / 1.58)
-        q = {k: left[k].slerp(right[k], upper) for k in left}
-        q['Hips'] = left['Hips'].slerp(right['Hips'], ease((switch - .12) / 1.65))
         m = 1 if beat < bar else -1
-        strike = max(0, min(len(strikes)-1, int(beat % bar / 2) - 1))
-        move = strikes[strike]
-        t = beat % bar - (3 + 2*strike)
-        keys = [(-.60, 'base'), (-.29, 'windup'), (0, 'contact'), (.11, 'follow'), (.37, 'recovery'), (.58, 'base')]
-        for (a, p), (b, r) in zip(keys, keys[1:]):
-            if a <= t <= b:
-                q = {k: poses[m, move, p][1][k].slerp(poses[m, move, r][1][k], ease((t-a)/(b-a))) for k in q}
-                break
+        start_key, end_key = keys[1,'guard'], keys[-1,'guard']
+        mix = ease((switch - .32) / 1.58)
+        strike = int(beat % bar / 2) - 1
+        if 0 <= strike < len(strikes):
+            drive, hit, finish = strikes[strike]
+            t = beat % bar - (3 + 2*strike)
+            phases = [(-1,'guard'),(-.75,'load'),(-.27,drive),(0,hit),(.14,finish),(.27,hit),(.78,'return'),(1,'guard')]
+            for (a,p),(b,r) in zip(phases,phases[1:]):
+                if a <= t < b:
+                    start_key, end_key = keys[m,p], keys[m,r]
+                    mix = ease((t-a)/(b-a))
+                    break
+        left, origin, swivel = start_key
+        right, dest, target = end_key
+        q = {k: left[k].slerp(right[k], mix) for k in left}
+        swivel += (target-swivel)*mix
         weight = -ease(switch/.24) + 2*ease((switch-.80)/.40) - ease((switch-1.76)/.24)
         through = ease(switch/.5) * (1-ease((switch-1.5)/.5))
-        shift = Vector((.125*weight, .068*sin(beat*2*pi)+.17*through, -.045-.026*cos(beat*2*pi)-.065*through))
+        sway = 0 if 0 <= strike < len(strikes) else .068*sin(beat*2*pi)
+        shift = origin.lerp(dest,mix) + scale*Vector((.16*weight, sway+.17*through, -.065*through))
         hip = bones['Hips'].matrix_local.to_quaternion()
         pelvis = hip @ q['Hips'] @ hip.inverted()
         pivot = bones['Hips'].head_local
@@ -50,13 +62,18 @@ def boxing(rig):
             a, b, c = [bones[side+k].head_local for k in ('UpLeg', 'Leg', 'Foot')]
             start = pivot + shift + pelvis @ (a-pivot)
             u = ease((switch-(.20 if s == 1 else 1.20))/.60)
-            old, new = [poses[i, '', 'base'][0][side+'Foot'] for i in (1, -1)]
-            goal = (old @ c).lerp(new @ c, u) + Vector((0, 0, .135*sin(pi*u)))
-            mid, end = reels.two_bone(a, b, c, start, goal, Vector((s*.44, 1, 0)))
-            assert (goal-end).length < .0001
-            foot = old.to_quaternion().slerp(new.to_quaternion(), u)
+            rear = 1-u if s>0 else u
+            turn = swivel*rear
+            angle = -s*(.12+.48*rear)
+            flat = Quaternion(reels.Z,angle+s*turn)
+            foot = flat @ Quaternion(reels.X,-.65*turn)
+            toe = bones[side+'ToeBase'].head_local-c
+            ball = scale*Vector((s*.48, .46*(1-2*rear), .135*sin(pi*u))) + reels.Z*c.z + Quaternion(reels.Z,angle) @ toe
+            goal = ball - foot @ toe
+            mid, end = reels.two_bone(a,b,c,start,goal,flat @ reels.Y + reels.X*s*.12)
+            assert (goal-end).length < .0001, (frame,side,(goal-end).length)
             parent = pelvis
-            for k, rotation in [('UpLeg', reels.align(b-a, mid-start)), ('Leg', reels.align(c-b, end-mid)), ('Foot', foot), ('ToeBase', foot)]:
+            for k, rotation in [('UpLeg', reels.align(b-a, mid-start)), ('Leg', reels.align(c-b, end-mid)), ('Foot', foot), ('ToeBase', flat)]:
                 base = bones[side+k].matrix_local.to_quaternion()
                 q[side+k] = (base.inverted() @ parent.inverted() @ rotation @ base).normalized()
                 parent = rotation

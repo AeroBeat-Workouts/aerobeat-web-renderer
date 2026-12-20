@@ -18,22 +18,27 @@ TO_GLTF = Matrix.Rotation(-pi / 2, 3, 'X').to_quaternion()
 
 
 def boxing(rig):
-    # The approved 120 BPM jab proof, with a return step for a seamless loop.
+    # Two beats per strike and two for the planted switch at 120 BPM.
     bones = rig.data.bones
-    poses = {(m, p): bp.stance(rig, True, (p, m)) for m in (1, -1) for p in bp.JAB}
-    for frame in range(14 * FPS):
+    strikes = ('', 'cross-', 'hook-')
+    bar = 2 * len(strikes) + 4
+    poses = {(m, move, p): bp.stance(rig, True, (move+p if p != 'base' else p, m))
+             for m in (1, -1) for move in strikes for p in bp.JAB}
+    for frame in range(bar * FPS):
         beat = frame * 2 / FPS
-        switch = beat - 12 if beat < 26 else 28 - beat
-        left, right = (poses[m, 'base'][1] for m in (1, -1))
+        switch = beat - (bar-2) if beat < bar else 2*bar - beat
+        left, right = (poses[m, '', 'base'][1] for m in (1, -1))
         upper = ease((switch - .32) / 1.58)
         q = {k: left[k].slerp(right[k], upper) for k in left}
         q['Hips'] = left['Hips'].slerp(right['Hips'], ease((switch - .12) / 1.65))
-        m = 1 if beat < 13 else -1
-        t = beat - (9 if m == 1 else 23)
+        m = 1 if beat < bar else -1
+        strike = max(0, min(len(strikes)-1, int(beat % bar / 2) - 1))
+        move = strikes[strike]
+        t = beat % bar - (3 + 2*strike)
         keys = [(-.60, 'base'), (-.29, 'windup'), (0, 'contact'), (.11, 'follow'), (.37, 'recovery'), (.58, 'base')]
         for (a, p), (b, r) in zip(keys, keys[1:]):
             if a <= t <= b:
-                q = {k: poses[m, p][1][k].slerp(poses[m, r][1][k], ease((t-a)/(b-a))) for k in q}
+                q = {k: poses[m, move, p][1][k].slerp(poses[m, move, r][1][k], ease((t-a)/(b-a))) for k in q}
                 break
         weight = -ease(switch/.24) + 2*ease((switch-.80)/.40) - ease((switch-1.76)/.24)
         through = ease(switch/.5) * (1-ease((switch-1.5)/.5))
@@ -45,7 +50,7 @@ def boxing(rig):
             a, b, c = [bones[side+k].head_local for k in ('UpLeg', 'Leg', 'Foot')]
             start = pivot + shift + pelvis @ (a-pivot)
             u = ease((switch-(.20 if s == 1 else 1.20))/.60)
-            old, new = [poses[i, 'base'][0][side+'Foot'] for i in (1, -1)]
+            old, new = [poses[i, '', 'base'][0][side+'Foot'] for i in (1, -1)]
             goal = (old @ c).lerp(new @ c, u) + Vector((0, 0, .135*sin(pi*u)))
             mid, end = reels.two_bone(a, b, c, start, goal, Vector((s*.44, 1, 0)))
             assert (goal-end).length < .0001

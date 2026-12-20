@@ -19,12 +19,16 @@ STUDIES = {
     'return': (-.085,.08,.29,.015,.12,-.16,-.04,.4),
     'jab-drive': (-.035,.05,.265,-.47,-.81,-.17,-.02,.13),
     'jab': (-.095,.14,.26,-.56,-1.05,-.20,-.05,.17),
+    'jab-body': (-.095,.14,.59,-.56,-1.05,-.20,.065,.17),
+    'cross-body': (-.17,.17,.59,.47,.91,-.20,-.09,.82),
     'lead-load': (-.155,.035,.355,-.16,-.15,-.2,-.14,.08),
     'lead-arc': (-.055,.05,.295,-.39,-.55,-.16,-.055,.35),
     'lead-hook': (.135,.085,.27,-.72,-1.07,-.155,.08,.70),
     'lead-through': (.165,.06,.28,-.84,-1.24,-.16,.105,.83),
     'lead-body-hook': (.125,.08,.575,-.73,-1.06,-.22,.095,.73),
     'rear-body-hook': (-.17,.16,.575,.5,.79,-.23,-.1,.8),
+    'lead-knee': (.41,-.39,.095,-.35,-.18,.12,.07,.28),
+    'rear-knee': (-.41,.43,.095,.35,.18,.12,-.07,0),
     'lead-dip': (-.14,.04,.45,-.17,-.22,-.24,-.12,.19),
     'lead-upper': (.05,.085,.235,-.59,-1.02,-.09,.025,.05),
     'rear-dip': (.145,-.095,.45,-.49,-.77,-.22,.125,.05),
@@ -106,8 +110,15 @@ def study(rig, boxing, key, stance=1, sample=None):
         anchor = V((s*(.48 if boxing else .61),-.46*s*stance if boxing else 0,0))*scale + Z*c.z
         ankle = anchor + base @ (toe-c) - foot @ (toe-c) - shift
         start = transforms['Hips'] @ a
-        mid,end = two_bone(a,b,c,start,ankle,flat @ Y + X*s*.12)
-        print(key,prefix,'foot error',round((end-ankle).length,5),file=bp.log,flush=True)
+        if key == ('rear-knee' if rear else 'lead-knee'):
+            # Lift the knee pad, not the shoe. Fold the shin and point the toes.
+            mid = start + V((s*.23,1,.48)).normalized()*(b-a).length
+            end = mid + V((0,-.43,-1)).normalized()*(c-b).length
+            foot = flat = Quaternion(X,-1.02)
+            print(key,prefix,'knee height above hip',round((mid-start).z/scale,3),file=bp.log)
+        else:
+            mid,end = two_bone(a,b,c,start,ankle,flat @ Y + X*s*.12)
+            print(key,prefix,'foot error',round((end-ankle).length,5),file=bp.log,flush=True)
         turn(prefix+'UpLeg',align(b-a,mid-start))
         turn(prefix+'Leg',align(c-b,end-mid))
         turn(prefix+'Foot',foot)
@@ -115,7 +126,7 @@ def study(rig, boxing, key, stance=1, sample=None):
         a,b,c = [rest[prefix+k] for k in ('Arm','ForeArm','Hand')]
         hooking = boxing and ((rear and key in ('arc','hook','through','rear-body-hook')) or
                               (not rear and lead_pivot and key != 'lead-load'))
-        attacking = hooking or (boxing and rear and key in ('drive','cross'))
+        attacking = hooking or (boxing and rear and key in ('drive','cross','cross-body'))
         working = key.startswith('rear-' if rear else 'lead-')
         jab = not rear and key.startswith('jab')
         raised = attacking or jab
@@ -133,13 +144,16 @@ def study(rig, boxing, key, stance=1, sample=None):
             end = mid - s*(plane @ X)*(c-b).length
             target = None
         elif attacking or jab:
-            direction = (V((s*.13,1.85,3.03))*scale-start).normalized()
+            height = 2.68 if key.endswith('-body') else 3.03
+            direction = (V((s*.13,1.85,height))*scale-start).normalized()
             reach = .81 if key in ('drive','jab-drive') else .985
             target = start + direction*reach*((b-a).length+(c-b).length)
         else:
             head = transforms['Head'] @ rest['Head']
             keep_guard = key in ('guard','load','squat') or key.startswith(('lead-','rear-','weave-'))
             forward = .48 if not rear and keep_guard else .26
+            if key.endswith('-knee') and rear:
+                forward = .37
             target = head + V((s*.365,forward,-.09))*scale
             if working and key.endswith('-dip'):
                 target = head + V((s*.34,.39,-.42))*scale

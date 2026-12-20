@@ -40,6 +40,19 @@ def pose(note,offset):
     return body, (target,support,angles,off) if side>0 else (support,target,off,angles)
 
 
+# Two consecutive beats, each with a left and right note at the same start.
+DOUBLES = (((1,2,'up'),(-1,1,'up')), ((1,10,'down'),(-1,9,'down')))
+
+
+def double_pose(notes,offset):
+    body,(right,_,roll_r,_) = pose(notes[0],offset)
+    _,(_,left,_,roll_l) = pose(notes[1],offset)
+    # Symmetric stroke: use the common leg drive and pitch, not one arm's yaw.
+    shift,y,dip,_,_,pitch,_,_ = body
+    return (0,y,dip,0,0,pitch,0,0), ((right[0]+shift,*right[1:]),
+                                      (left[0]-shift,*left[1:]),roll_r,roll_l)
+
+
 if __name__ == '__main__':
     from pathlib import Path
     from importlib import import_module
@@ -47,16 +60,9 @@ if __name__ == '__main__':
     sys.path.insert(0,str(Path.cwd()))
     poses = import_module('avatar-studies')
     bp = poses.bp
-    out = Path('notes')
+    doubles = '--doubles' in sys.argv
+    out = Path('doubles' if doubles else 'notes')
     out.mkdir(exist_ok=True)
-    def stance(rig,boxing,key):
-        transforms,delta = poses.study(rig,False,key,note[0],pose(note,offset))
-        side = 'Right' if note[0]>0 else 'Left'
-        joint = side+'Hand'
-        hand = transforms[joint] @ rig.data.bones[joint].head_local + poses.shift
-        scale = rig.data.bones['Neck'].head_local.z/2.88
-        print(key,'hand',*(round(v/scale,4) for v in hand),file=bp.log,flush=True)
-        return transforms,delta
     from mathutils import Matrix
     from mathutils.bvhtree import BVHTree
     bp.stance = poses.study
@@ -76,11 +82,14 @@ if __name__ == '__main__':
                     while obj.parent:
                         obj = obj.parent
                     roots[obj] = obj.location.copy()
-            for pair_no,pair in enumerate(pairs()):
-                for n,note in enumerate(pair):
+            scale = rig.data.bones['Neck'].head_local.z/2.88
+            for pair_no,pair in enumerate((DOUBLES,) if doubles else pairs()):
+                for n,beat in enumerate(pair):
+                    side = 1 if doubles else beat[0]
                     for offset in (-1,0,1):
                         key = f'{style}-{pair_no:02}-{n}-{offset+1}'
-                        transforms,delta = stance(rig,False,key)
+                        sample = double_pose(beat,offset) if doubles else pose(beat,offset)
+                        transforms,delta = poses.study(rig,False,key,side,sample)
                         for obj in layers.values():
                             arm = obj.find_armature()
                             if arm:
@@ -95,13 +104,16 @@ if __name__ == '__main__':
                         for joint,(obj,_) in gear.items():
                             points = bp.vertices(obj)
                             trees.append(BVHTree.FromPolygons(points,[p.vertices[:] for p in obj.data.polygons]))
-                            if joint == ('Right' if note[0]>0 else 'Left')+'Hand':
+                            if doubles or joint == ('RightHand' if side>0 else 'LeftHand'):
+                                label = f'{key}-{joint}' if doubles else key
                                 grip = transforms[joint] @ rig.data.bones[joint].head_local + poses.shift
                                 tip = max(points,key=lambda p:(p-grip).length_squared)
-                                print(key,'tip',*tip,file=bp.log)
+                                print(label,'hand',*(round(v/scale,4) for v in grip),file=bp.log)
+                                print(label,'tip',*tip,file=bp.log)
                         assert not trees[0].overlap(trees[1]),key
                         if '--check-only' not in sys.argv:
-                            bp.render(str(out/key),layers,delta,512,('back',),False,6.1)
+                            views = ('back','quarter') if doubles else ('back',)
+                            bp.render(str(out/key),layers,delta,512,views,False,6.1)
                             for obj in list(bp.bpy.context.scene.objects):
                                 if obj.type in ('LIGHT','CAMERA'):
                                     bp.bpy.data.objects.remove(obj,do_unlink=True)

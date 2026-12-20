@@ -112,6 +112,11 @@ def flow(rig):
                 depth = .75+.41*push+.48*low-.37*max(0,height)
                 target = (s*width,depth,2.76+.71*max(0,height)-1.13*low)
                 angles = (38+30*max(0,across)+75*min(0,across),-23-7*low)
+                if double:
+                    # Keep parallel lanes through the high load. A narrow load
+                    # points both tips across the centre before the downswing.
+                    target = (s*(.88+.22*across),depth,target[2])
+                    angles = (62+10*across,-24)
                 if dot:
                     target,angles = (s*.49,.61+.59*push,2.44+.22*push),(42,-22)
             grips[i] = blend(ready[i],target)

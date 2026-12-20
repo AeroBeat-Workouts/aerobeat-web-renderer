@@ -58,6 +58,14 @@ def boxing(rig):
         left, origin, swivel = start_key
         right, dest, target = end_key
         q = {k: left[k].slerp(right[k], mix) for k in left}
+        # Local joint arcs otherwise pull the covering glove away from the cheek.
+        if active and p != r and (p.endswith(('-dip','-upper')) or r.endswith(('-dip','-upper'))):
+            cover = m if (r if p == 'guard' else p).startswith('lead-') else -m
+            side = 'Right' if cover > 0 else 'Left'
+            body = tuple(x+(y-x)*mix for x,y in zip(poses.STUDIES[p], poses.STUDIES[r]))
+            _, guard = poses.study(rig, True, 'guard', m, (body, None))
+            for joint in ('Shoulder','Arm','ArmTwist','Elbow','ForeArm','ForeArmTwist','Wrist','Hand'):
+                q[side+joint] = guard[side+joint]
         swivel += (target-swivel)*mix
         weight = -ease(switch/.24) + 2*ease((switch-.80)/.40) - ease((switch-1.76)/.24)
         through = ease(switch/.5) * (1-ease((switch-1.5)/.5))

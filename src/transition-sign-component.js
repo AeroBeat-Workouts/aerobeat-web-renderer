@@ -11,6 +11,13 @@ function frameMesh(device,theme){
 
 /** @typedef {{yawDegrees:number,pivot:{x:number,y:number,z:number}}} SignLane */
 
+/** The sign and video share a lane-local bottom edge, not a head-relative HUD position.
+ * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null}} placement */
+export function xrSignBounds(placement){
+ const scale=Math.abs(placement.farZ)/20.2*.75;
+ return {x:placement.currentLane?.pivot.x??0,bottom:placement.surfaceY+.05*scale,z:placement.farZ,scale};
+}
+
 /** One world-space sign. No timers, SDK dispatch, camera movement, or hidden rAF. */
 export class TransitionSignComponent{
  /** @param {pc.AppBase} app @param {pc.Entity} parent @param {number} [layer] Existing gameplay target layer keeps translucent walls composited in depth order. */
@@ -23,24 +30,39 @@ export class TransitionSignComponent{
   this.ink=new pc.Entity('aero-transition-sign-native-art',app);this.ink.addComponent('render',{type:'plane',material:this.material,layers:[this.layer],castShadows:false,receiveShadows:false});this.ink.setLocalEulerAngles(90,0,0);this.ink.setLocalScale(8,1,8);this.root.addChild(this.ink);
   this.frameMaterial=new pc.StandardMaterial();this.frameMaterial.name='aero-transition-sign-themed-frame';this.frameMaterial.useLighting=false;this.frameMaterial.diffuse.set(0,0,0);this.frameMaterial.emissive.set(1,1,1);this.frameMaterial.emissiveVertexColor=true;this.frameMaterial.cull=pc.CULLFACE_NONE;this.frameMaterial.update();
   this.frame=new pc.Entity('aero-transition-sign-frame',app);this.root.addChild(this.frame);
+  this.lastSignMs=-Infinity;
+  /** @type {{plane:pc.Entity,texture:pc.Texture,material:pc.StandardMaterial,frame:number}|null} */this.video=null;
   /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
  /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
-  * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null,destinationLane?:SignLane|null,countdown?:{label:string,progress:number}|null}|null} [xrPlacement] */
+  * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null,destinationLane?:SignLane|null,countdown?:{label:string,progress:number}|null,video?:HTMLVideoElement|null}|null} [xrPlacement] */
  update(timeline,nowMs,farthestNoteZ,xrPlacement=null){
   if(this.disposed)return;
   const countdown=xrPlacement?.countdown;
-  const sample=countdown?{cue:{kind:'countdown'},phase:countdown.progress}:sampleTransitionCue(timeline,nowMs);this.active=sample;if(!sample){this.hide();return;}
+  const sample=countdown?{cue:{kind:'countdown'},phase:countdown.progress,elapsedMs:150}:sampleTransitionCue(timeline,nowMs);
+  this.active=sample;
+  const media=xrPlacement?.video;
+  if(!sample&&!media){this.hide();return;}
+  const signAlpha=sample&&media?Math.min(1,sample.elapsedMs/150):1;
+  if(sample)this.lastSignMs=nowMs;
+  if(media)this.updateVideo(media,sample?1-signAlpha:Math.min(1,Math.max(0,nowMs-this.lastSignMs)/150));
+  else this.releaseVideo();
+  this.frame.enabled=this.ink.enabled=!!sample;
+  if(sample&&this.material.opacity!==signAlpha){
+   this.frameMaterial.blendType=signAlpha<1?pc.BLEND_NORMAL:pc.BLEND_NONE;
+   this.frameMaterial.depthWrite=signAlpha===1;
+   this.frameMaterial.opacity=this.material.opacity=signAlpha;
+   this.frameMaterial.update();this.material.update();
+  }
   if(!Number.isFinite(farthestNoteZ))throw new TypeError('Transition spawn depth invalid');
   // Size the V6 frame at its canonical depth before rotating; radius is 4.2.
-  const depth=xrPlacement?.farZ??Math.min(-20.2,farthestNoteZ-4.2);
-  const scale=Math.abs(depth)/20.2 * (xrPlacement ? .75 : 1);
-  const surface=xrPlacement?.surfaceY??0;
-  // The gameplay root already rotates with the lane. Anchor the rim to the
-  // far edge in that space, never to the athlete's height or head position.
-  const localX=xrPlacement?.currentLane?.pivot.x??0;
-  const localY=surface+4.25*scale;
+  const bounds=xrPlacement?xrSignBounds(xrPlacement):null;
+  const depth=bounds?.z??Math.min(-20.2,farthestNoteZ-4.2);
+  const scale=bounds?.scale??Math.abs(depth)/20.2;
+  const localX=bounds?.x??0;
+  const localY=bounds?bounds.bottom+4.2*scale:4.25*scale;
   this.root.setLocalPosition(localX,localY,depth);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
+  if(!sample)return;
   if(this.theme!==timeline.theme){this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,timeline.theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});this.theme=timeline.theme;}
   const key=countdown?`countdown/${countdown.label}/${countdown.progress}`:`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;
   const ctx=this.context;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1024,1024);
@@ -55,6 +77,30 @@ export class TransitionSignComponent{
   }
   this.texture.setSource(this.canvas);this.drawnKey=key;
  }
- hide(){this.root.enabled=false;this.active=null;}
- dispose(){if(this.disposed)return;this.disposed=true;this.root.destroy();this.mesh?.destroy();this.texture.destroy();this.material.destroy();this.frameMaterial.destroy();this.active=null;}
+ /** @param {HTMLVideoElement} media @param {number} alpha */
+ updateVideo(media,alpha){
+  if(!alpha){if(this.video)this.video.plane.enabled=false;return;}
+  if(!this.video){
+   const texture=new pc.Texture(this.app.graphicsDevice,{name:'aero-song-video',mipmaps:false,minFilter:pc.FILTER_LINEAR,magFilter:pc.FILTER_LINEAR,addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});
+   const material=new pc.StandardMaterial();
+   material.useLighting=false;material.diffuse.set(0,0,0);material.emissive.set(1,1,1);material.emissiveMap=texture;
+   material.blendType=pc.BLEND_NORMAL;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.update();
+   const plane=new pc.Entity('aero-song-video',this.app);
+   plane.addComponent('render',{type:'plane',material,layers:[this.layer],castShadows:false,receiveShadows:false});
+   plane.setLocalEulerAngles(90,0,0);this.root.addChild(plane);
+   this.video={plane,texture,material,frame:-1};
+  }
+  const {plane,texture,material}=this.video;
+  const height=8.4*media.videoHeight/media.videoWidth;
+  plane.enabled=true;plane.setLocalScale(8.4,1,height);plane.setLocalPosition(0,height/2-4.2,-.02);
+  if(material.opacity!==alpha){material.opacity=alpha;material.update();}
+  const frame=media.getVideoPlaybackQuality?.().totalVideoFrames||media.currentTime;
+  if(frame!==this.video.frame||texture.getSource()!==media){texture.setSource(media);this.video.frame=frame;}
+ }
+ releaseVideo(){
+  if(!this.video)return;
+  this.video.plane.destroy();this.video.texture.destroy();this.video.material.destroy();this.video=null;
+ }
+ hide(){this.root.enabled=false;this.active=null;this.lastSignMs=-Infinity;this.releaseVideo();}
+ dispose(){if(this.disposed)return;this.disposed=true;this.releaseVideo();this.root.destroy();this.mesh?.destroy();this.texture.destroy();this.material.destroy();this.frameMaterial.destroy();this.active=null;}
 }

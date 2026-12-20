@@ -472,7 +472,8 @@ export class AeroPlayCanvasRenderer {
   /** @param {import('./gameplay-scene-model.js').AeroGameplayFrame} frame @param {import('./gameplay-scene-model.js').AeroGameplaySceneModel} model */
   syncTransitionSign(frame,model){
     const countdown=this.xr?.presenting?frame.signCountdown:null;
-    if(!this.app||this.destroyed||this.contextLost||this.hosted?.parked||(!countdown&&!this.transitionCueTimeline.cues.length)){this.transitionSign?.hide();return;}
+    const video=this.xr?.presenting?frame.songVideo:null;
+    if(!this.app||this.destroyed||this.contextLost||this.hosted?.parked||(!video&&!countdown&&!this.transitionCueTimeline.cues.length)){this.transitionSign?.hide();return;}
     if(!this.transitionSign)this.transitionSign=new TransitionSignComponent(this.app,this.gameplayRoot,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD);
     const config=this.testPresentationConfig,spawnDistance=config.normalSpawnDistanceWorldUnits+(config.skyMode==='prelude'?config.skyPreludeDurationMs*this.tuning.worldUnitsPerMs:0);
     let farthestZ=-spawnDistance;
@@ -480,7 +481,7 @@ export class AeroPlayCanvasRenderer {
     const track=this.xr?.presenting?model.objects.find(object=>object.kind==='track'):null;
     this.transitionSign.update(this.transitionCueTimeline,frame.nowMs,farthestZ,track?{
       farZ:track.position.z-36*track.scale.z,surfaceY:track.position.y,
-      currentLane:frame.gameplayLaneFrame,destinationLane:frame.transitionDestinationLaneFrame,countdown
+      currentLane:frame.gameplayLaneFrame,destinationLane:frame.transitionDestinationLaneFrame,countdown,video
     }:null);
     const sign=this.transitionSign,kind=sign.active?.cue.kind;
     if(!kind)return;

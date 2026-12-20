@@ -84,6 +84,8 @@ try{
  const calls=[],ctx=new Proxy({measureText:()=>({width:4.8})},{get:(target,key)=>key in target?target[key]:(...args)=>calls.push([key,...args])});
  const root={enabled:false,setLocalPosition(...p){this.position=p;},setLocalEulerAngles(...a){this.euler=a;},setLocalScale(...s){this.scale=s;},destroy(){calls.push(['destroy-root']);}};
  const component=Object.assign(Object.create(TransitionSignComponent.prototype),{root,context:ctx,canvas:{},texture:{setSource(){calls.push(['upload']);},destroy(){calls.push(['destroy-texture']);}},material:{destroy(){calls.push(['destroy-material']);}},frameMaterial:{destroy(){calls.push(['destroy-frame-material']);}},mesh:{destroy(){calls.push(['destroy-mesh']);}},theme:'aqua',drawnKey:'',disposed:false});
+ component.frame={};component.ink={};
+ for(const material of [component.material,component.frameMaterial])Object.assign(material,{opacity:1,update(){}});
  const prepared=createTransitionCueTimeline(timeline);
  component.update(prepared,999,-56);assert.equal(root.enabled,false);
  component.update(prepared,1288,-56);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
@@ -140,6 +142,28 @@ try{
  }
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  const empty=createTransitionCueTimeline([]);
+ const plane={setLocalPosition(...p){this.position=p;},setLocalScale(...s){this.scale=s;},destroy(){}};
+ const media={videoWidth:1920,videoHeight:1080,currentTime:1};
+ const videoPlacement={...xr,video:media};
+ const videoMaterial={opacity:1,update(){},destroy(){}};
+ component.video={plane,material:videoMaterial,frame:-1,texture:{getSource(){return this.source;},setSource(source){this.source=source;},destroy(){}}};
+ for(const height of [1080,1920,2560]){
+  media.videoHeight=height;
+  component.update(empty,900,-56,videoPlacement);
+  assert.deepEqual(root.position,modePosition,'video uses the switch anchor even without cues');
+  assert.equal(plane.scale[2],8.4*height/1920);
+  assert.equal(plane.position[1]-plane.scale[2]/2,-4.2,'taller video grows upward');
+  assert.equal(component.ink.enabled,false);
+ }
+ component.update(prepared,1075,-56,videoPlacement);
+ assert.equal(component.material.opacity,.5);assert.equal(videoMaterial.opacity,.5);
+ component.update(prepared,1150,-56,videoPlacement);
+ assert.equal(component.frameMaterial.opacity,1);assert.equal(plane.enabled,false);
+ component.update(empty,1225,-56,videoPlacement);
+ assert.equal(plane.enabled,true);assert.equal(videoMaterial.opacity,.5);
+ component.update(empty,1300,-56,videoPlacement);
+ assert.equal(videoMaterial.opacity,1);
+ component.hide();assert.equal(component.video,null);
  for(const label of ['3','2','1']){
   component.update(empty,0,-56,{farZ:-72,surfaceY:-2,countdown:{label,progress:(3-Number(label))/3}});
   assert.equal(root.enabled,true);assert.equal(root.position[2],-72);

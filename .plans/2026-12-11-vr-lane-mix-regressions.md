@@ -2,6 +2,12 @@
 
 ## Current decision and next real check
 
+**Dec 20 5:07 AM ET — 39c `tus4o` ready for review, not promotion.** C19 pushed Assembly `b2e07d15` on `review/c19-tus4o` with Renderer `7f557cc`. Spark-D passed both updated geometry tests, including the rear wall crossing at 17 seconds (15–17 second fixture). Local game `integration-CYXcmyqp.js` used a different 16–18 second chart. In `.c19-video/webcam-1797759818981/entry.json` all three objects were absent at 3.904 seconds and present at 4.620 seconds. Front depth −68.282 matches travel from −69 at 4.5 seconds. The clipped wall rear was −69.5, ahead of the track end at −70.
+
+C19 inspected `entry.png` and `approach.png`. Fresh foreground QA (read-only retry after interruption, no prior child listed) checked the captures, converted chart, updated test and stereo video frame. Earlier arrows partly cover the distant group at entry; the note, bomb and wall are distinct on approach. No visible video obstruction or geometry defect. Exact onset and wall exit are source checks, not browser captures. VR captures show notes only.
+
+**39d waiting:** Derrick decides the provisional 0.90× and whether to integrate. C19 then applies any factor change and rechecks scoring before authorized pickup. Both Latest Premium Preview-to-play journeys require separate scope. No paid use or release. Separately, integration owner 467 reported `yzesa` Latest `85efea75` passed the hosted countdown and 378/378 overall (242/242 flat); no manual repeat.
+
 **Dec 20 4:32 AM ET — `tus4o` local notes clear video and signs.** C19 inspected Spark-D game `integration-CYXcmyqp.js` under `.c19-video`: `webcam-1797755974872/1.2.png` shows lateral video (32→41 frames), `synthetic-1797755942485/frame-{9000,11900}.png` shows arrows over video then Boxing sign. Locked native modifier in Guest synthetic play, not Premium Preview. Configured entry is one unit before track end: webcam 69, emulated Quest Flow 69.5 and Boxing 104.4. No first-frame or wall/bomb capture yet. README pushed `4a6ce3d7`.
 
 Read-only QA `6b28dd24-def5-4e66-bb61-108c4e00e687` verified running, failed during compaction without verdict. Replacement `c9a662c3-cedf-4cb4-bcf9-0a655c428fa1` verified ready and collected: inspected captures, timing test and docs; no visible occlusion or copy issue. Next C19: exercise all three object types at entry in the built game and check the trailing wall edge at 17 seconds rather than relying on length alone. Derrick decides 0.90× and approval before integration. Both Latest Premium journeys require separate scope.

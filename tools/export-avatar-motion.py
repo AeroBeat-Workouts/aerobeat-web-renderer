@@ -84,11 +84,23 @@ def export(style, mode):
         parent = rest[bone.parent.name][1] if bone.parent else Quaternion()
         rest[bone.name] = i, parent @ Quaternion((w, x, y, z)), bone.matrix_local.to_quaternion().inverted()
     frames = []
+    previous = {}
     for shift in boxing(rig) if mode == 'boxing' else flow(rig, body):
         world, rotations = {}, {}
         for bone in rig.pose.bones:
             i, bind, inverse = rest[bone.name]
             delta = bone.matrix.to_quaternion() @ inverse
+            if mode == 'flow' and bone.name.endswith('ForeArmTwist'):
+                # Split the continuous arm-to-hand arc, not the independently
+                # shortest arc each frame. Keep the authored hand world pose.
+                side = bone.name.removesuffix('ForeArmTwist')
+                lower, hand = (rig.pose.bones[k].matrix.to_quaternion() @ rest[k][2]
+                               for k in (side+'ForeArm', side+'Hand'))
+                arc = lower.inverted() @ hand
+                if arc.dot(previous.get(side, Quaternion())) < 0:
+                    arc.negate()
+                previous[side] = arc
+                delta = lower @ Quaternion(arc.axis, arc.angle * .52)
             world[bone.name] = TO_GLTF @ delta @ TO_GLTF.inverted() @ bind
             parent = world[bone.parent.name] if bone.parent else Quaternion()
             w, x, y, z = (parent.inverted() @ world[bone.name]).normalized()

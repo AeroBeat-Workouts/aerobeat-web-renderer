@@ -33,24 +33,45 @@ STUDIES = {
     'ready': (0,0,.18,0,0,-.08,0,0),
     'reach': (.18,0,.145,-.25,-.49,-.045,.08,0),
     'slice': (.035,.06,.245,.085,.19,-.14,-.035,.13),
-    'low': (-.205,-.095,.455,.35,.64,-.62,-.18,.29),
+    'low': (-.21,-.13,.51,.33,.58,-.79,-.18,.28),
     'rise': (-.125,0,.235,.19,.33,-.13,-.055,.13),
 }
-# Right and left hand, followed by the directions of the two bats.
+# Right and left targets, then each grip (outward roll, radial bend in degrees).
+# Flexion stays neutral. The fitted saber follows the hand, never the reverse.
 FLOW = {
-    'ready': ((.68,.52,2.28),(-.68,.52,2.28),(.58,.68,.52),(-.58,.68,.52)),
-    'reach': ((1.02,.38,3.47),(-.39,.68,2.32),(.65,.36,.8),(-.45,.83,-.38)),
-    'slice': ((.44,1.16,2.84),(-.88,.33,2.32),(.16,1,.22),(-.77,.46,-.46)),
-    'low': ((-.48,.99,1.95),(-1.04,-.05,2.48),(-.68,.58,-.65),(-.85,.13,.37)),
-    'rise': ((.16,.8,2.24),(-1.02,.44,3.19),(.08,.73,-.54),(-.73,.41,.71)),
+    'ready': ((.68,.52,2.28),(-.68,.52,2.28),(46,-18),(46,-18)),
+    'reach': ((1.02,.38,3.47),(-.39,.68,2.32),(65,-23),(52,-15)),
+    'slice': ((.44,1.16,2.84),(-.88,.33,2.32),(44,-28),(65,-15)),
+    'low': ((-.39,1.23,1.63),(-.96,.35,2.06),(-42,-30),(64,-18)),
+    'rise': ((.16,.8,2.24),(-1.02,.44,3.19),(-12,-20),(62,-24)),
 }
 
-def study(rig, boxing, key, stance=1):
+def grip_frame(axis, thumb):
+    normal = axis.cross(thumb)
+    if normal.length < .0001:
+        raise ValueError('Undefined elbow plane')
+    normal.normalize()
+    return Matrix((axis,normal.cross(axis),normal)).transposed().to_quaternion()
+
+def flow_grip(bind, start, mid, end, s, angles):
+    # Neutral is thumb-up when the upper arm hangs and elbow bends forward.
+    # Use the measured forearm axis: neither bind is exactly parallel to X.
+    roll, bend = angles
+    if not (-85 <= roll <= 85 and -35 <= bend <= 20):
+        raise ValueError(angles)
+    neutral = grip_frame((end-mid).normalized(), start-mid)
+    inverse = grip_frame(bind.normalized(), Y).inverted()
+    rolled = neutral @ Quaternion(X,s*math.radians(roll))
+    return (neutral @ inverse, rolled @ inverse,
+            rolled @ Quaternion(Z,math.radians(bend)) @ inverse)
+
+def study(rig, boxing, key, stance=1, sample=None):
     global shift
     bones = rig.data.bones
     rest = {b.name:b.head_local for b in bones}
     scale = rest['Neck'].z / 2.88
-    x,y,dip,hip,yaw,pitch,tilt,pivot = STUDIES[key]
+    body, grips = sample or (STUDIES[key], FLOW.get(key))
+    x,y,dip,hip,yaw,pitch,tilt,pivot = body
     x,hip,yaw,tilt = (v*stance for v in (x,hip,yaw,tilt))
     shift = V((x,y,-dip))*scale
     transforms, turns = {}, {}
@@ -93,7 +114,7 @@ def study(rig, boxing, key, stance=1):
         start = transforms[prefix+'Shoulder'] @ a
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
         if not boxing:
-            target = V(FLOW[key][int(s<0)])*scale
+            target = V(grips[int(s<0)])*scale
         elif attacking and key not in ('drive','cross'):
             # A rigid right angle in the shoulder plane, rotating across the target.
             sweep = stance*{'arc':-.66,'hook':-.32,'through':.16}[key]
@@ -131,12 +152,11 @@ def study(rig, boxing, key, stance=1):
             roll = 2.75 if 'female' in rig.name else 2.52
             hand = Quaternion(axis,s*(roll-(.9 if attacking or jab else 0))) @ lower
             lower = Quaternion(axis,s*.85) @ lower
+            twist = lower.slerp(hand,.52)
         else:
-            trail = V(FLOW[key][2+int(s<0)]).normalized()
-            forward = s*(axis-trail*trail.dot(axis)).normalized()
-            hand = Matrix((forward,trail,forward.cross(trail))).transposed().to_quaternion()
+            lower,twist,hand = flow_grip(c-b,start,mid,end,s,grips[2+int(s<0)])
         for name,q in [('Arm',upper),('ArmTwist',upper),('Elbow',upper.slerp(lower,.5)),
-                       ('ForeArm',lower),('ForeArmTwist',lower.slerp(hand,.52)),('Wrist',hand),('Hand',hand)]:
+                       ('ForeArm',lower),('ForeArmTwist',twist),('Wrist',hand),('Hand',hand)]:
             turn(prefix+name,q)
         if s>0:
             print(key,'elbow',round(math.degrees((start-mid).angle(end-mid)),1),file=bp.log)

@@ -21,7 +21,10 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
   const app = createApp(canvas);
   const cam = new pc.Entity('avatar-camera', app);
   app.root.addChild(cam);
-  cam.addComponent('camera', { projection: pc.PROJECTION_ORTHOGRAPHIC, clearColor: new pc.Color(0,0,0,0), nearClip: 0.01, farClip: 100 });
+  // Full sweep of both fitted rigs with gear. A per-pose fit chases the
+  // blades and makes planted feet slide. Allow 1.69 units either side on drag.
+  const center = new pc.Vec3(-3.3, 1.5, -4.9);
+  cam.addComponent('camera', { projection: pc.PROJECTION_ORTHOGRAPHIC, orthoHeight: 2.18, clearColor: new pc.Color(0,0,0,0), nearClip: 0.01, farClip: 100 });
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let actor = null, frames = null, appearance, generation = 0, angle = 0, start = 0, last = -1, dirty = true, destroyed = false, signature;
   async function load(path) {
@@ -101,8 +104,6 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
     });
     const rgb = appearance.color.slice(1).match(/../g).map(v => parseInt(v,16)/255);
     for (const part of body.instances) part.setParameter('uAvatarRgb', rgb);
-    const box = actor.bodyInstance.aabb, center = box.center, half = box.halfExtents;
-    cam.camera.orthoHeight = 1.12 * Math.max(half.y, (Math.abs(Math.cos(angle))*half.x + Math.abs(Math.sin(angle))*half.z)*canvas.height/canvas.width);
     cam.setPosition(center.x+10*Math.sin(angle), center.y, center.z-10*Math.cos(angle)); cam.lookAt(center);
     app.render();
     const g = snapshot.getContext('2d');

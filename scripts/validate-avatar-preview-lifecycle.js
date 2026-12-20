@@ -42,7 +42,13 @@ preview.tick(t0 + 1);
 assert.equal(record.renders, 3, 'A colour change renders once');
 // Idle animation is capped: one second of 60 Hz host ticks renders at most 15 poses.
 const before = record.renders;
-for (let i = 1; i <= 60; i++) preview.tick(t0 + 1000 + i * 1000 / 60);
+const camera = record.app.root.findByName('avatar-camera');
+const framing = () => [camera.getPosition().clone(), camera.camera.orthoHeight];
+const afterDrag = framing();
+for (let i = 1; i <= 60; i++) {
+  preview.tick(t0 + 1000 + i * 1000 / 60);
+  assert.deepEqual(framing(), afterDrag, 'Swinging blades must not pan or zoom the camera');
+}
 assert.ok(record.renders - before <= 16 && record.renders - before >= 14, `idle renders ${record.renders - before}`);
 document.hidden = true; preview.rotate(.1);
 for (let i = 0; i < 30; i++) preview.tick(t0 + 5000 + i * 100);

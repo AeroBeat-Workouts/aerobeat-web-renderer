@@ -12,6 +12,10 @@ Cookie: run `blender -b -t 2 --factory-startup --python-exit-code 1 -P avatar-st
 
 Sent form-v2 to bb75 at 12:21 PM ET. Independent static critic confirmed hook vs cross, requested more Flow hinge. Increased the hip hinge and rerendered both rigs before sending. Second critic still recommends a lower forward reach, especially B. Preserve this gallery for Derrick’s decision; keep any further static alternative separate. Animation remains on hold for review.
 
+### Independent camera diagnosis (6mp)
+
+Problem: watch Flow in Guest Settings without dragging. Planted feet should stay put. Observed symptom: both shoes shift together 99 px on A and 104–107 px on B. Root cause: preview tick retargets the body, updates bounds including gear, then aims and zooms the camera at that changing box. Evidence: all 597 captured frames have the same top edge despite swings. Foot IK drift is possible but less likely to explain this precise centering; the host also cannot explain changes to the camera inside the renderer. Failed approaches: none. Verification test: compare camera transform and zoom across ticks after one drag before changing framing. Corrective action: use measured fixed clip framing, not per-pose bounds. Related components: preview.js and validate-avatar-preview-lifecycle.js. Remaining uncertainty: verify shoe stability and blade clearance in built Game and repeat after approved clips change.
+
 ### Previous milestones
 
 1. Recovered: renderer 857d166 steps slices of two raw XR recordings. Keep its visibility, teardown and drag fixes. Assembly 47157840, `.plans/2026-12-15-avatar-animation.md`, contains approved jab, forward/back idle at 120 BPM, switch and cross, plus hook work. Use the equipped reels from v46kl.11 for Flow. Do not use private captures. Prior UI #421 proved interaction only.

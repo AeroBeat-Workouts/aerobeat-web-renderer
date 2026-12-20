@@ -2,6 +2,14 @@
 
 ## Current decision and next real check
 
+**Dec 20 1:38 AM ET — bb75 lifted the hold on R7.14.** c19 owns 37c `jnejm` #1970 (in progress), then 37d `taulx` XR fixture, 38 `jmtpr` video in VR sign position with fade and webcam cover replacement, 39 `tus4o` far-spawn modifier with score reduction. Use Spark-D after a647's Easy run under `flock -w 180 /tmp/aerobeat-sparkd-browser.lock` or Cookie, never test on Pico or headsets. Hand emulated results to 467 for Latest. Update docs with behavior changes. No deployment or account work.
+
+### 37c diagnosis and next check
+
+- Problem / observed symptom: Latest Game `8c683998` reports 173/175; flat and IWER both fail `free difficulty cycles to 1` in `round5-first-vertical`. Expected free manual selection, then return to Auto without Premium.
+- Execution / root cause: from Guest Auto press `preview-difficulty` once. Assembly `scripts/e2e-integration.mjs` immediately expects level 1. UI `preview.js:325–359` opens the chooser only; `aerobeat-1` closes it and calls `setChoice`. Fresh consumption in the earlier VR trace argues against a missed input. A slow frame alone cannot select an option. Calibration fixes only affect setup; no chooser fix tried yet.
+- Verification / remaining uncertainty: verify fresh native consumption on opener and option for 1–5 and Auto (`aerobeat-0`), resulting difficulty and absence of Premium on both paths. This distinguishes driver drift from a real option or visibility failure. Change only the shared driver loop. Apply the isolated diff to the Latest driver for verification so its separate webcam fix remains present.
+
 **Dec 19 4:34 PM ET — calibration integrated; hold still applies.** Assembly `878a3fc7` and `e3026ae8` have the identical driver blob `8d34bd86`. Latest Game report `20261219-162540-game` marks pre-Home T-pose fixed, but still fails VR difficulty 1 (`jnejm` #1970) and flat camera-continue (137 pass, 2 fail). This was an incoming report, not a new run by this Lead. Calibration intake is complete; native Premium checks still need separate scope. bb75 confirmed 467 will file the pre-existing `premiumVisible` fixture failure separately. Await explicit clearance before implementation or runs; the estimated restart time is not clearance.
 
 **Dec 19 2:01 PM ET — 37 in progress, source only.** Session resumed after three fetch failures. bb75 renewed the hold on `jnejm` #1970 while Pico recovers from the WiFi outage and Derrick considers the WiFi fix and R7.9. No runs, browsers or further coordination with 467 until bb75 clears them. Keep 872 excluded.

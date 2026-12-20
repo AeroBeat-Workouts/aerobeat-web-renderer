@@ -9,3 +9,7 @@ Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Co
 5. Document usage, push topic branch, hand to publisher after Derrick approval. Verify both Latest builds before closing and reporting. Clean owned temporary scratch. CPU only: Cookie for Blender, Spark-C under browser lock for builds and checks.
 
 Acceptance owner pico/session-4e2252c4-e0db-4ca7-acbe-f683be732275. Tracker keys boxing-a, boxing-b, flow-a, flow-b, game, demo, latest-game-motion, latest-demo-motion. No prior drag result counts as motion acceptance.
+
+QA prep 6mp.1: direct child 5c176020-d1e2-49ae-b4e0-bdfe4f46380c verified running. Adapt Guest capture scratch runner to sample both modes and bodies with motion on; syntax check only. Lead runs builds and checks. Child returned motion-6mp.mjs, syntax pass, no browser run yet.
+
+Dec 20 checkpoint: Cookie Blender 4.0.2 passed original jab contact checks for A/B. Exported 420 Boxing and 360 Flow poses per body and connected preview playback. Spark-C exact package check passed (138 entries), normalized 31-joint samples. Flow adjacent local rotation reaches 179.82°, investigate before visual acceptance. No Game or Demo result yet. Scratch /tmp/avatar-6mp-4e22 on Cookie and Spark-C. Spark Node is ~/aerobeat-worker/node/bin.

@@ -10,7 +10,7 @@ It does not own media, CV, the calibrated athlete grid, gameplay input, score or
 
 ## Settings Avatar preview
 
-Load `createActorPreview` from `@aerobeat/web-renderer/avatar-preview` when opening the editor. Pass a redraw callback that accepts the rendered canvas. Call `update(appearance, mode)` with the SDK appearance and `flow` or `boxing`, `tick(performance.now())` each frame, `rotate(delta)` in radians on drag, and `destroy()` on close. `tick` renders only when the pose, angle or appearance changed (idle animation at 15 fps) and never while the page is hidden; the callback receives a stable 2D snapshot. `destroy()` destroys the second PlayCanvas app, releases its WebGL context with `WEBGL_lose_context` and empties the canvas. Vite bundles the fitted models and recordings from `assets/avatar` relative to the module. No host asset copy or gameplay scene change is needed.
+Load `createActorPreview` from `@aerobeat/web-renderer/avatar-preview` when opening the editor. Pass a redraw callback that accepts the rendered canvas. Call `update(appearance, mode)` with the SDK appearance and `flow` or `boxing`, `tick(performance.now())` each frame, `rotate(delta)` in radians on drag, and `destroy()` on close. `tick` renders only when the pose, angle or appearance changed (idle animation at 15 fps) and never while the page is hidden; the callback receives a stable 2D snapshot. `destroy()` destroys the second PlayCanvas app, releases its WebGL context with `WEBGL_lose_context` and empties the canvas. Vite bundles the fitted models and body-specific authored motion loops from `assets/avatar` relative to the module. No host asset copy or gameplay scene change is needed.
 
 ## Public API
 

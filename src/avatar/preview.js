@@ -2,7 +2,7 @@
 import * as pc from 'playcanvas';
 import { GhostActor } from './ghost-actor.js';
 
-// The idle recording is 30 fps; the menu preview steps it at 15 fps.
+// Authored clips are 30 fps; keep the menu's 15 fps render budget.
 const IDLE_FRAMES_PER_MS = 0.015;
 
 function createPreviewApp(canvas) {
@@ -45,7 +45,7 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
       props.push(`${side}-${mode === 'flow' ? 'saber' : 'glove'}`);
       if (value.pads) props.push(`${side}-pad`);
     }
-    const [base, layers, gear, recording] = await Promise.all([art(value.helmet ? 'boxing-meshy-001' : 'meshy-001'), Promise.all(garments.map(g => art(`${g}-meshy-001`))), Promise.all(props.map(art)), load(`recording-xr-${mode}.json`)]);
+    const [base, layers, gear, clip] = await Promise.all([art(value.helmet ? 'boxing-meshy-001' : 'meshy-001'), Promise.all(garments.map(g => art(`${g}-meshy-001`))), Promise.all(props.map(art)), load(`motion-${style}-${mode}.json`)]);
     if (token !== generation) return;
     actor?.destroy(); actor = null;
     const next = new GhostActor();
@@ -61,8 +61,13 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
     actor = next; frames = null;
     await next.body.mapsReady;
     if (token !== generation) return;
-    // Matched head and wrist poses at the seam of each 30 fps recording.
-    frames = mode === 'flow' ? recording.frames.slice(25, 355) : recording.frames.slice(24, 341);
+    // The clip drives all joints, including the planted feet. No tracked-hand solver.
+    next.mode = mode;
+    next.body.setHandMode(mode);
+    next.body.setPropMode(mode);
+    for (const wrist of next.wrists) wrist.enabled = false;
+    next.root.enabled = true;
+    frames = clip;
     start = performance.now(); last = -1; dirty = true;
     tick(start);
   }
@@ -72,10 +77,11 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
     const i = reducedMotion.matches ? 0 : Math.floor((now - start) * IDLE_FRAMES_PER_MS) * 2 % frames.length;
     if (i === last && !dirty) return;
     last = i; dirty = false;
-    const { frame, songMs } = frames[i];
     const style = ({ dots:'particles', wireframe:'mesh' })[appearance.effect] ?? 'textured';
     if (actor.style !== style) actor.setStyle(style);
-    actor.setFrame(app, app.root, { ...frame, opacity: 1 }); actor.setEffectTime(songMs);
+    actor.body.setRetarget({ ...frames[i], scale: 1 });
+    actor.body.update([], 1);
+    actor.body.setEffectTime(i * 1000 / 30);
     // The renderer's mesh style supplies cyan shading, not line topology.
     const topology = style === 'mesh' ? pc.RENDERSTYLE_WIREFRAME : pc.RENDERSTYLE_SOLID;
     for (const part of actor.body.instances) {
@@ -85,7 +91,7 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
     const body = actor.body, layered = actor.layered;
     body.propInstances.forEach((part, index) => {
       if (style === 'particles') {
-        part.visible = layered.props[index].modes.includes(frame.mode);
+        part.visible = layered.props[index].modes.includes(actor.mode);
         part.setParameter('uTextured', 1);
         part.setParameter('uParticles', 0);
       } else {

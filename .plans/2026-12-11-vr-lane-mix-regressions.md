@@ -2,6 +2,10 @@
 
 ## Current decision and next real check
 
+**Dec 20 5:31 AM ET — 39d parked by Coordinator at 5:10 AM ET.** Keep `tus4o` on `review/c19-tus4o` until Derrick decides on 0.90× through the Coordinator. No integration or Latest Premium journeys. If the factor changes, recheck scoring before authorized pickup.
+
+Both requested driver fixes already landed through 467. Flat readiness (191/192) `nxpj2` landed as `aed57e5c`; Latest `85efea75` passed 242/242 flat per 467. Emulated Quest pause (268/269) `nkes3` landed as `87d71b1f` after 299/299. Both Beads remain in progress only for steward closure. No repeat run needed.
+
 **Dec 20 5:07 AM ET — 39c `tus4o` ready for review, not promotion.** C19 pushed Assembly `b2e07d15` on `review/c19-tus4o` with Renderer `7f557cc`. Spark-D passed both updated geometry tests, including the rear wall crossing at 17 seconds (15–17 second fixture). Local game `integration-CYXcmyqp.js` used a different 16–18 second chart. In `.c19-video/webcam-1797759818981/entry.json` all three objects were absent at 3.904 seconds and present at 4.620 seconds. Front depth −68.282 matches travel from −69 at 4.5 seconds. The clipped wall rear was −69.5, ahead of the track end at −70.
 
 C19 inspected `entry.png` and `approach.png`. Fresh foreground QA (read-only retry after interruption, no prior child listed) checked the captures, converted chart, updated test and stereo video frame. Earlier arrows partly cover the distant group at entry; the note, bomb and wall are distinct on approach. No visible video obstruction or geometry defect. Exact onset and wall exit are source checks, not browser captures. VR captures show notes only.

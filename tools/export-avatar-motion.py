@@ -23,12 +23,20 @@ def boxing(rig):
     bones = rig.data.bones
     sys.path.insert(0, str(Path.cwd()))
     poses = import_module('avatar-studies')
-    strikes = [('jab-drive', 'jab', 'jab'), ('drive', 'cross', 'cross'), ('arc', 'hook', 'through')]
-    bar = 2 * len(strikes) + 4
+    moves = [
+        [(-1,'guard'),(-.68,'guard'),(-.26,'jab-drive'),(0,'jab'),(.09,'jab'),(.39,'jab-drive'),(.86,'guard'),(1,'guard')],
+        [(-1,'guard'),(-.75,'load'),(-.27,'drive'),(0,'cross'),(.14,'cross'),(.27,'cross'),(.78,'return'),(1,'guard')],
+        [(-1,'guard'),(-.75,'load'),(-.27,'arc'),(0,'hook'),(.14,'through'),(.27,'hook'),(.78,'return'),(1,'guard')],
+        [(-1,'guard'),(-.4,'lead-dip'),(0,'lead-upper'),(.13,'lead-upper'),(1,'guard')],
+        [(-1,'guard'),(-.4,'rear-dip'),(0,'rear-upper'),(.13,'rear-upper'),(1,'guard')],
+        [(-1,'guard'),(-.13,'squat'),(.13,'squat'),(1,'guard')],
+        [(-1,'guard'),(-.4,'weave-rear'),(0,'weave-under'),(.4,'weave-lead'),(1,'guard')],
+    ]
+    bar = 2 * len(moves) + 4
     scale = bones['Neck'].head_local.z / 2.88
     keys = {}
     for m in (1, -1):
-        for name in ('guard','load','jab-drive','jab','drive','cross','arc','hook','through','return'):
+        for name in sorted({key for move in moves for _,key in move}):
             _, q = poses.study(rig, True, name, m)
             keys[m,name] = q, poses.shift, poses.STUDIES[name][-1]
     for frame in range(bar * FPS):
@@ -38,12 +46,10 @@ def boxing(rig):
         start_key, end_key = keys[1,'guard'], keys[-1,'guard']
         mix = ease((switch - .32) / 1.58)
         strike = int(beat % bar / 2) - 1
-        if 0 <= strike < len(strikes):
-            drive, hit, finish = strikes[strike]
+        active = 0 <= strike < len(moves)
+        if active:
+            phases = moves[strike]
             t = beat % bar - (3 + 2*strike)
-            phases = [(-1,'guard'),(-.75,'load'),(-.27,drive),(0,hit),(.14,finish),(.27,hit),(.78,'return'),(1,'guard')]
-            if hit == 'jab':
-                phases = [(-1,'guard'),(-.68,'guard'),(-.26,drive),(0,hit),(.09,hit),(.39,drive),(.86,'guard'),(1,'guard')]
             for (a,p),(b,r) in zip(phases,phases[1:]):
                 if a <= t < b:
                     start_key, end_key = keys[m,p], keys[m,r]
@@ -55,7 +61,7 @@ def boxing(rig):
         swivel += (target-swivel)*mix
         weight = -ease(switch/.24) + 2*ease((switch-.80)/.40) - ease((switch-1.76)/.24)
         through = ease(switch/.5) * (1-ease((switch-1.5)/.5))
-        sway = 0 if 0 <= strike < len(strikes) else .068*sin(beat*2*pi)
+        sway = 0 if active else .068*sin(beat*2*pi)
         shift = origin.lerp(dest,mix) + scale*Vector((.16*weight, sway+.17*through, -.065*through))
         hip = bones['Hips'].matrix_local.to_quaternion()
         pelvis = hip @ q['Hips'] @ hip.inverted()

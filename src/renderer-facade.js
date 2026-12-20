@@ -701,12 +701,12 @@ export class AeroPlayCanvasRenderer {
     this.syncXrHud();this.syncXrDevPanel();this.applyXrPerformance(true);resolve();
   }
   /**
-   * Quest performance while presenting: fixed foveated rendering, a steady 72 Hz target and no
+   * Quest performance while presenting: fixed foveated rendering, a 90 Hz request (72 Hz fallback) and no
    * dynamic shadow map (a 2048 PCF map is costly on mobile GPUs and barely visible in VR).
    * Restored on exit, so flat rendering is unchanged.
    * @param {boolean} on
    */
-  applyXrPerformance(on){const xr=this.app?.xr,light=this.xr?.hosted?null:this.shadowLightEntity?.light;try{if(on&&xr){if(xr.fixedFoveation!==null&&xr.fixedFoveation!==undefined)xr.fixedFoveation=1;const rates=xr.supportedFrameRates;if(Array.isArray(rates)&&rates.includes(72))xr.updateTargetFrameRate(72);}}catch{}if(light){if(on){this.xrShadowsWere=light.castShadows;light.castShadows=false;}else if(this.xrShadowsWere!==undefined){light.castShadows=this.xrShadowsWere;this.xrShadowsWere=undefined;}}if(!this.xr?.hosted)this.warmPooledPrograms();}
+  applyXrPerformance(on){const xr=this.app?.xr,light=this.xr?.hosted?null:this.shadowLightEntity?.light;try{if(on&&xr){if(xr.fixedFoveation!==null&&xr.fixedFoveation!==undefined)xr.fixedFoveation=1;const rates=xr.supportedFrameRates;if(rates?.includes(90))xr.updateTargetFrameRate(90);else if(rates?.includes(72))xr.updateTargetFrameRate(72);}}catch{}if(light){if(on){this.xrShadowsWere=light.castShadows;light.castShadows=false;}else if(this.xrShadowsWere!==undefined){light.castShadows=this.xrShadowsWere;this.xrShadowsWere=undefined;}}if(!this.xr?.hosted)this.warmPooledPrograms();}
   /**
    * Move the VR rig (reference-space metres to presentation world units). Optional `hitPlaneDistanceM` (metres from the
    * body centre to the hit plane along facing, finite >= 0) enables the VR track join onto the theme floor (setXrFloor).

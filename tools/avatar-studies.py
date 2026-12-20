@@ -164,8 +164,9 @@ def study(rig, boxing, key, stance=1, sample=None):
                 high = key.endswith('-high')
                 target = head + V((s*.31,.43 if not rear else .36,.055 if high else -.105))*scale
                 pole = V((-s*.12,.14,-1))
-            if key=='return' and rear:
-                target.y += .27*scale
+            if key=='return':
+                # Ease the covering glove back toward guard before the last beat fraction.
+                target.y += (.27 if rear else .15)*scale
         if target is not None:
             mid,end = two_bone(a,b,c,start,target,pole)
         upper,lower = align(b-a,mid-start),align(c-b,end-mid)

@@ -170,8 +170,8 @@ def study(rig, boxing, key, stance=1, sample=None):
                 target = head + V((s*.13,.48,-.05))*scale
                 pole = V((s*.06,.15,-1))
             elif key.startswith('block-'):
-                target = head + V((s*.123,.46 if rear else .54,-.015))*scale
-                pole = V((-s*.23,.05,-1))
+                target = head + V((s*.137,.41 if rear else .46,-.17))*scale
+                pole = V((-s*.18,.05,-1))
             if key=='return':
                 # Ease the covering glove back toward guard before the last beat fraction.
                 target.y += (.27 if rear else .15)*scale

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Right swing · Cell 6</title>
+<style>
+  body{margin:0;background:#081522;color:#f3f8ff;font:1.2rem/1.5 system-ui}
+  main{max-width:32rem;margin:6vh auto;padding:1.4rem}
+  h1{font-size:2rem;margin:.3em 0} strong,small{color:#6de7df}
+  button,a{display:inline-block;background:#6de7df;color:#081522;padding:.8em 1.3em;border:none;font:bold 1.1rem system-ui;border-radius:2em;margin:0 .4em .5em 0;text-decoration:none}
+  [hidden]{display:none}button:disabled{opacity:.45}#status{color:#ffdb88}
+</style>
+<main>
+  <small>QUEST 3 &nbsp; / &nbsp; ONE SWING</small>
+  <h1>Cell 6 → Right</h1>
+  <p>Clear your swing space and secure both wrist straps. Stand facing forward with both controllers in view.</p>
+  <p>In VR, tap the <strong>left trigger</strong> and settle into idle. After the countdown, swing your right hand through 6 toward 7 once, then return to idle.</p>
+  <p id="status" role="status">Recording lasts five seconds. VR closes automatically.</p>
+  <button id="enter">Enter VR</button><a id="download" hidden>Download JSON</a>
+  <p>Head and controller motion stays on this device. Download before leaving this page. Nothing uploads.</p>
+</main>
+<script type="module">
+const enter = document.querySelector('#enter');
+const download = document.querySelector('#download');
+const status = document.querySelector('#status');
+const canvas = document.createElement('canvas');
+const gl = canvas.getContext('webgl2', {xrCompatible:true, alpha:false});
+if (!navigator.xr || !gl) {
+  enter.disabled = true;
+  status.textContent = 'Open this HTTPS page in Quest Browser with WebXR enabled.';
+}
+
+// Draw a stationary guide and small grip markers using the actual projection of each eye.
+function makeGuide() {
+  const panel = document.createElement('canvas');
+  panel.width = 1024; panel.height = 768;
+  const ctx = panel.getContext('2d');
+  const program = gl.createProgram();
+  function shader(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, '#version 300 es\n' + source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(program,s);
+  }
+  shader(gl.VERTEX_SHADER, `
+    uniform mat4 projection, view, model;
+    uniform float marker;
+    out vec2 uv;
+    void main(){
+      vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+      uv = vec2(corner.x,1.-corner.y);
+      vec4 p = view * model * vec4(0.,0.,0.,1.);
+      if(marker > 0.) p.xy += (corner-.5)*.042;
+      else p = view * model * vec4((corner-.5)*vec2(1.6,1.2),0.,1.);
+      gl_Position = projection * p;
+    }`);
+  shader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    in vec2 uv;
+    uniform sampler2D guide;
+    uniform float marker;
+    out vec4 color;
+    void main(){
+      if(marker == 0.) color = texture(guide,uv);
+      else {
+        if(distance(uv,vec2(.5))>.5) discard;
+        color = marker == 1. ? vec4(.45,.75,1.,1.) : vec4(1.,.65,.2,1.);
+      }
+    }`);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const loc = name => gl.getUniformLocation(program,name);
+  const projection = loc('projection'), view = loc('view'), model = loc('model'), marker = loc('marker');
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.clearColor(.025,.055,.09,1);
+  let previous;
+  return (layer, viewer, board, grips, message, recording) => {
+    if (message !== previous) {
+      previous = message;
+      ctx.fillStyle = '#102337'; ctx.fillRect(0,0,1024,768);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = recording ? '#65ffb0' : '#ffffff'; ctx.font = 'bold 46px sans-serif';
+      ctx.fillText(message,512,69,970);
+      ctx.fillStyle = '#ffc368'; ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('RIGHT HAND    •    6 TO 7',512,142);
+      for (let i=0;i<12;i++) {
+        const x = 182 + (i%4)*220, y = 277 + Math.floor(i/4)*150;
+        ctx.fillStyle = i===6 ? '#ffc368' : '#203d58'; ctx.fillRect(x-105,y-70,210,140);
+        ctx.fillStyle = i===6 ? '#102337' : i===7 ? '#ffc368' : '#99b2c7';
+        ctx.font = i===6 ? 'bold 66px sans-serif' : '46px sans-serif';
+        ctx.fillText(i===6 ? '6 →' : String(i),x,y);
+      }
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,panel);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    for (const eye of viewer.views) {
+      const v = layer.getViewport(eye);
+      gl.viewport(v.x,v.y,v.width,v.height);
+      gl.uniformMatrix4fv(projection,false,eye.projectionMatrix);
+      gl.uniformMatrix4fv(view,false,eye.transform.inverse.matrix);
+      [board,...grips].forEach((transform,i) => {
+        if (!transform) return;
+        gl.uniformMatrix4fv(model,false,transform.matrix);
+        gl.uniform1f(marker,i);
+        gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      });
+    }
+  };
+}
+
+function pose(value) {
+  if (!value) return null;
+  const {position:p,orientation:q} = value.transform;
+  return {position:[p.x,p.y,p.z], quaternion:[q.x,q.y,q.z,q.w], emulatedPosition:value.emulatedPosition};
+}
+function guideAt(head) {
+  const {position:p,matrix:m} = head;
+  const yaw = Math.atan2(m[8],m[10]);
+  return new XRRigidTransform({x:p.x-1.35*Math.sin(yaw),y:p.y-.25,z:p.z-1.35*Math.cos(yaw)},
+    {x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)});
+}
+function save(take) {
+  if (download.href) URL.revokeObjectURL(download.href);
+  download.href = URL.createObjectURL(new Blob([JSON.stringify(take)],{type:'application/json'}));
+  download.download = `R6-right-${Date.now()}.json`;
+  download.hidden = false;
+  const gaps = take.frames.filter(f => !f.head || !f.left || !f.right || f.left.emulatedPosition || f.right.emulatedPosition || f.head.emulatedPosition).length;
+  status.textContent = `${take.frames.length} frames. ` + (gaps ? `${gaps} with tracking gaps. Try again for a clean take.` : 'Download this take before recording again.');
+}
+let draw;
+enter.onclick = async () => {
+  enter.disabled = true;
+  let session, finished = false, error;
+  const take = {version:1,hand:'right',cell:6,direction:'right',space:'local-floor',units:'meters',
+    rotation:'xyzw',time:'XR animation timestamp in ms',controllers:'gripSpace',frames:[]};
+  try {
+    session = await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});
+    session.addEventListener('end',() => {
+      enter.disabled = false;
+      enter.textContent = 'Try again';
+      if (finished) save(take);
+      else status.textContent = error || 'Capture stopped. Try again.';
+    },{once:true});
+    const space = await session.requestReferenceSpace('local-floor');
+    await gl.makeXRCompatible();
+    draw ??= makeGuide();
+    const layer = new XRWebGLLayer(session,gl,{depth:false,antialias:false});
+    session.updateRenderState({baseLayer:layer});
+    let board, ready = false, armed = false, start = null;
+    session.addEventListener('selectstart',e => {
+      if (ready && e.inputSource.handedness==='left') armed = true;
+    });
+    const abort = reason => { error = reason; session.end(); };
+    space.addEventListener('reset',() => abort('View recentered. Please try again.'));
+    session.addEventListener('visibilitychange',() => {
+      if (armed && session.visibilityState !== 'visible') abort('Tracking interrupted. Please try again.');
+    });
+    function frame(t,xr) {
+      try {
+        const viewer = xr.getViewerPose(space);
+        const controllers = ['left','right'].map(side => {
+          const source = Array.from(session.inputSources).find(s => s.handedness===side && s.gripSpace && !s.hand);
+          const grip = source && xr.getPose(source.gripSpace,space);
+          return {source,grip};
+        });
+        ready = !!viewer && controllers.every(c => c.grip && !c.grip.emulatedPosition);
+        if (viewer && !board) board = guideAt(viewer.transform);
+        if (armed && start===null && ready) {
+          start = t+3000;
+          board = guideAt(viewer.transform);
+          take.guide = pose({transform:board});
+          take.profiles = controllers.map(c => Array.from(c.source.profiles));
+        }
+        const elapsed = start===null ? null : t-start;
+        let message = ready ? 'Tap left trigger to start' : 'Bring both controllers into view';
+        if (elapsed!==null && elapsed<0) message = `Ready in ${Math.ceil(-elapsed/1000)}`;
+        if (elapsed!==null && elapsed>=0) {
+          if (elapsed>=5000) {
+            finished = take.frames.length>0;
+            session.end(); return;
+          }
+          const [left,right] = controllers.map(c => pose(c.grip));
+          const rays = controllers.map(c => c.source ? pose(xr.getPose(c.source.targetRaySpace,space)) : null);
+          take.frames.push({t,head:pose(viewer),left,right,rays});
+          message = `Recording • ${Math.ceil((5000-elapsed)/1000)} s`;
+        }
+        if (viewer) draw(layer,viewer,board,controllers.map(c => c.grip?.transform),message,take.frames.length>0);
+        session.requestAnimationFrame(frame);
+      } catch (e) { abort(e.message); }
+    }
+    session.requestAnimationFrame(frame);
+  } catch (e) {
+    error = e.message;
+    if (session) await session.end();
+    enter.disabled = false;
+    status.textContent = `Could not start VR: ${error}`;
+  }
+};
+</script>
+</html>

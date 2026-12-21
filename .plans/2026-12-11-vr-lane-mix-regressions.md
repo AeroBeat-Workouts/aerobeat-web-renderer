@@ -2,7 +2,11 @@
 
 ## Current decision and next real check
 
-**Dec 20 8:10 PM ET — 39d remains parked.** The steward confirmed the Coordinator’s hold on Early Spawn (`tus4o` #2039). Keep `review/c19-tus4o` separate until Derrick decides on 0.90× through the Coordinator. If the factor changes, recheck scoring before authorized pickup. Latest Premium journeys require separate authorization.
+**Dec 21 4:20 PM ET — 39f awaiting browser access.** Both review branches are pushed: Assembly `a0fba58a`, Renderer `d1b134a`. The shared score helper now scales the combined percentage once and supplies Preview’s score line. On Spark-D, focused tests passed 156/156 including flat and XR hover models. The broader run passed 249/299; the same 50 host test names failed on unchanged `d201efb9`. This does not establish identical causes. The local exported-source build produced `integration-GRFqFl36.js`; no installed claim. QA helper returned `compare-vr.cjs`. Flat and stereo comparisons are prepared, but the first 180-second lock wait expired before the browser started. Coordinator asked for a window. Capture off/on views and obtain fresh review before handoff.
+
+**Dec 21 4:07 PM ET — 39d resumed.** The Coordinator relayed Derrick’s request and approved Early Spawn (`tus4o` #2039) at 0.90× with a one-line Preview hover. c19 will rebase both `review/c19-tus4o` branches on Latest. 39e: test the hover, multiplier and note, bomb and wall clearance ahead of signs and video; refresh the README. 39f: capture matched off/on flat and IWER left/right views and obtain fresh review. 39g: send tested commits to 81cf for publication after unfreeze. Verify Latest within approved scope; no account or deployment authority implied.
+
+81cf requested Assembly `d201efb9`, Renderer `764f2316`, UI `3d3f73c` (cleared, not yet installed). QA helper `c5be436e-7a6f-4e6f-b7cd-9ec6ef751193` verified running to adapt the stereo comparison capture. c19 runs the build and captures on Spark-D CPU under the Coordinator’s claim. Guest Preview plus authored gameplay is authorized; no purchases.
 
 The steward closed both driver Beads at 7:26 PM ET after integration through 467. Flat readiness (`nxpj2` #2020, `aed57e5c`) went from 191/192 to 242/242. Emulated Quest pause (`nkes3` #2018, `87d71b1f`) went from 268/269 to 299/299. No repeat run needed.
 

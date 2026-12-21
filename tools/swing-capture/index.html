@@ -2,112 +2,144 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Right swing · Cell 6</title>
+<title>Flow · One swing</title>
 <style>
-  body{margin:0;background:#081522;color:#f3f8ff;font:1.2rem/1.5 system-ui}
-  main{max-width:32rem;margin:6vh auto;padding:1.4rem}
+  body{margin:0;background:#081522;color:#f3f8ff;font:1.15rem/1.45 system-ui}
+  main{max-width:32rem;margin:3vh auto;padding:1.4rem}
   h1{font-size:2rem;margin:.3em 0} strong,small{color:#6de7df}
+  label{display:inline-grid;margin-right:.4em}select{font:inherit;padding:.35em;border-radius:.4em}
   button,a{display:inline-block;background:#6de7df;color:#081522;padding:.8em 1.3em;border:none;font:bold 1.1rem system-ui;border-radius:2em;margin:0 .4em .5em 0;text-decoration:none}
   [hidden]{display:none}button:disabled{opacity:.45}#status{color:#ffdb88}
 </style>
 <main>
   <small>QUEST 3 &nbsp; / &nbsp; ONE SWING</small>
-  <h1>Cell 6 → Right</h1>
+  <h1>Flow recorder</h1>
+  <label>Hand<select id="hand"><option>right</option><option>left</option></select></label>
+  <label>Cell<select id="cell"></select></label>
+  <label>Note<select id="direction"></select></label>
   <p>Clear your swing space and secure both wrist straps. Stand facing forward with both controllers in view.</p>
-  <p>In VR, tap the <strong>left trigger</strong> and settle into idle. After the countdown, swing your right hand through 6 toward 7 once, then return to idle.</p>
+  <p>In VR, tap the <strong>left trigger</strong> and settle into idle. When the countdown turns green, cut through the note once with the matching saber, then return to idle.</p>
   <p id="status" role="status">Recording lasts five seconds. VR closes automatically.</p>
-  <button id="enter">Enter VR</button><a id="download" hidden>Download JSON</a>
-  <p>Head and controller motion stays on this device. Download before leaving this page. Nothing uploads.</p>
+  <button id="enter" disabled>Enter VR</button><a id="download" hidden>Download JSON</a>
+  <p>Motion stays on this device. Download before leaving or retrying. Nothing uploads.</p>
 </main>
 <script type="module">
 const enter = document.querySelector('#enter');
 const download = document.querySelector('#download');
 const status = document.querySelector('#status');
-const canvas = document.createElement('canvas');
-const gl = canvas.getContext('webgl2', {xrCompatible:true, alpha:false});
-if (!navigator.xr || !gl) {
-  enter.disabled = true;
-  status.textContent = 'Open this HTTPS page in Quest Browser with WebXR enabled.';
+const hand = document.querySelector('#hand'), cell = document.querySelector('#cell'), direction = document.querySelector('#direction');
+const angles = {right:-90,'down-right':-135,down:180,'down-left':135,left:90,'up-left':45,up:0,'up-right':-45,dot:0};
+for (let i=0;i<12;i++) cell.add(new Option(String(i),String(i)));
+cell.value = '6';
+for (const name of Object.keys(angles)) direction.add(new Option(name,name));
+const gl = document.createElement('canvas').getContext('webgl2',{xrCompatible:true,alpha:false});
+const colors = {left:[.2,.72,1],right:[1,.55,.12]};
+
+// Only the three gameplay 0.0.13 meshes: identity nodes, indexed triangles, packed float positions and normals.
+async function load(name) {
+  const response = await fetch(`./${name}.glb`);
+  if (!response.ok) throw Error(name);
+  const bytes = await response.arrayBuffer();
+  const size = new DataView(bytes).getUint32(12,true);
+  const asset = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,size)));
+  function bind(index,slot) {
+    const a = asset.accessors[index], v = asset.bufferViews[a.bufferView];
+    const target = slot===undefined ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER;
+    gl.bindBuffer(target,gl.createBuffer());
+    gl.bufferData(target,new Uint8Array(bytes,28+size+(v.byteOffset||0),v.byteLength),gl.STATIC_DRAW);
+    if (slot!==undefined) {
+      gl.enableVertexAttribArray(slot);
+      gl.vertexAttribPointer(slot,3,a.componentType,false,0,a.byteOffset||0);
+    }
+    return a;
+  }
+  const parts = asset.meshes.flatMap(mesh => mesh.primitives.map(p => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    bind(p.attributes.POSITION,0); bind(p.attributes.NORMAL,1);
+    const indices = bind(p.indices);
+    const mat = asset.materials[p.material];
+    const color = ['mat/saber_blade','mat/tint_base'].includes(mat.name) ? null : mat.pbrMetallicRoughness.baseColorFactor.slice(0,3);
+    return {vao,indices,color};
+  }));
+  gl.bindVertexArray(null);
+  return parts;
 }
 
-// Draw a stationary guide and small grip markers using the actual projection of each eye.
-function makeGuide() {
+function makeScene(saber,arrow,dot) {
   const panel = document.createElement('canvas');
-  panel.width = 1024; panel.height = 768;
+  panel.width = 1024; panel.height = 160;
   const ctx = panel.getContext('2d');
   const program = gl.createProgram();
-  function shader(type, source) {
+  function shader(type,source) {
     const s = gl.createShader(type);
-    gl.shaderSource(s, '#version 300 es\n' + source);
-    gl.compileShader(s);
+    gl.shaderSource(s,'#version 300 es\n'+source); gl.compileShader(s);
     if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
     gl.attachShader(program,s);
   }
   shader(gl.VERTEX_SHADER, `
+    layout(location=0) in vec3 position;
+    layout(location=1) in vec3 normal;
     uniform mat4 projection, view, model;
-    uniform float marker;
+    uniform bool banner;
     out vec2 uv;
+    out float light;
     void main(){
       vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
       uv = vec2(corner.x,1.-corner.y);
-      vec4 p = view * model * vec4(0.,0.,0.,1.);
-      if(marker > 0.) p.xy += (corner-.5)*.042;
-      else p = view * model * vec4((corner-.5)*vec2(1.6,1.2),0.,1.);
-      gl_Position = projection * p;
+      vec3 p = banner ? vec3((corner-.5)*vec2(1.28,.2),0.) : position;
+      light = .72+.28*max(0.,dot(normalize(mat3(model)*normal),normalize(vec3(.3,.8,.6))));
+      gl_Position = projection * view * model * vec4(p,1.);
     }`);
   shader(gl.FRAGMENT_SHADER, `
     precision highp float;
     in vec2 uv;
+    in float light;
     uniform sampler2D guide;
-    uniform float marker;
+    uniform bool banner;
+    uniform vec3 tint;
     out vec4 color;
-    void main(){
-      if(marker == 0.) color = texture(guide,uv);
-      else {
-        if(distance(uv,vec2(.5))>.5) discard;
-        color = marker == 1. ? vec4(.45,.75,1.,1.) : vec4(1.,.65,.2,1.);
-      }
-    }`);
+    void main(){ color = banner ? texture(guide,uv) : vec4(tint*light,1.); }`);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const loc = name => gl.getUniformLocation(program,name);
-  const projection = loc('projection'), view = loc('view'), model = loc('model'), marker = loc('marker');
+  const projection = loc('projection'), view = loc('view'), model = loc('model'), banner = loc('banner'), tint = loc('tint');
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  gl.clearColor(.025,.055,.09,1);
+  gl.enable(gl.DEPTH_TEST); gl.clearColor(.025,.055,.09,1);
+  function mesh(parts,matrix,side) {
+    gl.uniformMatrix4fv(model,false,matrix.toFloat32Array());
+    for (const {vao,indices,color} of parts) {
+      gl.bindVertexArray(vao); gl.uniform3fv(tint,color||colors[side]);
+      gl.drawElements(gl.TRIANGLES,indices.count,indices.componentType,indices.byteOffset||0);
+    }
+  }
   let previous;
-  return (layer, viewer, board, grips, message, recording) => {
-    if (message !== previous) {
-      previous = message;
-      ctx.fillStyle = '#102337'; ctx.fillRect(0,0,1024,768);
+  return (layer,viewer,scene,blades,message,recording,take) => {
+    const label = `${take.hand.toUpperCase()} HAND   •   ${take.cell}   •   ${take.direction.toUpperCase()}`;
+    if (message+label !== previous) {
+      previous = message+label;
+      ctx.fillStyle = '#102337'; ctx.fillRect(0,0,1024,160);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = recording ? '#65ffb0' : '#ffffff'; ctx.font = 'bold 46px sans-serif';
-      ctx.fillText(message,512,69,970);
-      ctx.fillStyle = '#ffc368'; ctx.font = 'bold 34px sans-serif';
-      ctx.fillText('RIGHT HAND    •    6 TO 7',512,142);
-      for (let i=0;i<12;i++) {
-        const x = 182 + (i%4)*220, y = 277 + Math.floor(i/4)*150;
-        ctx.fillStyle = i===6 ? '#ffc368' : '#203d58'; ctx.fillRect(x-105,y-70,210,140);
-        ctx.fillStyle = i===6 ? '#102337' : i===7 ? '#ffc368' : '#99b2c7';
-        ctx.font = i===6 ? 'bold 66px sans-serif' : '46px sans-serif';
-        ctx.fillText(i===6 ? '6 →' : String(i),x,y);
-      }
+      ctx.fillStyle = recording ? '#65ffb0' : '#ffffff'; ctx.font = 'bold 56px sans-serif';
+      ctx.fillText(message,512,52,970);
+      ctx.fillStyle = take.hand==='right' ? '#ffac54' : '#60ccff'; ctx.font = 'bold 40px sans-serif';
+      ctx.fillText(label,512,119);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,panel);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for (const eye of viewer.views) {
       const v = layer.getViewport(eye);
       gl.viewport(v.x,v.y,v.width,v.height);
       gl.uniformMatrix4fv(projection,false,eye.projectionMatrix);
       gl.uniformMatrix4fv(view,false,eye.transform.inverse.matrix);
-      [board,...grips].forEach((transform,i) => {
-        if (!transform) return;
-        gl.uniformMatrix4fv(model,false,transform.matrix);
-        gl.uniform1f(marker,i);
-        gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-      });
+      gl.bindVertexArray(null); gl.uniform1i(banner,1);
+      gl.uniformMatrix4fv(model,false,scene.banner.toFloat32Array());
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      gl.uniform1i(banner,0);
+      mesh(take.direction==='dot'?dot:arrow,scene.note,take.hand);
+      for (const side of ['left','right']) if (blades[side]) mesh(saber,blades[side].model,side);
     }
   };
 }
@@ -117,28 +149,51 @@ function pose(value) {
   const {position:p,orientation:q} = value.transform;
   return {position:[p.x,p.y,p.z], quaternion:[q.x,q.y,q.z,q.w], emulatedPosition:value.emulatedPosition};
 }
-function guideAt(head) {
+// xr-equipment-source + renderer-facade: opposite Y turns cancel; XR halves the cross-section.
+function blade(grip) {
+  if (!grip) return null;
+  const matrix = new DOMMatrix(grip.transform.matrix);
+  const point = z => {
+    const {x,y,z:depth} = matrix.transformPoint({z});
+    return {...pose(grip),position:[x,y,depth]};
+  };
+  const scale = 1/(.75-.09), halfHilt = .09*scale;
+  return {model:matrix.translate(0,0,halfHilt).scale(scale/2,scale/2,scale),
+    poses:{root:point(halfHilt),base:point(-halfHilt),tip:point(-1)}};
+}
+// Flow's head-only calibration (no T pose). Freeze on entry so looking at a note never moves it.
+function guideAt(head,take) {
   const {position:p,matrix:m} = head;
   const yaw = Math.atan2(m[8],m[10]);
-  return new XRRigidTransform({x:p.x-1.35*Math.sin(yaw),y:p.y-.25,z:p.z-1.35*Math.cos(yaw)},
-    {x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)});
+  const body = new DOMMatrix().translate(p.x,Math.max(.6,p.y-.25),p.z).rotate(0,yaw*180/Math.PI,0);
+  const target = body.translate((take.cell%4-1.5)*.6,(1-Math.floor(take.cell/4))*.6,-.9);
+  take.guide = {position:[target.m41,target.m42,target.m43],quaternion:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],rotationZDeg:angles[take.direction]};
+  return {note:target.rotate(angles[take.direction]).scale(.6),banner:body.translate(0,take.cell<4?-.12:.98,-1.65)};
 }
 function save(take) {
-  if (download.href) URL.revokeObjectURL(download.href);
   download.href = URL.createObjectURL(new Blob([JSON.stringify(take)],{type:'application/json'}));
-  download.download = `R6-right-${Date.now()}.json`;
+  download.download = `${take.hand[0].toUpperCase()}${take.cell}-${take.direction}-${Date.now()}.json`;
   download.hidden = false;
   const gaps = take.frames.filter(f => !f.head || !f.left || !f.right || f.left.emulatedPosition || f.right.emulatedPosition || f.head.emulatedPosition).length;
   status.textContent = `${take.frames.length} frames. ` + (gaps ? `${gaps} with tracking gaps. Try again for a clean take.` : 'Download this take before recording again.');
 }
 let draw;
+if (!navigator.xr || !gl) status.textContent = 'Open this HTTPS page in Quest Browser with WebXR enabled.';
+else {
+  try {
+    draw = makeScene(...await Promise.all(['flow-saber-v1','rounded-outline-v1','outlined-circle-v1'].map(load)));
+    enter.disabled = false;
+  } catch (e) { status.textContent = `Could not load Flow models. Reload to retry. ${e.message}`; }
+}
 enter.onclick = async () => {
   enter.disabled = true;
   let session, finished = false, error;
-  const take = {version:1,hand:'right',cell:6,direction:'right',space:'local-floor',units:'meters',
+  const take = {version:2,hand:hand.value,cell:Number(cell.value),direction:direction.value,space:'local-floor',units:'meters',
     rotation:'xyzw',time:'XR animation timestamp in ms',controllers:'gripSpace',frames:[]};
   try {
     session = await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});
+    if (download.href) URL.revokeObjectURL(download.href);
+    download.hidden = true;
     session.addEventListener('end',() => {
       enter.disabled = false;
       enter.textContent = 'Try again';
@@ -147,10 +202,9 @@ enter.onclick = async () => {
     },{once:true});
     const space = await session.requestReferenceSpace('local-floor');
     await gl.makeXRCompatible();
-    draw ??= makeGuide();
-    const layer = new XRWebGLLayer(session,gl,{depth:false,antialias:false});
+    const layer = new XRWebGLLayer(session,gl,{depth:true,antialias:false});
     session.updateRenderState({baseLayer:layer});
-    let board, ready = false, armed = false, start = null;
+    let scene, ready = false, armed = false, start = null;
     session.addEventListener('selectstart',e => {
       if (ready && e.inputSource.handedness==='left') armed = true;
     });
@@ -167,12 +221,11 @@ enter.onclick = async () => {
           const grip = source && xr.getPose(source.gripSpace,space);
           return {source,grip};
         });
+        const blades = {left:blade(controllers[0].grip),right:blade(controllers[1].grip)};
         ready = !!viewer && controllers.every(c => c.grip && !c.grip.emulatedPosition);
-        if (viewer && !board) board = guideAt(viewer.transform);
+        if (viewer && !scene) scene = guideAt(viewer.transform,take);
         if (armed && start===null && ready) {
           start = t+3000;
-          board = guideAt(viewer.transform);
-          take.guide = pose({transform:board});
           take.profiles = controllers.map(c => Array.from(c.source.profiles));
         }
         const elapsed = start===null ? null : t-start;
@@ -185,10 +238,11 @@ enter.onclick = async () => {
           }
           const [left,right] = controllers.map(c => pose(c.grip));
           const rays = controllers.map(c => c.source ? pose(xr.getPose(c.source.targetRaySpace,space)) : null);
-          take.frames.push({t,head:pose(viewer),left,right,rays});
+          const sabers = {left:blades.left?.poses??null,right:blades.right?.poses??null};
+          take.frames.push({t,head:pose(viewer),left,right,rays,sabers});
           message = `Recording • ${Math.ceil((5000-elapsed)/1000)} s`;
         }
-        if (viewer) draw(layer,viewer,board,controllers.map(c => c.grip?.transform),message,take.frames.length>0);
+        if (viewer) draw(layer,viewer,scene,blades,message,take.frames.length>0,take);
         session.requestAnimationFrame(frame);
       } catch (e) { abort(e.message); }
     }

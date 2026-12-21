@@ -74,7 +74,7 @@ def track(obj, frames, key):
 
 def build(path, style, profile_dir, output):
     take = json.loads(Path(path).read_text())
-    if (take['version'],take['hand'],take['cell'],take['direction'],take['controllers'],take['space']) != (1,'right',6,'right','gripSpace','local-floor'):
+    if take['version'] not in (1,2) or (take['hand'],take['cell'],take['direction'],take['controllers'],take['space']) != ('right',6,'right','gripSpace','local-floor'):
         raise ValueError('Expected a local-floor R6 right swing')
     frames = take['frames']
     if len(frames)<2 or any(b['t']<=a['t'] for a,b in zip(frames,frames[1:])):

@@ -147,13 +147,36 @@ try{
  const videoPlacement={...xr,video:media};
  const videoMaterial={opacity:1,update(){},destroy(){}};
  component.video={plane,material:videoMaterial,frame:-1,texture:{getSource(){return this.source;},setSource(source){this.source=source;},destroy(){}}};
- for(const height of [1080,1920,2560]){
-  media.videoHeight=height;
+ // mgrl6: every source fits one 8.4 x 4.725 (16:9) frame at its own aspect ratio; 21:9 letterboxes, 4:3 and portrait pillarbox.
+ for(const [w,h,fits] of [[1920,1080,'both'],[854,480,'width'],[640,480,'height'],[1114,480,'width'],[2560,1080,'width'],[1160,480,'width'],[1080,1920,'height']]){
+  media.videoWidth=w;media.videoHeight=h;
   component.update(empty,900,-56,videoPlacement);
   assert.deepEqual(root.position,modePosition,'video uses the switch anchor even without cues');
-  assert.equal(plane.scale[2],8.4*height/1920);
-  assert.equal(plane.position[1]-plane.scale[2]/2,-4.2,'taller video grows upward');
+  const [sx,,sz]=plane.scale;
+  assert.ok(Math.abs(sx/sz-w/h)<1e-9,`${w}x${h}: quad keeps the source aspect ratio (no stretch)`);
+  assert.ok(sx<=8.4+1e-9&&sz<=4.725+1e-9,`${w}x${h}: quad stays inside the 16:9 video frame`);
+  if(fits!=='height')assert.ok(Math.abs(sx-8.4)<1e-9,`${w}x${h}: wide source fills the frame width (letterbox)`);
+  if(fits!=='width')assert.ok(Math.abs(sz-4.725)<1e-9,`${w}x${h}: tall source fills the frame height (pillarbox)`);
+  assert.equal(plane.position[0],0,'centred on the sign');
+  assert.ok(Math.abs(plane.position[1]-sz/2+4.2)<1e-9,'video sits on the sign lower rim');
   assert.equal(component.ink.enabled,false);
+ }
+ media.videoWidth=1920;media.videoHeight=1080;
+ // 8d2nh: with video frame callbacks, upload once per presented frame, not once per XR frame; cancel on release.
+ {
+  const uploads=[],pending=new Map(),cancelled=[];let next=1;
+  const vfc={videoWidth:1114,videoHeight:480,currentTime:5,getVideoPlaybackQuality(){return {totalVideoFrames:999};},
+   requestVideoFrameCallback(cb){pending.set(next,cb);return next++;},cancelVideoFrameCallback(id){cancelled.push(id);pending.delete(id);}};
+  const present=n=>{const [[id,cb]]=pending;pending.delete(id);cb(0,{presentedFrames:n});};
+  const saved=component.video;
+  component.video={plane,material:videoMaterial,frame:-1,media:null,presented:0,callback:null,texture:{source:null,getSource(){return this.source;},setSource(s){this.source=s;uploads.push(s);},destroy(){}}};
+  const tick=()=>component.update(empty,900,-56,{...xr,video:vfc});
+  tick();assert.equal(uploads.length,1,'first frame uploads');assert.equal(pending.size,1,'one callback pending');
+  tick();tick();assert.equal(uploads.length,1,'XR frames without a new video frame do not re-upload');
+  present(1);tick();tick();assert.equal(uploads.length,2,'a presented frame uploads exactly once');
+  present(2);tick();assert.equal(uploads.length,3);assert.equal(pending.size,1,'callback re-armed after each frame');
+  const id=[...pending.keys()][0];component.releaseVideo();assert.deepEqual(cancelled,[id],'release cancels the pending callback');
+  component.video=saved;
  }
  component.update(prepared,1075,-56,videoPlacement);
  assert.equal(component.material.opacity,.5);assert.equal(videoMaterial.opacity,.5);

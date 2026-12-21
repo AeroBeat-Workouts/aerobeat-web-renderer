@@ -31,6 +31,13 @@ def boxing(rig):
         [(-1,'guard'),(-.4,'rear-dip'),(0,'rear-upper'),(.13,'rear-upper'),(1,'guard')],
         [(-1,'guard'),(-.13,'squat'),(.13,'squat'),(1,'guard')],
         [(-1,'guard'),(-.4,'weave-rear'),(0,'weave-under'),(.4,'weave-lead'),(1,'guard')],
+        [(-1,'guard'),(-.75,'lead-load'),(-.27,'lead-arc'),(0,'lead-hook'),(.14,'lead-through'),(.27,'lead-hook'),(.58,'lead-arc'),(1,'guard')],
+        [(-1,'guard'),(-.36,'jab-drive'),(0,'jab-body'),(.09,'jab-body'),(.45,'jab-drive'),(1,'guard')],
+        [(-1,'guard'),(-.75,'load'),(-.35,'drive'),(0,'cross-body'),(.14,'cross-body'),(.78,'return'),(1,'guard')],
+        [(-1,'guard'),(-.75,'lead-load'),(-.35,'lead-arc'),(0,'lead-body-hook'),(.14,'lead-body-hook'),(.58,'lead-arc'),(1,'guard')],
+        [(-1,'guard'),(-.75,'load'),(-.35,'arc'),(0,'rear-body-hook'),(.14,'rear-body-hook'),(.78,'return'),(1,'guard')],
+        [(-1,'guard'),(0,'lead-knee'),(.13,'lead-knee'),(1,'guard')],
+        [(-1,'guard'),(0,'rear-knee'),(.13,'rear-knee'),(1,'guard')],
     ]
     bar = 2 * len(moves) + 4
     scale = bones['Neck'].head_local.z / 2.88
@@ -59,7 +66,9 @@ def boxing(rig):
         right, dest, target = end_key
         q = {k: left[k].slerp(right[k], mix) for k in left}
         # Local joint arcs otherwise pull the covering glove away from the cheek.
-        if active and p != r and (p.endswith(('-dip','-upper')) or r.endswith(('-dip','-upper'))):
+        # The body hook's borrowed arc and return also have different cover depths.
+        if active and (any(key == 'rear-body-hook' for _,key in phases) or
+                       (p != r and (p.endswith(('-dip','-upper')) or r.endswith(('-dip','-upper'))))):
             cover = m if (r if p == 'guard' else p).startswith('lead-') else -m
             side = 'Right' if cover > 0 else 'Left'
             body = tuple(x+(y-x)*mix for x,y in zip(poses.STUDIES[p], poses.STUDIES[r]))
@@ -79,7 +88,13 @@ def boxing(rig):
             start = pivot + shift + pelvis @ (a-pivot)
             u = ease((switch-(.20 if s == 1 else 1.20))/.60)
             rear = 1-u if s>0 else u
+            # The airborne leg follows the authored folded knee, not the floor.
+            if active and ('rear-knee' if rear else 'lead-knee') in (p,r):
+                continue
             turn = swivel*rear
+            if active and any(key.startswith('lead-') and key.endswith(('load','arc','hook','through')) for key in (p,r)):
+                # Guard pivots on the rear toe; lead hooks pivot on the front.
+                turn = (1-mix)*start_key[2]*(rear if p=='guard' else 1-rear) + mix*target*(rear if r=='guard' else 1-rear)
             angle = -s*(.12+.48*rear)
             flat = Quaternion(reels.Z,angle+s*turn)
             foot = flat @ Quaternion(reels.X,-.65*turn)

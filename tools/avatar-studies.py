@@ -85,31 +85,36 @@ def forward_idle(rig):
     return STUDIES['ready'], ((.46,y,2.32),(-.46,y,2.32),(0,-26),(0,-26),.14,.14)
 
 
-R6_STILLS = ('r6-entry', 'r6-center', 'r6-exit')
+R6_STILLS = ('r6-start', 'r6-windup', 'r6-strike', 'r6-through', 'r6-return')
 
 
 def r6_still(rig, key):
     # Keep the fist center on the forearm line. The hand bones point away
     # from the hilt center in the bind pose, differently for each hand.
+    if key == 'r6-return':
+        return forward_idle(rig)
     i = R6_STILLS.index(key)
     female = 'female' in rig.name
-    if female:
-        depth, roll = ((.75, -11), (.820, 34), (.51, 68))[i]
-        bend, flex = -17.547, -12.915
-        off_angles = (-18.147, -16.055)
-    else:
-        depth, roll = ((.60, -11), (.486, 36), (.36, 68))[i]
-        bend, flex = -19.516, -9.563
-        off_angles = (-23.298, -13.644)
-    # Cock the wrist in the windup, then let the blade roll out past the hand.
-    cock = (5, 0, -5)[i]
-    right = (roll, bend + cock, flex - cock)
-    left = ((11, -14, -4)[i], *off_angles)
-    hip, yaw = ((.23, .56), (.11, .26), (-.12, -.28))[i]
-    body = (0, 0, .09, hip, yaw, -.06, 0, 0)
-    strike = ((.02, depth, 2.65), (.44, depth, 2.27), (.90, depth, 2.57))[i]
-    cover = (-.56, (.26, .36, .51)[i] + (.1 if female else 0), 2.36)
-    return body, (strike, cover, right, left, .6, .2)
+    bend, flex = (-17.547, -12.915) if female else (-19.516, -9.563)
+    off_angles = (-18.147, -16.055) if female else (-23.298, -13.644)
+    right = (36 if i == 0 else -1, bend + (5, 2, -5, -10)[i], flex)
+    left = ((6, 0, -15, -9)[i], *off_angles)
+    yaw = (.70, .48, .16, -.32)[i]
+    body = (0, 0, .09, .43*yaw, yaw, -.06, 0, 0)
+    start = (-.31, .52 if female else .44, 2.64)
+    cover = (-.61, (.21, .26, .35, .53)[i] + (.1 if female else 0), 2.30)
+    return body, (start, cover, right, left, .6, .24)
+
+
+def level_sweep(rig, key, start, upper, lower):
+    # Bearings clockwise from forward. Keep a soft elbow at full reach,
+    # with the hilt leading the blade through the shoulder-height target.
+    strike = 30 if 'female' in rig.name else 35
+    heading, half_bend = {'r6-windup': (24, 26), 'r6-strike': (strike, 4.5),
+                          'r6-through': (77, 15.5)}[key]
+    mid = start + Quaternion(Z, -math.radians(heading + half_bend)) @ Y * upper
+    end = mid + Quaternion(Z, -math.radians(heading - half_bend)) @ Y * lower
+    return mid, end
 
 
 def study(rig, boxing, key, stance=1, sample=None):
@@ -177,7 +182,12 @@ def study(rig, boxing, key, stance=1, sample=None):
         turn(prefix+'Shoulder',Quaternion(Z,yaw+s*reach) @ Quaternion(Y,s*drop))
         start = transforms[prefix+'Shoulder'] @ a
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
-        if not boxing:
+        if s > 0 and key in ('r6-windup', 'r6-strike', 'r6-through'):
+            mid,end = level_sweep(rig, key, start, (b-a).length, (c-b).length)
+            target = None
+        elif not boxing:
+            if s > 0 and key == 'r6-start':
+                pole.y = .29
             target = V(grips[int(s<0)])*scale
             if len(grips) > 4:
                 pole.x = s*grips[4+int(s<0)]

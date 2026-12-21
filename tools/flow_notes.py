@@ -37,20 +37,53 @@ def pose(note,offset):
     vertical_roll = 18*max(0,height-.2) if dx == 0 else 0
     angles = (39+29*across-17*low+vertical_roll,-22-6*low)
     off = (53,-16)
-    return body, (target,support,angles,off) if side>0 else (support,target,off,angles)
+    pole = .46
+    if direction and dx and not dz:
+        # Bring the elbow in as the forearm rolls. Keep the tip outside the
+        # hand even on the return cut; reversing the grip would cross blades.
+        pole = -.16-.28*height-(.09-.12*height)*across
+        angles = (80-8*low,-22)
+    elif direction and dx and cell < 4:
+        angles = (82 if side*dx*dz > 0 else -18,-22)
+        if side*dx*dz > 0:
+            pole -= .16*across
+    return body, ((target,support,angles,off,pole,.46) if side>0 else
+                  (support,target,off,angles,.46,pole))
 
 
-# Two consecutive beats, each with a left and right note at the same start.
-DOUBLES = (((1,2,'up'),(-1,1,'up')), ((1,10,'down'),(-1,9,'down')))
+# Each beat contains two simultaneous notes, right then left.
+DOUBLES = (
+    ((1,2,'up'),(-1,1,'up')), ((1,10,'down'),(-1,9,'down')),
+    ((1,6,'right'),(-1,5,'left')), ((1,6,'left'),(-1,5,'right')),
+    ((1,2,'right'),(-1,1,'right')), ((1,10,'left'),(-1,9,'left')),
+    ((1,2,'up-right'),(-1,1,'up-left')), ((1,10,'down-left'),(-1,9,'down-right')),
+    ((1,2,'up-right'),(-1,9,'down-left')), ((1,10,'down'),(-1,1,'up')),
+)
 
 
 def double_pose(notes,offset):
-    body,(right,_,roll_r,_) = pose(notes[0],offset)
-    _,(_,left,_,roll_l) = pose(notes[1],offset)
-    # Symmetric stroke: use the common leg drive and pitch, not one arm's yaw.
-    shift,y,dip,_,_,pitch,_,_ = body
-    return (0,y,dip,0,0,pitch,0,0), ((right[0]+shift,*right[1:]),
-                                      (left[0]-shift,*left[1:]),roll_r,roll_l)
+    # Adjacent horizontal lanes leave only .02 between hands at full travel.
+    if CUT[notes[0][2]][0]:
+        offset *= .36 if notes[0][2] in ('left','right') else .51
+    r,(right,_,roll_r,_,pole_r,_) = pose(notes[0],offset)
+    l,(_,left,_,roll_l,_,pole_l) = pose(notes[1],offset)
+    if notes[0][2] in ('left','right'):
+        pole_r = -.16-.28*(right[2]-r[2]-2.39)/.98-.18*offset*CUT[notes[0][2]][0]
+        pole_l = -.16-.28*(left[2]-l[2]-2.39)/.98+.18*offset*CUT[notes[1][2]][0]
+    if notes[0][2] == 'up-right':
+        pole_r = .46-.29*offset
+        if notes[1][2] == 'up-left':
+            pole_l = pole_r
+    if notes[0][2] == 'down' and notes[1][2] == 'up':
+        roll_l = (roll_l[0]+18*offset,roll_l[1])
+    # A low inward finish otherwise sends both tips through the midline.
+    if notes[0][2] == 'down-left' and notes[1][2] == 'down-right':
+        roll_r = roll_l = (55-20*offset,-25)
+    # Share the legs and pitch, compensating each wrist for its own dip.
+    y,dip,pitch = ((r[i]+l[i])/2 for i in (1,2,5))
+    return (0,y,dip,0,0,pitch,0,0), ((right[0]+r[0],right[1],right[2]-r[2]+dip),
+                                      (left[0]-l[0],left[1],left[2]-l[2]+dip),
+                                      roll_r,roll_l,pole_r,pole_l)
 
 
 if __name__ == '__main__':
@@ -112,7 +145,7 @@ if __name__ == '__main__':
                                 print(label,'tip',*tip,file=bp.log)
                         assert not trees[0].overlap(trees[1]),key
                         if '--check-only' not in sys.argv:
-                            views = ('back','quarter') if doubles else ('back',)
+                            views = ('back','front','side','quarter')
                             bp.render(str(out/key),layers,delta,512,views,False,6.1)
                             for obj in list(bp.bpy.context.scene.objects):
                                 if obj.type in ('LIGHT','CAMERA'):

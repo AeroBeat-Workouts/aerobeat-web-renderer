@@ -138,6 +138,8 @@ def study(rig, boxing, key, stance=1, sample=None):
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
         if not boxing:
             target = V(grips[int(s<0)])*scale
+            if len(grips) > 4:
+                pole.x = s*grips[4+int(s<0)]
         elif hooking:
             # Keep the elbow behind the fist; bend the knees for body shots.
             sweep = s*{'arc':-.66,'hook':-.32,'through':.16}[key.split('-')[-1]]

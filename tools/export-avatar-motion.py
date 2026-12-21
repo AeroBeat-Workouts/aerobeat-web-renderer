@@ -38,6 +38,8 @@ def boxing(rig):
         [(-1,'guard'),(-.75,'load'),(-.35,'arc'),(0,'rear-body-hook'),(.14,'rear-body-hook'),(.78,'return'),(1,'guard')],
         [(-1,'guard'),(0,'lead-knee'),(.13,'lead-knee'),(1,'guard')],
         [(-1,'guard'),(0,'rear-knee'),(.13,'rear-knee'),(1,'guard')],
+        *[ [(-1,'guard'),(-.27,block),(.27,block),(1,'guard')]
+           for block in ('block-high','block-mid','block-low') ],
     ]
     bar = 2 * len(moves) + 4
     scale = bones['Neck'].head_local.z / 2.88

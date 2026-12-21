@@ -81,6 +81,10 @@ def study(rig, boxing, key, stance=1, sample=None):
     bones = rig.data.bones
     rest = {b.name:b.head_local for b in bones}
     scale = rest['Neck'].z / 2.88
+    if key == 'forward-idle' and sample is None:
+        # Keep both elbows bent despite the rigs' different reach.
+        y = .63 if 'female' in rig.name else .53
+        sample = STUDIES['ready'], ((.46,y,2.32),(-.46,y,2.32),(0,-26),(0,-26),.14,.14)
     body, grips = sample or (STUDIES[key], FLOW.get(key))
     x,y,dip,hip,yaw,pitch,tilt,pivot = body
     x,hip,yaw,tilt = (v*stance for v in (x,hip,yaw,tilt))
@@ -131,9 +135,10 @@ def study(rig, boxing, key, stance=1, sample=None):
         jab = not rear and key.startswith('jab')
         raised = attacking or jab
         drop = -.075 if raised else (.185 if boxing else .04)
+        reach = .21
         if key.startswith('block-'):
-            drop = .24
-        turn(prefix+'Shoulder',Quaternion(Z,yaw+s*.21) @ Quaternion(Y,s*drop))
+            drop, reach = .24, .55
+        turn(prefix+'Shoulder',Quaternion(Z,yaw+s*reach) @ Quaternion(Y,s*drop))
         start = transforms[prefix+'Shoulder'] @ a
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
         if not boxing:
@@ -165,8 +170,8 @@ def study(rig, boxing, key, stance=1, sample=None):
                 target = head + V((s*.13,.48,-.05))*scale
                 pole = V((s*.06,.15,-1))
             elif key.startswith('block-'):
-                target = head + V((s*.29,.33 if rear else .43,-.07))*scale
-                pole = V((-s*.14,.05,-1))
+                target = head + V((s*.123,.46 if rear else .54,-.015))*scale
+                pole = V((-s*.23,.05,-1))
             if key=='return':
                 # Ease the covering glove back toward guard before the last beat fraction.
                 target.y += (.27 if rear else .15)*scale
@@ -199,7 +204,7 @@ if __name__ == '__main__':
     with open('studies/check.log','w') as bp.log:
         for style in ('male','female'):
             for key in sys.argv[sys.argv.index('--')+1:] or STUDIES:
-                mode = 'flow' if key in FLOW else 'boxing'
+                mode = 'flow' if key in FLOW or key == 'forward-idle' else 'boxing'
                 layers,delta = bp.load(style,mode,key)
                 roots = set()
                 for obj in layers.values():

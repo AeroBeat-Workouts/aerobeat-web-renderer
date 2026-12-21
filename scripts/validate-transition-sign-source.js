@@ -9,7 +9,8 @@ import vm from 'node:vm';
 import * as pc from 'playcanvas';
 import { createAeroPlayCanvasRenderer } from '../src/index.js';
 import { createTransitionCueTimeline } from '../src/transition-cue-model.js';
-import { TransitionSignComponent } from '../src/transition-sign-component.js';
+import { TransitionSignComponent, videoPanelPlacement } from '../src/transition-sign-component.js';
+import { VIDEO_PANEL, videoPanelLayout } from '@aerobeat/web-ui/video-panel';
 import { saberPath,gloveSource,footPaths,arrowSource,transitionLabels,transitionPalettes } from '../src/transition-sign-art.js';
 // Keep the old module surfaces exact; do not expose the leaf's extra frame/draw API.
 assert.deepEqual(Object.keys(compatibilityArt).sort(),['paintTransitionSign','transitionLabels','transitionPalettes','saberPath','gloveSource','footPaths','arrowSource'].sort());
@@ -142,27 +143,39 @@ try{
  }
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  const empty=createTransitionCueTimeline([]);
- const plane={setLocalPosition(...p){this.position=p;},setLocalScale(...s){this.scale=s;},destroy(){}};
- const media={videoWidth:1920,videoHeight:1080,currentTime:1};
- const videoPlacement={...xr,video:media};
- const videoMaterial={opacity:1,update(){},destroy(){}};
- component.video={plane,material:videoMaterial,frame:-1,texture:{getSource(){return this.source;},setSource(source){this.source=source;},destroy(){}}};
- for(const height of [1080,1920,2560]){
-  media.videoHeight=height;
-  component.update(empty,900,-56,videoPlacement);
-  assert.deepEqual(root.position,modePosition,'video uses the switch anchor even without cues');
-  assert.equal(plane.scale[2],8.4*height/1920);
-  assert.equal(plane.position[1]-plane.scale[2]/2,-4.2,'taller video grows upward');
-  assert.equal(component.ink.enabled,false);
- }
- component.update(prepared,1075,-56,videoPlacement);
- assert.equal(component.material.opacity,.5);assert.equal(videoMaterial.opacity,.5);
- component.update(prepared,1150,-56,videoPlacement);
- assert.equal(component.frameMaterial.opacity,1);assert.equal(plane.enabled,false);
- component.update(empty,1225,-56,videoPlacement);
- assert.equal(plane.enabled,true);assert.equal(videoMaterial.opacity,.5);
- component.update(empty,1300,-56,videoPlacement);
- assert.equal(videoMaterial.opacity,1);
+  const plane={setLocalPosition(...p){this.position=p;},setLocalScale(...s){this.scale=s;},destroy(){}};
+  const media={videoWidth:1920,videoHeight:1080,currentTime:1};
+  const videoPlacement={...xr,video:media};
+  const params={},videoMaterial={setParameter(key,value){params[key]=value;},update(){},destroy(){}};
+  // Theme already painted; aspect/alpha unset so production computes the letterbox and fade.
+  component.video={plane,material:videoMaterial,panel:{destroy(){}},canvas:{},frame:-1,theme:'aqua',aspect:0,alpha:-1,texture:{getSource(){return this.source;},setSource(source){this.source=source;},destroy(){}}};
+  const box=videoPanelPlacement();
+  assert.equal(box.width,8.4,'panel keeps the old video width');
+  assert.ok(Math.abs(box.height/box.width-VIDEO_PANEL.height/VIDEO_PANEL.width)<1e-12,'panel world aspect equals the common panel design aspect');
+  for(const [width,height] of [[1920,1080],[1080,1920],[1440,1080],[2560,1080]]){
+   media.videoWidth=width;media.videoHeight=height;
+   component.update(empty,900,-56,videoPlacement);
+   assert.deepEqual(root.position,modePosition,'video panel uses the switch anchor even without cues');
+   assert.deepEqual(plane.scale,[8.4,1,box.height],'panel size is fixed; the video never resizes it');
+   assert.ok(Math.abs(plane.position[1]-plane.scale[2]/2+4.2)<1e-12,'panel bottom stays on the sign bottom at the far track');
+   assert.equal(plane.position[0],0);
+   const expected=videoPanelLayout(width,height);
+   assert.deepEqual(params.uContent,[expected.content.x,expected.content.y,expected.content.width,expected.content.height]);
+   assert.deepEqual(params.uVideoRect,[expected.video.x,expected.video.y,expected.video.width,expected.video.height]);
+   assert.ok(Math.abs(params.uVideoRect[2]/params.uVideoRect[3]-width/height)<1e-9,`${width}x${height}: source aspect kept`);
+   assert.equal(component.ink.enabled,false);
+  }
+  assert.deepEqual([params.uSize,params.uRadius,params.uContentRadius],[undefined,undefined,undefined],'static uniforms are set once at creation');
+  media.videoWidth=1920;media.videoHeight=1080;
+  component.update(prepared,1075,-56,videoPlacement);
+  assert.equal(component.material.opacity,.5);assert.equal(params.uAlpha,.5);
+  assert.equal(params.uTime,1.075,'seasonal twinkle follows the song clock');
+  component.update(prepared,1150,-56,videoPlacement);
+  assert.equal(component.frameMaterial.opacity,1);assert.equal(plane.enabled,false);
+  component.update(empty,1225,-56,videoPlacement);
+  assert.equal(plane.enabled,true);assert.equal(params.uAlpha,.5);
+  component.update(empty,1300,-56,videoPlacement);
+  assert.equal(params.uAlpha,1);
  component.hide();assert.equal(component.video,null);
  for(const label of ['3','2','1']){
   component.update(empty,0,-56,{farZ:-72,surfaceY:-2,countdown:{label,progress:(3-Number(label))/3}});

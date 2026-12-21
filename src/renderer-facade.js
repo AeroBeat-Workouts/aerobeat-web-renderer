@@ -1485,13 +1485,15 @@ export class AeroPlayCanvasRenderer {
       // render/link error. The host may update/render XR immediately afterwards.
       const draw=(entity,base,state,prepareOnly=false)=>{
         if(entity.enabled&&entity!==this.shadowFloorEntity)return;
-        const enabled=entity.enabled;
+        // Save each node's own flag, not the hierarchy-effective getter: a parked hosted world (root disabled)
+        // reads false for every child, and restoring that turned the shadow receiver off for good (ircyr).
+        const ownEnabled=(node)=>Boolean(Reflect.get(node,"_enabled")),enabled=ownEnabled(entity);
         const meshes=entity.findComponents("render").flatMap((component)=>component.meshInstances);
         if(!meshes.length)return;
         const records=this.assetMaterials.get(entity)??[],materialsBefore=records.map((record)=>record.meshInstance.material);
         const transform={position:entity.getLocalPosition().clone(),rotation:entity.getLocalRotation().clone(),scale:entity.getLocalScale().clone()},renderTarget=device.getRenderTarget();
         const saved=[],parents=[];
-        for(let parent=entity.parent;parent&&parent!==this.gameplayRoot;parent=parent.parent){parents.push({parent,enabled:parent.enabled});}
+        for(let parent=entity.parent;parent&&parent!==this.gameplayRoot;parent=parent.parent){parents.push({parent,enabled:ownEnabled(parent)});}
         try{
           for(const {parent} of parents)parent.enabled=true;
           if(base)for(const record of records)record.meshInstance.material=record.material;

@@ -117,7 +117,47 @@ def level_sweep(rig, key, start, upper, lower):
     return mid, end
 
 
-def study(rig, boxing, key, stance=1, sample=None):
+def r6_motion(rig):
+    # Two seconds at 30 fps. Even keys survive the editor's 15 fps sampling.
+    keys = ('r6-return', *R6_STILLS)
+    times = (0, 16, 26, 30, 36, 54)
+    poses = []
+    for key in keys:
+        tr, _ = study(rig, False, key)
+        body, grips = r6_still(rig, key)
+        arm = tr['RightArm'] @ rig.data.bones['RightArm'].head_local
+        # Use the forearm segment before the offset wrist joint rotates.
+        elbow, wrist = (tr['RightForeArm'] @ rig.data.bones[n].head_local
+                        for n in ('RightForeArm', 'RightHand'))
+        axis = (wrist-elbow).normalized()
+        poses.append((body, grips, grip_frame(axis, arm-elbow), axis.angle(elbow-arm)))
+    for t in range(60):
+        if t >= times[-1]:
+            yield study(rig, False, 'r6-return')
+            continue
+        i = next(j for j in range(len(times)-1) if t < times[j+1])
+        u = (t-times[i])/(times[i+1]-times[i])
+        # Ease into and out of the cut without stopping at contact.
+        start_speed = (0, 0, .65, 1.4, 0)[i]
+        end_speed = (0, .65, 1.4, 0, 0)[i]
+        w = u*u*(3-2*u) + u*(1-u)*((1-u)*start_speed-u*end_speed)
+        a, g, q, angle = poses[i]
+        b, h, r, target = poses[i+1]
+        def mix(x, y):
+            return tuple(v+(z-v)*w for v,z in zip(x,y))
+        grips = [mix(g[j],h[j]) for j in (0,1)]
+        grips.extend(mix((*g[j],0)[:3], (*h[j],0)[:3]) for j in (2,3))
+        grips.extend(mix(g[4:], h[4:]))
+        frame = q.slerp(r,w)
+        if i == 1:
+            # Bring the tip forward before rolling flat to clear the left saber.
+            arc = math.sin(math.pi*u)**2
+            frame = Quaternion(Z,-.8*arc) @ Quaternion(X,-.6*arc) @ frame
+        plane = frame, angle+(target-angle)*w
+        yield study(rig, False, 'r6-motion', sample=(mix(a,b),grips), sweep=plane)
+
+
+def study(rig, boxing, key, stance=1, sample=None, sweep=None):
     global shift
     bones = rig.data.bones
     rest = {b.name:b.head_local for b in bones}
@@ -182,7 +222,12 @@ def study(rig, boxing, key, stance=1, sample=None):
         turn(prefix+'Shoulder',Quaternion(Z,yaw+s*reach) @ Quaternion(Y,s*drop))
         start = transforms[prefix+'Shoulder'] @ a
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
-        if s > 0 and key in ('r6-windup', 'r6-strike', 'r6-through'):
+        if s > 0 and sweep is not None:
+            plane, angle = sweep
+            mid = start + plane @ Quaternion(Z,-angle) @ X * (b-a).length
+            end = mid + plane @ X * (c-b).length
+            target = None
+        elif s > 0 and key in ('r6-windup', 'r6-strike', 'r6-through'):
             mid,end = level_sweep(rig, key, start, (b-a).length, (c-b).length)
             target = None
         elif not boxing:

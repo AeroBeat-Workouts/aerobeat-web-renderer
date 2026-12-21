@@ -92,17 +92,24 @@ def r6_still(rig, key):
     # Keep the fist center on the forearm line. The hand bones point away
     # from the hilt center in the bind pose, differently for each hand.
     i = R6_STILLS.index(key)
-    t = i - 1
-    if 'female' in rig.name:
-        depth, roll = ((.775, 28), (.820, 34), (.775, 41))[i]
-        right, left = (roll, -17.547, -12.915), (-14, -18.147, -16.055)
-        off_depth = .46
+    female = 'female' in rig.name
+    if female:
+        depth, roll = ((.75, -11), (.820, 34), (.51, 68))[i]
+        bend, flex = -17.547, -12.915
+        off_angles = (-18.147, -16.055)
     else:
-        depth, roll = ((.567, 28), (.486, 36), (.453, 38))[i]
-        right, left = (roll, -19.516, -9.563), (-14, -23.298, -13.644)
-        off_depth = .36
-    body = (0, 0, .09, .11-.05*t, .26-.14*t, -.06, 0, 0)
-    return body, ((.44+.14*t, depth, 2.27), (-.56, off_depth, 2.36), right, left, .6, .2)
+        depth, roll = ((.60, -11), (.486, 36), (.36, 68))[i]
+        bend, flex = -19.516, -9.563
+        off_angles = (-23.298, -13.644)
+    # Cock the wrist in the windup, then let the blade roll out past the hand.
+    cock = (5, 0, -5)[i]
+    right = (roll, bend + cock, flex - cock)
+    left = ((11, -14, -4)[i], *off_angles)
+    hip, yaw = ((.23, .56), (.11, .26), (-.12, -.28))[i]
+    body = (0, 0, .09, hip, yaw, -.06, 0, 0)
+    strike = ((.02, depth, 2.65), (.44, depth, 2.27), (.90, depth, 2.57))[i]
+    cover = (-.56, (.26, .36, .51)[i] + (.1 if female else 0), 2.36)
+    return body, (strike, cover, right, left, .6, .2)
 
 
 def study(rig, boxing, key, stance=1, sample=None):

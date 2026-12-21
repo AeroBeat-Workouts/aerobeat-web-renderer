@@ -33,10 +33,10 @@ STUDIES = {
     'lead-upper': (.05,.085,.235,-.59,-1.02,-.09,.025,.05),
     'rear-dip': (.145,-.095,.45,-.49,-.77,-.22,.125,.05),
     'rear-upper': (-.145,.145,.245,.28,.53,-.08,-.05,.73),
-    'lead-high': (-.11,.035,.35,-.49,-.86,-.24,-.13,.09),
-    'rear-high': (.09,-.015,.35,.03,.26,-.24,.13,.45),
-    'lead-low': (-.14,.04,.43,-.49,-.78,-.19,-.22,.1),
-    'rear-low': (.135,-.03,.43,.055,.26,-.19,.22,.5),
+    # Reference A: same cheek cover, change row through the legs.
+    'block-high': (.035,-.04,.18,-.39,-.24,-.14,.025,.08),
+    'block-mid': (.035,-.04,.43,-.39,-.24,-.14,.025,.08),
+    'block-low': (.035,-.04,.68,-.39,-.24,-.14,.025,.08),
     'squat': (.035,-.04,.68,-.39,-.60,-.14,.025,.08),
     'weave-rear': (.25,-.09,.415,-.43,-.66,-.15,.085,.08),
     'weave-under': (.025,-.04,.57,-.39,-.60,-.14,0,.08),
@@ -131,6 +131,8 @@ def study(rig, boxing, key, stance=1, sample=None):
         jab = not rear and key.startswith('jab')
         raised = attacking or jab
         drop = -.075 if raised else (.185 if boxing else .04)
+        if key.startswith('block-'):
+            drop = .24
         turn(prefix+'Shoulder',Quaternion(Z,yaw+s*.21) @ Quaternion(Y,s*drop))
         start = transforms[prefix+'Shoulder'] @ a
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
@@ -160,10 +162,9 @@ def study(rig, boxing, key, stance=1, sample=None):
             elif working and key.endswith('-upper'):
                 target = head + V((s*.13,.48,-.05))*scale
                 pole = V((s*.06,.15,-1))
-            elif key.endswith(('-high','-low')):
-                high = key.endswith('-high')
-                target = head + V((s*.31,.43 if not rear else .36,.055 if high else -.105))*scale
-                pole = V((-s*.12,.14,-1))
+            elif key.startswith('block-'):
+                target = head + V((s*.29,.33 if rear else .43,-.07))*scale
+                pole = V((-s*.14,.05,-1))
             if key=='return':
                 # Ease the covering glove back toward guard before the last beat fraction.
                 target.y += (.27 if rear else .15)*scale

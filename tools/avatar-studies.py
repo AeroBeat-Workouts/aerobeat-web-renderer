@@ -85,6 +85,26 @@ def forward_idle(rig):
     return STUDIES['ready'], ((.46,y,2.32),(-.46,y,2.32),(0,-26),(0,-26),.14,.14)
 
 
+R6_STILLS = ('r6-entry', 'r6-center', 'r6-exit')
+
+
+def r6_still(rig, key):
+    # Keep the fist center on the forearm line. The hand bones point away
+    # from the hilt center in the bind pose, differently for each hand.
+    i = R6_STILLS.index(key)
+    t = i - 1
+    if 'female' in rig.name:
+        depth, roll = ((.775, 28), (.820, 34), (.775, 41))[i]
+        right, left = (roll, -17.547, -12.915), (-14, -18.147, -16.055)
+        off_depth = .46
+    else:
+        depth, roll = ((.567, 28), (.486, 36), (.453, 38))[i]
+        right, left = (roll, -19.516, -9.563), (-14, -23.298, -13.644)
+        off_depth = .36
+    body = (0, 0, .09, .11-.05*t, .26-.14*t, -.06, 0, 0)
+    return body, ((.44+.14*t, depth, 2.27), (-.56, off_depth, 2.36), right, left, .6, .2)
+
+
 def study(rig, boxing, key, stance=1, sample=None):
     global shift
     bones = rig.data.bones
@@ -92,6 +112,8 @@ def study(rig, boxing, key, stance=1, sample=None):
     scale = rest['Neck'].z / 2.88
     if key == 'forward-idle' and sample is None:
         sample = forward_idle(rig)
+    if key in R6_STILLS and sample is None:
+        sample = r6_still(rig, key)
     body, grips = sample or (STUDIES[key], FLOW.get(key))
     x,y,dip,hip,yaw,pitch,tilt,pivot = body
     x,hip,yaw,tilt = (v*stance for v in (x,hip,yaw,tilt))
@@ -211,7 +233,7 @@ if __name__ == '__main__':
     with open('studies/check.log','w') as bp.log:
         for style in ('male','female'):
             for key in sys.argv[sys.argv.index('--')+1:] or STUDIES:
-                mode = 'flow' if key in FLOW or key == 'forward-idle' else 'boxing'
+                mode = 'flow' if key in FLOW or key in R6_STILLS or key == 'forward-idle' else 'boxing'
                 layers,delta = bp.load(style,mode,key)
                 roots = set()
                 for obj in layers.values():

@@ -188,11 +188,13 @@ def verify_grips(rig, rest, frames):
             wrist = rolled.inverted() @ delta[side+'Hand'] @ bind
             forward = wrist @ poses.X
             bend = degrees(atan2(forward.y,forward.x))
-            # Only deviation is authored. Reject flexion or additional axial spin.
+            flex = s*degrees(atan2(-forward.z, (forward.x**2+forward.y**2)**.5))
+            # Flexion leaves the deviated thumb in the XY plane. Reject extra spin.
             assert (rolled @ poses.X-axis).length < .0001
-            assert (wrist @ poses.Z-poses.Z).length < .0001
-            assert -85 <= roll <= 85 and -35 <= bend <= 20, (roll,bend)
-            checks.append((roll,bend))
+            thumb = wrist @ poses.Y
+            assert abs(thumb.z) < .0001 and thumb.y > 0
+            assert -85 <= roll <= 85 and -35 <= bend <= 20 and -60 <= flex <= 70, (roll,bend,flex)
+            checks.append((roll,bend,flex))
     print('Grip checks',len(checks),'ranges',[(min(v),max(v)) for v in zip(*checks)])
 
 

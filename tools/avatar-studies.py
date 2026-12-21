@@ -67,14 +67,17 @@ def grip_frame(axis, thumb):
 def flow_grip(bind, start, mid, end, s, angles):
     # Neutral is thumb-up when the upper arm hangs and elbow bends forward.
     # Use the measured forearm axis: neither bind is exactly parallel to X.
-    roll, bend = angles
-    if not (-85 <= roll <= 85 and -35 <= bend <= 20):
+    roll, bend, flex = (*angles, 0) if len(angles) == 2 else angles
+    if not (-85 <= roll <= 85 and -35 <= bend <= 20 and -60 <= flex <= 70):
         raise ValueError(angles)
     neutral = grip_frame((end-mid).normalized(), start-mid)
     inverse = grip_frame(bind.normalized(), Y).inverted()
     rolled = neutral @ Quaternion(X,s*math.radians(roll))
-    return (neutral @ inverse, rolled @ inverse,
-            rolled @ Quaternion(Z,math.radians(bend)) @ inverse)
+    hand = rolled @ Quaternion(Z,math.radians(bend))
+    if flex:
+        # Flex toward the palm about the deviated thumb axis.
+        hand = hand @ Quaternion(Y,s*math.radians(flex))
+    return neutral @ inverse, rolled @ inverse, hand @ inverse
 
 def forward_idle(rig):
     # Keep both elbows bent despite the rigs' different reach.

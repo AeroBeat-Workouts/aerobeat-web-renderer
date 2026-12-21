@@ -18,7 +18,22 @@ def pairs():
         yield (1,row*4+2,None),(-1,row*4+1,None)
 
 
-def pose(note,offset):
+def outward(idle,offset,side):
+    # Chest-level preparation, inner note, then the next column out.
+    # Side zero drives both arms on the same beat.
+    long_reach = idle[1][0][1] > .6
+    prep = (.25,.70,5,80,0) if long_reach else (.25,.57,3,70,0)
+    x,y,pole,roll,bend = (prep,(.43,1.14,-.2,85,-22),(1.29,1.14,-.7,85,-35))[offset+1]
+    grips = list(idle[1])
+    for i,s in enumerate((1,-1)):
+        if side in (0,s):
+            grips[i] = (s*x,y,2.61)
+            grips[i+2] = (roll,bend)
+            grips[i+4] = pole
+    return (0,0,.22,0,0,-.1,0,0),tuple(grips)
+
+
+def pose(note,offset,idle=None):
     side,cell,direction = note
     # Athlete-right is +X, up is +Z. Map the grid onto the fitted reach.
     # Dots use a short outward stroke, not a required direction.
@@ -47,6 +62,16 @@ def pose(note,offset):
         angles = (82 if side*dx*dz > 0 else -18,-22)
         if side*dx*dz > 0:
             pole -= .16*across
+    if idle:
+        if note in ((1,6,'right'),(-1,5,'left')):
+            return outward(idle,offset,side)
+        grips = list(idle[1])
+        i = int(side<0)
+        grips[i],grips[i+2],grips[i+4] = target,angles,pole
+        if direction is None and cell >= 8 and offset == -1:
+            # Leave space for the low dot wind-up beside the opposite hilt.
+            grips[1-i] = (-side*.62,*grips[1-i][1:])
+        return body,tuple(grips)
     return body, ((target,support,angles,off,pole,.46) if side>0 else
                   (support,target,off,angles,.46,pole))
 
@@ -94,7 +119,8 @@ if __name__ == '__main__':
     poses = import_module('avatar-studies')
     bp = poses.bp
     doubles = '--doubles' in sys.argv
-    out = Path('doubles' if doubles else 'notes')
+    horizontal = '--horizontal' in sys.argv
+    out = Path('horizontal' if horizontal else 'doubles' if doubles else 'singles')
     out.mkdir(exist_ok=True)
     from mathutils import Matrix
     from mathutils.bvhtree import BVHTree
@@ -116,12 +142,21 @@ if __name__ == '__main__':
                         obj = obj.parent
                     roots[obj] = obj.location.copy()
             scale = rig.data.bones['Neck'].head_local.z/2.88
-            for pair_no,pair in enumerate((DOUBLES,) if doubles else pairs()):
+            idle = poses.forward_idle(rig)
+            beats = ((1,-1,0),) if horizontal else (DOUBLES,) if doubles else pairs()
+            for pair_no,pair in enumerate(beats):
                 for n,beat in enumerate(pair):
-                    side = 1 if doubles else beat[0]
-                    for offset in (-1,0,1):
+                    side = (beat or 1) if horizontal else 1 if doubles else beat[0]
+                    for offset in (-1,0,1,-2) if not doubles else (-1,0,1):
                         key = f'{style}-{pair_no:02}-{n}-{offset+1}'
-                        sample = double_pose(beat,offset) if doubles else pose(beat,offset)
+                        if offset == -2:
+                            if n or pair_no:
+                                continue
+                            key,sample = style+'-idle',idle
+                        elif horizontal:
+                            sample = outward(idle,offset,beat)
+                        else:
+                            sample = double_pose(beat,offset) if doubles else pose(beat,offset,idle)
                         transforms,delta = poses.study(rig,False,key,side,sample)
                         for obj in layers.values():
                             arm = obj.find_armature()

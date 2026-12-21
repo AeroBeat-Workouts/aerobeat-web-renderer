@@ -2,7 +2,9 @@
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
-**Dec 20, 11:56 PM ET — current.** Derrick approved forward idle. 4e22 to lower paired gloves below eyes and widen elbows slightly, show all three heights, rebase Flow singles, and send R6→7, L5→4 and simultaneous horizontal still sequences to bb75. No animation until reviewed.
+**Dec 21, 12:16 AM ET — current.** Guard stills `guard-eyes-mobile` (8e8db4d) sent via bb75; no glove or helmet intersections on either body at any height. Hold blocks. 4e22 to submit `flow-horizontal-mobile` for a separate still decision. Preparation is thumb-up with a bent elbow. The two hilts overlapped at ±.18; ±.25 clears both meshes. Judge the horizontal stroke from slice through overshoot, not from the upright preparation. Reach limits place the wrist inside the outer column while the blade passes through it. Verify that transition in motion only after approval.
+
+**Dec 20, 11:56 PM ET.** Derrick approved forward idle. 4e22 to lower paired gloves below eyes and widen elbows slightly, show all three heights, rebase Flow singles, and send R6→7, L5→4 and simultaneous horizontal still sequences to bb75. No animation until reviewed.
 
 **Dec 20, 11:50 PM ET.** Await Derrick via bb75 for both still decisions before animating blocks or changing swings. In the local Game desktop build of fa722fd, inspected 34 seconds per body in Settings at `/media/derrick/gambit-sdxc/avatar-4e22/oblique-fa722fd/game-desktop`. A: 115 samples, 114 changes, 67 px minimum margin. B: 122 samples, 121 changes, 64 px minimum margin. Body punches, pivot, high knees with a planted supporting foot and raised gloves, and stance changes are visible (A 57–82, B 75–101). Rear angle hides the opposite glove at times; roughly 3–4 samples per second cannot rule out brief cover drift. Check from the front on the complete loop. No final acceptance yet.
 

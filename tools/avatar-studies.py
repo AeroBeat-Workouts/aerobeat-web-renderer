@@ -76,15 +76,19 @@ def flow_grip(bind, start, mid, end, s, angles):
     return (neutral @ inverse, rolled @ inverse,
             rolled @ Quaternion(Z,math.radians(bend)) @ inverse)
 
+def forward_idle(rig):
+    # Keep both elbows bent despite the rigs' different reach.
+    y = .63 if 'female' in rig.name else .53
+    return STUDIES['ready'], ((.46,y,2.32),(-.46,y,2.32),(0,-26),(0,-26),.14,.14)
+
+
 def study(rig, boxing, key, stance=1, sample=None):
     global shift
     bones = rig.data.bones
     rest = {b.name:b.head_local for b in bones}
     scale = rest['Neck'].z / 2.88
     if key == 'forward-idle' and sample is None:
-        # Keep both elbows bent despite the rigs' different reach.
-        y = .63 if 'female' in rig.name else .53
-        sample = STUDIES['ready'], ((.46,y,2.32),(-.46,y,2.32),(0,-26),(0,-26),.14,.14)
+        sample = forward_idle(rig)
     body, grips = sample or (STUDIES[key], FLOW.get(key))
     x,y,dip,hip,yaw,pitch,tilt,pivot = body
     x,hip,yaw,tilt = (v*stance for v in (x,hip,yaw,tilt))

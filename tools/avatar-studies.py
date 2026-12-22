@@ -125,8 +125,15 @@ def level_sweep(rig, key, start, upper, lower):
     return mid, end
 
 
-def r6_motion(rig):
-    # Two seconds at 30 fps. Even keys survive the editor's 15 fps sampling.
+# Prepared to through, in 60 Hz ticks. Hard charts often put the next
+# same-hand hit 250 ms away. Reserve more of that gap on denser runs.
+R6_CUT_TICKS = {'Easy': 20, 'Normal': 17, 'Hard': 15, 'Expert': 13, 'Expert+': 11}
+
+
+def r6_motion(rig, difficulty='Easy', fps=30):
+    # Use the approved 30 Hz curve as the clock. Align contact at 28/30 s
+    # for comparison; pad both ends with idle rather than stretching recovery.
+    cut = R6_CUT_TICKS[difficulty]
     keys = ('r6-return', *R6_STILLS)
     times = (0, 22, 26, 28, 32, 54)
     poses = []
@@ -139,8 +146,9 @@ def r6_motion(rig):
                         for n in ('RightForeArm', 'RightHand'))
         axis = (wrist-elbow).normalized()
         poses.append((body, grips, grip_frame(axis, arm-elbow), axis.angle(elbow-arm)))
-    for t in range(60):
-        if t >= times[-1]:
+    for frame_index in range(2*fps):
+        t = 28 + (frame_index*30 - 28*fps)*20/(fps*cut)
+        if t < 0 or t >= times[-1]:
             yield study(rig, False, 'r6-return')
             continue
         i = next(j for j in range(len(times)-1) if t < times[j+1])

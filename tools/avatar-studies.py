@@ -125,6 +125,40 @@ def level_sweep(rig, key, start, upper, lower):
     return mid, end
 
 
+def flow_weight(body, seconds, amount=1):
+    # Load the left leg first. Sink on each loaded side, rise at center.
+    sway = -math.sin(math.pi*seconds)
+    pose = list(body)
+    pose[0] += .14*sway*amount
+    pose[2] += .045*sway*sway*amount
+    pose[6] -= .035*sway*amount  # Counterbalance so the head travels less.
+    return pose
+
+
+def r6_key(rig, key):
+    tr, _ = study(rig, False, key)
+    body, grips = r6_still(rig, key)
+    arm = tr['RightArm'] @ rig.data.bones['RightArm'].head_local
+    # Use the forearm segment before the offset wrist joint rotates.
+    elbow, wrist = (tr['RightForeArm'] @ rig.data.bones[n].head_local
+                    for n in ('RightForeArm', 'RightHand'))
+    axis = (wrist-elbow).normalized()
+    return body, grips, grip_frame(axis, arm-elbow), axis.angle(elbow-arm)
+
+
+def idle_sample(rig, ready, seconds):
+    # Keep the same shoulder-relative arm plane across the swing boundary.
+    body, grips, frame, angle = ready
+    sample = flow_weight(body, seconds), grips
+    return study(rig, False, 'forward-idle', sample=sample, sweep=(frame, angle))
+
+
+def flow_idle(rig, fps=30):
+    ready = r6_key(rig, 'r6-return')
+    for frame_index in range(2*fps):
+        yield idle_sample(rig, ready, frame_index/fps)
+
+
 # Prepared to through, in 60 Hz ticks. Hard charts often put the next
 # same-hand hit 250 ms away. Reserve more of that gap on denser runs.
 R6_CUT_TICKS = {'Easy': 20, 'Normal': 17, 'Hard': 15, 'Expert': 13, 'Expert+': 11}
@@ -136,20 +170,12 @@ def r6_motion(rig, difficulty='Easy', fps=30):
     cut = R6_CUT_TICKS[difficulty]
     keys = ('r6-return', *R6_STILLS)
     times = (0, 22, 26, 28, 32, 54)
-    poses = []
-    for key in keys:
-        tr, _ = study(rig, False, key)
-        body, grips = r6_still(rig, key)
-        arm = tr['RightArm'] @ rig.data.bones['RightArm'].head_local
-        # Use the forearm segment before the offset wrist joint rotates.
-        elbow, wrist = (tr['RightForeArm'] @ rig.data.bones[n].head_local
-                        for n in ('RightForeArm', 'RightHand'))
-        axis = (wrist-elbow).normalized()
-        poses.append((body, grips, grip_frame(axis, arm-elbow), axis.angle(elbow-arm)))
+    poses = [r6_key(rig, key) for key in keys]
     for frame_index in range(2*fps):
         t = 28 + (frame_index*30 - 28*fps)*20/(fps*cut)
+        seconds = frame_index/fps
         if t < 0 or t >= times[-1]:
-            yield study(rig, False, 'r6-return')
+            yield idle_sample(rig, poses[0], seconds)
             continue
         i = next(j for j in range(len(times)-1) if t < times[j+1])
         u = (t-times[i])/(times[i+1]-times[i])
@@ -171,6 +197,9 @@ def r6_motion(rig, difficulty='Easy', fps=30):
             v = min(1, t/(times[1]-3))
             for j in (0,3,4):
                 body[j] = a[j]+(b[j]-a[j])*v*v*(3-2*v)
+        # Fade the ongoing idle out before preparation and back after through.
+        fade = max(0, 1-min(t, times[-1]-t)/18)
+        body = flow_weight(body, seconds, fade*fade*(3-2*fade))
         plane = frame, angle+(target-angle)*w
         yield study(rig, False, 'r6-motion', sample=(body,grips), sweep=plane)
 

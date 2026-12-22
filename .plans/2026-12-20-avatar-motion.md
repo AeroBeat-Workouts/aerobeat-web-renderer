@@ -2,7 +2,15 @@
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
-**Dec 21, 10:33 PM ET — current (6mp.5).** Lead 4e22 retimed the approved sweep in `tools/avatar-studies.py`. Next: inspect the 60 fps comparisons with a fresh critic, confirm the normal Game editor and portrait controls, then ask bb75 for Derrick’s speed decision. No new sequence yet.
+**Dec 21, 10:42 PM ET — current (6mp.5).** Lead 4e22 implemented the idle and blended transitions in `tools/avatar-studies.py`. Next: finish portrait renders, inspect both bodies with fresh QA and check mobile playback. No sequence extension until speed review.
+
+- Two-second loop. At 0.5 s the athlete loads the left knee, at 1.5 s the right. Hips move ±0.14 rig units and dip 0.045. The head moves ±0.117. Loaded knee flex rises from 58–61° to 69–71°. Feet stay anchored. The idle fades out before the level cut and returns after follow-through.
+- A first pass switched the right arm solver when leaving the swing. Expert+ tip motion spiked to 0.062 A / 0.046 B at the return. Holding the same shoulder-relative plane brought that step down to 0.0017/0.0028. All 12 seams have the same hip step as ordinary idle (0.0073), with no foot movement. All 1,440 posed mesh checks and 2,880 rounded grip checks passed. Every idle pad equals the standalone loop and cuts match `cc50c35` exactly at 60 Hz.
+- Isolated Cookie Game `88e51aa` (30 Hz export, regular Settings → Avatar → Preview). Flow changed 39/40 and 49/50 desktop samples, 116/118 and 124/125 phone samples. Minimum margin 43 internal pixels. These CPU captures confirm ordinary playback, not 60 Hz fidelity or Latest. Product export still provisional.
+
+**Dec 21, 10:35 PM ET (6mp.5).** Derrick requested the approved Flow squat with alternating leg loads, a slight center and knee bob. Lead 4e22 will blend a continuous idle into the five cuts. Check the head, hands, feet, blade clearance and seams, then share both on one page after fresh review.
+
+**Dec 21, 10:33 PM ET (6mp.5).** Lead 4e22 retimed the approved sweep in `tools/avatar-studies.py`. Next: inspect the 60 fps comparisons with a fresh critic, confirm the normal Game editor and portrait controls, then ask bb75 for Derrick’s speed decision. No new sequence yet.
 
 - Research child c3ed73da finished. I reproduced the 10th percentile same-hand gaps from ten local Standard charts (bsgen 1.1 defaults, Numb 110.042 and On My Knees 120.002 beats/min). Sort distinct beats per hand, difference consecutive beats and multiply by 60,000 divided by tempo. Fast gaps: Easy 500–545 ms, Normal 409–500, Hard through Expert+ 250–273. Note jump speeds of 13/15/16/17.5/19 describe approach, not arm speed. These two songs are examples, not the whole catalog.
 - Under 330 ms: Easy 0–1.5%, Normal 0.5–4.2%, Hard 30–42%, Expert 43–53%, Expert+ 48–63%. Proposed prepared-to-through cuts: 20/17/15/13/11 ticks at 60 Hz (333/283/250/217/183 ms). Normal bridges to Hard. Expert and Expert+ reserve 33 and 67 ms of a 250 ms interval for linking hits. Wind-up, core lead, follow-through and return scale together. A full idle reset is for single-swing review only.

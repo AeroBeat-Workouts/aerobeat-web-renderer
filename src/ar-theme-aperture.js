@@ -1,5 +1,6 @@
 // @ts-check
 import * as pc from 'playcanvas';
+import {portalFrame, portalShows} from './ar-theme-portal.js';
 
 // Clip-space vertices use each XR eye's projection (including asymmetric offsets).
 const vertexGLSL = `
@@ -44,13 +45,21 @@ void main() {
  * depth: all subsequent foreground intentionally ignores theme occlusion. No target,
  * camera clear, session, frame loop or environment ownership is acquired.
  * Window coordinates are host world metres, not renderer gameplay world units.
- * @param {{app:pc.AppBase,camera:pc.Entity,layerIndex:number}} options
+ *
+ * Portal visibility (optional `themeLayers`, the host's theme layers that precede the
+ * aperture): while the window is set, theme draws are limited to what each eye can see
+ * through it. Each eye's draws of those layers and of the aperture are scissored to the
+ * window's projected rect, and cullable theme meshes outside every eye's cone through
+ * the rim are culled. Outside the window the mask is already 0 and the AR clear is
+ * transparent, so the image is unchanged; only hidden work is skipped.
+ * @param {{app:pc.AppBase,camera:pc.Entity,layerIndex:number,themeLayers?:pc.Layer[]}} options
  * @returns {{layerId:number,setWindow:(window:null|{centerM:{x:number,y:number,z:number},right:{x:number,y:number,z:number},up:{x:number,y:number,z:number},radiusM:number,featherM:number})=>void,destroy:()=>void}}
  */
-export function createArThemeAperture({app, camera, layerIndex}) {
+export function createArThemeAperture({app, camera, layerIndex, themeLayers = []}) {
     const composition = app?.scene?.layers;
     if (!app?.graphicsDevice || !app.root || !camera?.camera || !composition ||
-        !Number.isInteger(layerIndex) || layerIndex < 0 || layerIndex > composition.layerList.length) {
+        !Number.isInteger(layerIndex) || layerIndex < 0 || layerIndex > composition.layerList.length ||
+        !Array.isArray(themeLayers) || !themeLayers.every(l => l instanceof pc.Layer)) {
         throw new TypeError('ar_aperture_host_invalid');
     }
     const layer = new pc.Layer({name:'Aero AR Theme Aperture', enabled:false,
@@ -79,6 +88,7 @@ export function createArThemeAperture({app, camera, layerIndex}) {
     const disable = () => { layer.enabled = false; };
     const guard = () => { if (layer.enabled && !actualAr()) disable(); };
     app.on('prerender', guard); app.xr?.on('end', disable);
+    const portal = createPortalVisibility({app, camera, aperture:layer, themeLayers});
 
     return Object.freeze({
         layerId:layer.id,
@@ -91,12 +101,14 @@ export function createArThemeAperture({app, camera, layerIndex}) {
             material.setParameter('apertureRight', w.right);
             material.setParameter('apertureUp', w.up);
             material.setParameter('apertureRadii', [w.radiusM, w.featherM]);
+            portal.setWindow(w);
             layer.enabled = true;
         },
         destroy() {
             if (destroyed) return;
             destroyed = true; disable();
             app.off('prerender', guard); app.xr?.off('end', disable);
+            portal.destroy();
             camera.camera.layers = camera.camera.layers.filter(id => id !== layer.id);
             composition.remove(layer); layer.removeMeshInstances([instance]);
             instance.destroy(); material.destroy();
@@ -135,4 +147,70 @@ function validateWindow(value) {
         throw new TypeError('ar_aperture_window_invalid');
     }
     return {centerM,right,up,radiusM:w.radiusM,featherM:w.featherM};
+}
+
+/**
+ * Per-eye portal scissor and cone culling for the theme layers and the aperture.
+ * Computed once per rendered frame, lazily at cull time, from this frame's XR views.
+ * @param {{app:pc.AppBase,camera:pc.Entity,aperture:pc.Layer,themeLayers:pc.Layer[]}} options
+ */
+function createPortalVisibility({app, camera, aperture, themeLayers}) {
+    if (!themeLayers.length) return {setWindow() {}, destroy() {}};
+    const cam = camera.camera.camera, scene = app.scene;
+    // WebGL device: per-draw viewport and scissor setters (not on the GraphicsDevice typing).
+    const device = /** @type {pc.WebglGraphicsDevice} */ (app.graphicsDevice);
+    const scissored = new Set([...themeLayers, aperture]), sphere = new pc.BoundingSphere();
+    /** @type {null|{centerM:number[],right:number[],up:number[],radiusM:number}} */
+    let window = null, computedFrame = -1;
+    /** @type {null|import('./ar-theme-portal.js').PortalFrame} */
+    let frame = null;
+    const active = () => aperture.enabled && window !== null && Boolean(cam.xrActive && cam.xrViews?.length);
+    const current = () => {
+        if (!active()) return null;
+        if (computedFrame === app.frame && frame) return frame;
+        cam.updateViewTransforms();
+        const eyes = /** @type {pc.RenderView[]} */ (cam.xrViews).map(view => ({
+            position:view.viewInvOffMat.getTranslation(new pc.Vec3()), projView:view.projViewOffMat, viewport:view.viewport}));
+        frame = portalFrame(eyes, /** @type {NonNullable<typeof window>} */ (window));
+        computedFrame = app.frame;
+        // Theme meshes come and go with theme swaps: adopt any new cullable one.
+        for (const l of themeLayers) for (const mi of l.meshInstances) if (mi.cull && !mi.isVisibleFunc) mi.isVisibleFunc = visible;
+        return frame;
+    };
+    /** Default frustum test, plus the portal cones for this camera while the window is set. @this {pc.MeshInstance} @param {pc.Camera} c */
+    function visible(c) {
+        const aabb = this.aabb; sphere.center.copy(aabb.center); sphere.radius = aabb.halfExtents.length();
+        if (c.frustum.containsSphere(sphere) <= 0) return false;
+        const f = c === cam ? current() : null;
+        return !f || portalShows(f, sphere.center, sphere.radius);
+    }
+    // The forward renderer sets each eye's viewport before each draw, and setupViewport resets
+    // the scissor to the full target before any layer clear. While a scissored layer renders,
+    // follow each eye viewport with that eye's rect; clears stay full size.
+    /** @type {null|((x:number,y:number,w:number,h:number)=>void)} */
+    let deviceSetViewport = null;
+    /** @param {number} x @param {number} y @param {number} w @param {number} h */
+    const eyeViewport = (x, y, w, h) => {
+        deviceSetViewport?.call(device, x, y, w, h);
+        const r = frame?.rects.find(r => r.vx === x && r.vy === y && r.vw === w && r.vh === h);
+        if (r) device.setScissor(r.x, r.y, r.w, r.h);
+    };
+    /** @param {pc.CameraComponent} c @param {pc.Layer} l */
+    const before = (c, l) => {
+        if (deviceSetViewport || c !== camera.camera || !scissored.has(l) || !current()) return;
+        deviceSetViewport = device.setViewport; device.setViewport = eyeViewport;
+    };
+    const after = () => {
+        if (!deviceSetViewport) return;
+        device.setViewport = deviceSetViewport; deviceSetViewport = null;
+    };
+    scene.on('prerender:layer', before); scene.on('postrender:layer', after);
+    return {
+        /** @param {{centerM:number[],right:number[],up:number[],radiusM:number}} w */
+        setWindow(w) { window = w; computedFrame = -1; },
+        destroy() {
+            scene.off('prerender:layer', before); scene.off('postrender:layer', after); after();
+            for (const l of themeLayers) for (const mi of l.meshInstances) if (mi.isVisibleFunc === visible) mi.isVisibleFunc = null;
+        }
+    };
 }

@@ -475,14 +475,22 @@ export class AeroPlayCanvasRenderer {
    * @param {Parameters<typeof createTransitionCueTimeline>[0]} cues
    * @param {Parameters<typeof createTransitionCueTimeline>[1]} [options]
    */
-  setTransitionCueTimeline(cues,options){if(this.destroyed)return this.describe();this.transitionCueTimeline=createTransitionCueTimeline(cues,options);this.departingGlass=null;this.transitionSign?.hide();return this.describe();}
+  setTransitionCueTimeline(cues,options){if(this.destroyed)return this.describe();this.transitionCueTimeline=createTransitionCueTimeline(cues,options);this.departingGlass=null;this.transitionSign?.hide();this.prepareTransitionSign();return this.describe();}
   disposeTransitionSign(){this.transitionSign?.dispose();this.transitionSign=null;}
+  /** Paint, upload and link the timeline's signs ahead of play: called when the timeline is set and again from the
+   * gameplay warm-up (attach, hosted attach, context restore). */
+  prepareTransitionSign(){
+    if(!this.app?.graphicsDevice||this.destroyed||this.contextLost||!this.transitionCueTimeline.cues.length||typeof document==='undefined')return;
+    try{const sign=this.ensureTransitionSign();if(sign.prepare(this.transitionCueTimeline))sign.warmPrograms();}
+    catch(error){console.warn("transition sign preparation failed:",String(error));}
+  }
+  ensureTransitionSign(){return this.transitionSign??=new TransitionSignComponent(/** @type {import("playcanvas").AppBase} */(this.app),this.gameplayRoot,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD);}
   /** @param {import('./gameplay-scene-model.js').AeroGameplayFrame} frame @param {import('./gameplay-scene-model.js').AeroGameplaySceneModel} model */
   syncTransitionSign(frame,model){
     const countdown=this.xr?.presenting?frame.signCountdown:null;
     const video=this.xr?.presenting?frame.songVideo:null;
     if(!this.app||this.destroyed||this.contextLost||this.hosted?.parked||(!video&&!countdown&&!this.transitionCueTimeline.cues.length)){this.transitionSign?.hide();return;}
-    if(!this.transitionSign)this.transitionSign=new TransitionSignComponent(this.app,this.gameplayRoot,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD);
+    this.ensureTransitionSign();
     const config=this.testPresentationConfig,spawnDistance=config.normalSpawnDistanceWorldUnits+(config.skyMode==='prelude'?config.skyPreludeDurationMs*this.tuning.worldUnitsPerMs:0);
     let farthestZ=-spawnDistance;
     for(const object of model.objects)if(object.targetId&&['icon','obstacle'].includes(object.kind))farthestZ=Math.min(farthestZ,object.position.z-Math.abs(object.scale.z)/2);
@@ -1436,6 +1444,7 @@ export class AeroPlayCanvasRenderer {
         if(this.flowSliceWarmupFailedGeneration===generation)throw new Error("Flow slice GPU programs did not link");
         if(!await this.warmPooledPrograms()){if(current())throw new Error(this.gameplayPoolPrewarmError??"Gameplay pool GPU programs did not warm");return false;}
         if(!current())return false;
+        this.prepareTransitionSign();
         this.gameplayPoolPrewarmGeneration=generation;
         return true;
       }catch(error){if(current())this.gameplayPoolPrewarmError=error instanceof Error?error.message:String(error);return false;}

@@ -92,7 +92,12 @@ try{
     const bladeRecord=(renderer.assetMaterials.get(liveBlade)??[]).find((record)=>record.name==="mat/saber_blade");
     if(!bladeRecord)throw new Error("Same-frame solid blade material missing");
     const glbWorld=liveBlade.getWorldTransform(),bladeMesh=bladeRecord.meshInstance.mesh,bladeBuffer=bladeMesh.vertexBuffer,bladeElement=bladeBuffer.format.elements.find((element)=>element.name==="POSITION"),bladeView=new DataView(bladeBuffer.lock()),bladeVertices=[];
-    for(let index=0;index<bladeBuffer.numVertices;index++){const offset=index*bladeBuffer.format.size+bladeElement.offset;const local=new (liveBlade.getPosition().constructor)(bladeView.getFloat32(offset,true),bladeView.getFloat32(offset+4,true),bladeView.getFloat32(offset+8,true));const point=glbWorld.transformPoint(local);bladeVertices.push({x:point.x,y:point.y,z:point.z});}
+    // The hilt shares the vertex buffer. Measure only the blade's draw range.
+    const bladeDraw=bladeMesh.primitive[0],bladeIndices=[];
+    if(bladeDraw.indexed)bladeMesh.getIndices(bladeIndices);
+    for(let i=bladeDraw.base;i<bladeDraw.base+bladeDraw.count;i++){
+      const index=bladeDraw.indexed?bladeIndices[i]:i;
+      const offset=index*bladeBuffer.format.size+bladeElement.offset;const local=new (liveBlade.getPosition().constructor)(bladeView.getFloat32(offset,true),bladeView.getFloat32(offset+4,true),bladeView.getFloat32(offset+8,true));const point=glbWorld.transformPoint(local);bladeVertices.push({x:point.x,y:point.y,z:point.z});}
     bladeBuffer.unlock();
     const glbAll=(renderer.assetMaterials.get(liveBlade)??[]);for(const record of glbAll)record.meshInstance.visible=record===bladeRecord;
     for(const entry of renderer.equipmentPools.get("equipment/flow-saber-v1:left_wrist")??[])if(entry.name.includes("glow"))entry.enabled=false;
@@ -175,9 +180,9 @@ try{
   console.log("Same-frame solid GLB/overlay projected bounds",alignmentReport);
   const [upRow,downRow,diagonalRow,secondSlotRow,zeroLengthRow,scaledRow,tinyRow,hugeRow,hugeBothRow]=evidence.rows;
   assert.ok(aligned.bladePixels.count>20&&aligned.overlayPixels.count>20&&aligned.combinedPixels.count>20,`same-pose solid blade and active overlay render real pixels: ${alignmentReport}`);
-  assert.ok(Math.abs(upRow.capsule.radius-.024)<1e-9,"Scale1 overlay uses same .024 radius as pinned solid GLB blade");
+  assert.ok(Math.abs(upRow.capsule.radius-.024)<1e-9,"Scale1 overlay keeps the scored capsule radius of .024");
   assert.ok(Math.abs(aligned.bladeRoot.position.x-upRow.capsule.start.x)<1e-6&&Math.abs(aligned.bladeRoot.position.y-upRow.capsule.start.y)<1e-6&&Math.abs(aligned.bladeRoot.position.z-upRow.capsule.start.z)<1e-6,`GLB and scored capsule share the identical pose root: ${alignmentReport}`);
-  assert.ok(Math.abs(aligned.bladeMeshWorld.minY-1.18)<1e-5&&Math.abs(aligned.bladeMeshWorld.maxY-1.726)<1e-5,`solid blade is authored hilt-inset and tip-rounded; no artificial renderer axial stretch: ${alignmentReport}`);
+  assert.ok(Math.abs(aligned.bladeMeshWorld.minY-1.171)<1e-5&&Math.abs(aligned.bladeMeshWorld.maxY-1.75)<1e-5,`approved blade retains authored hilt inset and tip without renderer axial stretch: ${alignmentReport}`);
   assert.ok(Math.abs(aligned.scoredStart.y-195)<.1&&Math.abs(aligned.scoredEnd.y-122.806)<.1,`scored hilt/tip project to the expected same-frame camera coordinates: ${alignmentReport}`);
   for(const [name,pixel,mesh] of [["solid GLB",aligned.bladePixels,aligned.bladeMeshProjected],["scored overlay",aligned.overlayPixels,aligned.overlayMeshProjected]]){
     assert.ok(Math.abs(pixel.minY-mesh.minY)<=2&&Math.abs(pixel.maxY-mesh.maxY)<=2,`${name} actual framebuffer endpoints follow its own projected GPU mesh, without clipping: ${alignmentReport}`);

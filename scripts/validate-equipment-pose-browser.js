@@ -18,6 +18,7 @@ try{
   await page.goto(url,{waitUntil:"networkidle"});await page.waitForFunction(()=>globalThis.__AERO_RENDERER_TEST__?.ready===true&&globalThis.__AERO_RENDERER_TEST__.renderers[0].describe().gameplayAssets.state==="ready");
   const evidence=await page.evaluate(async(poseCases)=>{
     const renderer=globalThis.__AERO_RENDERER_TEST__.renderers[0],canvas=document.querySelector("#primary canvas"),frame={presentation:"flow",nowMs:1000,targets:[]},loader=renderer.gameplayAssetLoader,originalDescribe=loader.describe.bind(loader);
+    const poolKeys=()=>[...renderer.equipmentPools.keys()].sort(),prewarmedPools=poolKeys();
     renderer.resize({widthCssPx:844,heightCssPx:390,devicePixelRatio:1});renderer.setEnvironmentVisible(false);
     const sample=()=>{const out=new OffscreenCanvas(canvas.width,canvas.height),context=out.getContext("2d",{willReadFrequently:true});context.drawImage(canvas,0,0);return context.getImageData(0,0,out.width,out.height).data;};
     const signal=(pixels,baseline,index)=>Math.max(0,pixels[index]-baseline[index])+Math.max(0,pixels[index+1]-baseline[index+1])+Math.max(0,pixels[index+2]-baseline[index+2]);
@@ -43,9 +44,12 @@ try{
       }
     }
     loader.describe=originalDescribe;renderer.renderGameplayFrameWithCursorsAndEquipment(frame,[],null,[],null);const disabled=renderer.equipmentPools.get("equipment/flow-saber-v1:left_wrist")[0].enabled===false;
-    return{rows,negativeControl,disabled,poolSize:renderer.equipmentPools.size};
+    return{rows,negativeControl,disabled,prewarmedPools,finalPools:poolKeys()};
   },poseCases);
-  assert.deepEqual(noise,[]);assert.equal(evidence.disabled,true);assert.equal(evidence.poolSize,1,"one role/mode pool remains bounded");assert.equal(evidence.negativeControl?.pass,false,`uniform full-gain additive cylinder must fail ordered-energy oracle: ${JSON.stringify(evidence.negativeControl)}`);
+  assert.deepEqual(noise,[]);assert.equal(evidence.disabled,true);
+  assert.deepEqual(evidence.prewarmedPools,["equipment/boxing-glove-v1:left_wrist","equipment/flow-saber-v1:left_wrist"],"one prewarmed left wrist pool per mode");
+  assert.deepEqual(evidence.finalPools,evidence.prewarmedPools,"pose and fallback changes must reuse prewarmed pools");
+  assert.equal(evidence.negativeControl?.pass,false,`uniform full-gain additive cylinder must fail ordered-energy oracle: ${JSON.stringify(evidence.negativeControl)}`);
   for(const row of evidence.rows){assert.equal(row.shared,true,"core and halo share one pose root");assert.ok(row.core.count>15&&row.glow.count>15,`isolated masks must be nontrivial: ${JSON.stringify(row)}`);assert.ok(row.overlap>=.92,`core must be contained by halo: ${JSON.stringify(row)}`);assert.ok(Math.hypot(row.core.centroid.x-row.glow.centroid.x,row.core.centroid.y-row.glow.centroid.y)<=7,`isolated centroids must remain aligned: ${JSON.stringify(row)}`);assert.deepEqual(row.rootScale,[2,2,2]);assert.ok(row.combined.count>=row.core.count*.9&&row.combinedCoreEnergy>=row.coreEnergy*.98,`combined halo must preserve readable core support/energy: ${JSON.stringify(row)}`);assert.equal(row.oracle.pass,true,`halo energy must fall inner > middle > outer > outside: ${JSON.stringify(row)}`);assert.ok(row.oracle.clippedFraction<.5,`halo clipping must stay bounded: ${JSON.stringify(row)}`);assert.ok(row.oracle.hue.b>row.oracle.hue.g&&row.oracle.hue.g>row.oracle.hue.r,`halo must preserve cyan/blue role hue: ${JSON.stringify(row)}`);assert.ok(row.poolCount===3||row.poolCount===5,"GLB/fallback transition pool remains bounded");}
   console.log("Saber halo differential framebuffer metrics",JSON.stringify(evidence));console.log("GLB/fallback saber halo readability validation passed.");
   await page.close();

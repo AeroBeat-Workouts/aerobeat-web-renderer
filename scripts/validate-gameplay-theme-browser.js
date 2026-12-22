@@ -158,7 +158,9 @@ try{
   close(j.trackY,1-1.45*s+.001*s,"glass clears real sea/land by1mm");close(j.joinWidthWU,4.2,"full authored width");
   close(j.nearZ,.9*s,"endpoint underneath platform centre");close(vr.trackNear,j.nearZ,"staged GLB reaches centre");
   assert.equal(j.rampRunWU,0);assert.equal(j.rampDropWU,0);assert.equal(vr.rampEnabled,false,"no taper/ramp entity");
-  assert.deepEqual(vr.trackScale,[1,1,1],"no GLB width squeeze");
+  assert.equal(vr.trackScale.length,3);
+  assert.deepEqual(vr.trackScale.slice(0,2),[1,1],"no GLB width or height squeeze");
+  close(vr.trackScale[2],1,"no GLB depth squeeze",1e-12);
   for(const vertex of vr.rigVertices)close(vertex[1],.001,"actual staged glass is above sea and below cap in reference metres");
   for(const vertex of vr.rigVertices.slice(0,2))close(vertex[2],0,"near vertices underneath platform centre");
   close(vr.rigVertices[0][0],-1.26,"full-width left edge");close(vr.rigVertices[1][0],1.26,"full-width right edge");

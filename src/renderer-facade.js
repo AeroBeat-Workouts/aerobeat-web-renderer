@@ -1239,19 +1239,22 @@ export class AeroPlayCanvasRenderer {
     const arriving=new Set(),departing=[];
     for(const target of frame.targets){
       if((target.intervalStartMs??target.beatCenterMs)>=cue.endMs)arriving.add(target.id);
-      else departing.push(target);
+      // Bombs and walls are never hit or missed, so they do not hold the old glass.
+      else if(target.kind!=='bomb'&&target.kind!=='obstacle')departing.push(target);
     }
     const pivot=new pc.Vec3().copy(destination.pivot);
     // Projection drops resolved notes after their feedback. Remember each
     // departing note's hit/miss time through this warning and past the cut.
     const prior=this.departingGlass;
-    const state=prior?.cue===cue&&frame.nowMs>=prior.lastNowMs?prior:{cue,pivot,notes:new Map(),cut:cue.endMs,yaw:destination.yawDegrees,rotation:rotation.clone().invert()};
+    // Every old-lane note has spawned by cut - spawn lead; never switch before then.
+    const config=this.testPresentationConfig,leadMs=(config.normalSpawnDistanceWorldUnits+(config.skyMode==='prelude'?config.skyPreludeDurationMs*this.tuning.worldUnitsPerMs:0))/this.tuning.worldUnitsPerMs;
+    const state=prior?.cue===cue&&frame.nowMs>=prior.lastNowMs?prior:{cue,floorMs:Math.max(cue.startMs,cue.endMs-leadMs),pivot,notes:new Map(),cut:cue.endMs,yaw:destination.yawDegrees,rotation:rotation.clone().invert()};
     this.departingGlass=state;
     const glass=this.laneSwitchGlass(state,frame,departing);
     return {rotation,pivot,arriving,cue,...glass,nowMs:frame.nowMs};
   }
   /** Old/new glass lengths from the old lane's final hit or miss (laneSwitchTiming).
-   * @param {{cue:{startMs:number},notes:Map<string,number|null>,lastNowMs?:number}} state
+   * @param {{floorMs:number,notes:Map<string,number|null>,lastNowMs?:number}} state
    * @param {{nowMs:number,targets:readonly any[]}} frame @param {readonly any[]} [departing]
    */
   laneSwitchGlass(state,frame,departing=frame.targets.filter(target=>state.notes.has(target.id))){
@@ -1267,7 +1270,7 @@ export class AeroPlayCanvasRenderer {
     // A pending note that leaves unjudged is over when it leaves.
     for(const [id,commit]of state.notes)if(commit===null&&!seen.has(id))state.notes.set(id,nowMs);
     state.lastNowMs=nowMs;
-    let triggerMs=state.cue.startMs;
+    let triggerMs=state.floorMs;
     for(const commit of state.notes.values())triggerMs=Math.max(triggerMs,commit??Infinity);
     const t=laneSwitchTiming,progress=(start,duration)=>duration>0?Math.min(1,Math.max(0,(nowMs-start)/duration)):nowMs>=start?1:0;
     const withdrawStart=triggerMs+t.withdrawDelayMs,revealStart=triggerMs+t.revealDelayMs;

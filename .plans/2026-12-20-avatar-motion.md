@@ -2,7 +2,14 @@
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
-**Dec 22, 12:09 AM ET — current (6mp.5).** Local checks passed. Handed renderer `1ee11ab` to 81cf for Latest Game and Demo. Next: 4e22 to verify both published Guest editors once notified, then close 6mp.5 and 6mp. README covers playback, tiers and reduced motion. No change to gameplay, controls or shared pins.
+**Dec 22, 12:25 AM ET — current (6mp.5).** Game only tonight per bb75 via publisher 81cf. Next: 4e22 to check Guest Settings and all four motion responses on Latest Game once 81cf confirms installation. Keep 6mp.5 open for deferred Latest Demo. No Demo pipeline, shared pin or worker edits here.
+
+- Publisher has combined renderer `b7da0ee`. It retains portal `324cae0` and the exact Avatar source and assets of `1ee11ab`. Game phone showed 61–64 changes per 6 seconds and all four responses matched. The runner now scrolls until Mouse is visible because two taps left it below the fold. Simulated Quest showed eight distinct samples per case; reduced motion, drag, release, switch and reopen passed.
+
+- Portal and Avatar lifecycle checks passed. The old Game UI lacked the video panel export. Using matching Assembly `0b102039` and UI `6ca46cd` with only the renderer pin changed in scratch fixed the build. Demo `0f62e91` with UI `f9292b9` used `AEROBEAT_WEB_RENDERER_ROOT` pointing to the combined archive. Recommended the worker use the Game pin to select that checkout.
+- Cookie Guest desktop changes over 8 seconds (A Boxing, A Flow, B Boxing, B Flow): Game 85/84/86/93; Demo 74/74/77/78. All four motion hashes matched the reviewed clips in both bundles.
+
+**Dec 22, 12:09 AM ET — prior (6mp.5).** Local checks passed. Handed renderer `1ee11ab` to 81cf for Latest Game and Demo. Next: 4e22 to verify both published Guest editors once notified, then close 6mp.5 and 6mp. README covers playback, tiers and reduced motion. No change to gameplay, controls or shared pins.
 
 - Cookie CPU, Settings → Avatar: both styles and modes moved on desktop and phone. Game `c3c1899` and Demo `0f62e91` (UI `f9292b9`, renderer root explicit) bundled identical motion assets. Full Game loops, A/B: Flow 1,332/1,356 changes in 154 s; Boxing 260/185 in 40 s. No frame touched an edge. Maximum local turn at wrap: Flow 0.77°, Boxing 1.63°.
 - Quest 3 simulation only: 6–8 distinct silhouettes in eight samples per case. Reduced motion stable on press and release; drag, Boxing and reopen passed. Game first aim timed out on Home during concurrent tests. Isolated run with settled targets and reset ray passed. No product workaround.

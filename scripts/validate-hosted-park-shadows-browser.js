@@ -90,7 +90,7 @@ try{
     await next();await next();
     const light=renderer.shadowLightEntity?.light,receiverDraws=(renderer.shadowReceiverLayer?.meshInstances??[]).length;
     const notes=[...renderer.assetPools.values()].flat().filter((e)=>e.enabled).length;
-    const out={shadowsEnabled:renderer.shadowsEnabled,lightExists:Boolean(light),cast:light?.castShadows??null,shadowMap:Boolean(light?.light?._shadowMap),floor:renderer.shadowFloorEntity===null?null:"present",receiverDraws,notes};
+    const out={shadowsEnabled:renderer.shadowsEnabled,lightExists:Boolean(light),cast:light?.castShadows??null,shadowMap:Boolean(light?.light?._shadowMap),floor:renderer.shadowFloorEntity?"present":null,receiverDraws,notes};
     renderer.parkHosted();renderer.destroy();app.destroy();
     return out;
   },cases[0].target);

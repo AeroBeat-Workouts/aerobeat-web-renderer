@@ -2,7 +2,15 @@
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
-**Dec 22, 9:17 AM ET — current (6mp.5).** Latest Game passed. Coordinator bb75 confirmed approval to update Latest Demo. Integration Lead 81cf owns publication. Once 81cf confirms deployment, 4e22 will verify Boxing and Flow on both avatars in the published Demo Guest editor before closing 6mp.5 and 6mp. No pipeline, shared pin or worker edits by 4e22.
+**Dec 22, 11:19 AM ET — current (6mp.5 and 6vu).** Derrick flagged the thin sabers and requested replacing gameplay test sabers and gloves. This extends the earlier editor-only scope to equipment visuals, not scoring or tracking. bb75 and 81cf are holding b7da0ee8. Confirm the approved glove, restore the study fit, replace gameplay test gear, compare flat and emulated VR before/after views of both modes and editors, recapture the portrait page, then send the corrected revision to both leads. Only 81cf publishes on bb75 GO. Verify both Latest builds afterwards.
+
+- Problem / observed symptom: Settings → Avatar → Flow in local Demo b7da0ee8 and the extended Game review shows short cyan lines, not the R6 study's full blades and dark handles.
+- Root cause / evidence: the editor loads the same source meshes as the study but renders at scale 1 (.75 length). Assembly `base_poses.load` restores 2.5253/.9074 about A's hand, applies `grip_cover` and offsets B before posing. The motion export contains only joint data. The identical files and measured difference rule out a missing fetch, perspective alone or video compression.
+- Failed approaches: no prior fit fix. The earlier motion and clearance checks verified animation and the authoring fit, not the editor's actual equipment size.
+- Corrective action / verification: bake the approved fit for the editor and frame the entire sweep; check actual handles, blades, grip and clipping on both rigs against the horizontal reference. Remaining uncertainty: gameplay asset contracts and camera limits.
+- Verified running at launch: geometry research `ee3c7a3a-81e4-4f9f-ac99-7d1e0f77772d` (returned .75 source bounds), framing QA `39e01883-6e21-4e42-aa9b-aa025b56671e`, before gameplay QA `9f7848ce-c1c1-4cbf-9ae2-11db3f6ee914`, approved asset search `dae72de2-9259-48ad-b2fd-719cbbc4292d`, gameplay integration trace `38b84162-f99a-4638-8fb9-036c1925600b`.
+
+**Dec 22, 9:17 AM ET — prior (6mp.5).** Latest Game passed. Coordinator bb75 confirmed approval to update Latest Demo. Integration Lead 81cf owns publication. Once 81cf confirms deployment, 4e22 will verify Boxing and Flow on both avatars in the published Demo Guest editor before closing 6mp.5 and 6mp. No pipeline, shared pin or worker edits by 4e22.
 
 - Latest Game `8734ef9d+`, bundle `Dxq7riQf`, renderer `b7da0ee`: Guest Settings → Avatar changes per 12 seconds in A Boxing, A Flow, B Boxing, B Flow order: desktop 123/121/128/138; simulated phone 124/121/129/132. Both runs fetched all four expected motion files with matching hashes and no page errors. A Flow showed bare hands briefly while loading on desktop; the settled frame showed both sabers. Evidence: `installed-b7da0ee` in the 4e22 test workspace.
 

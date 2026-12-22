@@ -21,8 +21,7 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
   const app = createApp(canvas);
   const cam = new pc.Entity('avatar-camera', app);
   app.root.addChild(cam);
-  // Full sweep of both fitted rigs with gear. A per-pose fit chases the
-  // blades and makes planted feet slide. Allow 1.69 units either side on drag.
+  // Keep the camera fixed within a stance so planted feet never slide.
   const center = new pc.Vec3(-3.3, 1.5, -4.9);
   cam.addComponent('camera', { projection: pc.PROJECTION_ORTHOGRAPHIC, orthoHeight: 2.18, clearColor: new pc.Color(0,0,0,0), nearClip: 0.01, farClip: 100 });
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -65,6 +64,8 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
     await next.body.mapsReady;
     if (token !== generation) return;
     // The clip drives all joints, including the planted feet. No tracked-hand solver.
+    // Full-size saber tips sweep a radius of 2.85 units at arbitrary drag angles.
+    cam.camera.orthoHeight = mode === 'flow' ? 3.85 : 2.18;
     next.mode = mode;
     next.body.setHandMode(mode);
     next.body.setPropMode(mode);

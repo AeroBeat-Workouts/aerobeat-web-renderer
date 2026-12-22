@@ -53,7 +53,7 @@ function boxingLanes(config){const half=config.boxingLaneSeparationWorldUnits/2;
 export const gameplayWorldGrid = Object.freeze({ columns:/** @type {4} */(4),rows:/** @type {3} */(3),columnX:Object.freeze([-1.5,-0.5,0.5,1.5]),rowY:Object.freeze([2,1,0]),floorY:-0.72 });
 export const defaultGameplayTimingWindow = Object.freeze({ beforeMs:180,afterMs:180 });
 export const gameplaySceneRenderOrder = Object.freeze(["world_opaque","grid_timing_tiles","guidance_bands","targets","world_transparent_shadows_track_walls_feedback"]);
-const ASSET=Object.freeze({arrow:"directional-arrow/rounded-outline-v1",circle:"any-note/outlined-circle-v1",guard:"guard/outlined-shield-v1",bomb:"bomb/urchin-v1",wall:"wall/red-glass-v1",track:"track/blue-glass-v1"});
+const ASSET=Object.freeze({laneChangeArrow:"lane-change-arrow/double-head-v1",laneChangeOrb:"lane-change-orb/outlined-orb-v1",arrow:"directional-arrow/rounded-outline-v1",circle:"any-note/outlined-circle-v1",guard:"guard/outlined-shield-v1",bomb:"bomb/urchin-v1",wall:"wall/red-glass-v1",track:"track/blue-glass-v1"});
 /**
  * 0.0.59 B14: the world Y below which a hit corpse is fully OFF-SCREEN (beneath the track
  * surface at y = −0.80) and begins its fade-out. The canonical camera (pos (0.05, 1, 5),
@@ -466,7 +466,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const targetVisible=state==="hit"?elapsedMs<REMOVAL_MS:state==="miss"?elapsedMs<MISS_EXPIRY_MS:true;
   const removalScale=removal?0.92*(1-removal.progress):1;
   const assetId=assetForTarget(target);
-  const rotation=target.direction?directionRotation(target.direction):0;
+  const laneChange=laneChangeFinalOf(target);
+  const rotation=laneChange?0:target.direction?directionRotation(target.direction):0;
   const pairKey=target.kind==="guard"?target.id:null;
   const nearContact=state==="miss"&&(target.tier==="good"||target.tier==="almost");
   const iconAppearanceColor=state==="miss"&&!nearContact?MISS_COLOR:appearanceColor;
@@ -478,6 +479,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const aftermathHandoff=aftermathTargetIds.has(target.id)&&(state==="miss"||(state==="hit"&&removal!==null&&removal.progress>=1));
   const icons=aftermathHandoff||ghostAlpha===0?[]:targetVisible?iconPositions.map((p,index)=>{const kindScale=(target.kind==="bomb"||target.family==="bomb"?tuning.bombScaleFactor:tuning.noteScaleFactor)*removalScale;const iconRole=pairKey!==null?(index===0?"left":"right"):role;return sceneObject(`${target.id}:${index}`,"icon",iconRole,target.id,{x:p.x,y:p.y,z},{x:kindScale,y:kindScale,z:kindScale},null,assetId,rotation,ghostAlpha*(state==="hit"?Math.max(0,1-(removal?.progress??1)):1),state,null,Boolean(removal),null,null,z,10,pairKey,pairKey===null?null:index,removal,null,iconAppearanceColor);}):[];
   /** @type {AeroGameplaySceneObject[]} */ const feedbackObjects=[];
+  // PROTOTYPE (lane-change double arrow review, not approved): follow-through orbs beside the final note.
+  if(laneChange&&icons.length)icons.push(...laneChangeOrbObjects(target,icons[0],laneChange,frame.nowMs,role,iconAppearanceColor));
   if(resolved&&target.kind!=="obstacle"&&target.kind!=="bomb"&&positions.length&&elapsedMs<tuning.feedbackDurationMs){
     const hit=state==="hit";
     const tier=hit?normalizeHitTier(target.tier):target.tier==="almost"?"almost":nearContact?"good":"miss";
@@ -595,7 +598,7 @@ function isDynamicNoteFillTarget(target){return target.kind==="flow"&&target.fam
 /** @param {AeroRenderableTarget} target */
 function isBeatBounceSemanticTarget(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** @param {AeroRenderableTarget} target */
-function assetForTarget(target){if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
+function assetForTarget(target){if(laneChangeFinalOf(target))return ASSET.laneChangeArrow;if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
 /** @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
 function targetPositions(frame,target,config,reach){
   // The caller resolves shoulder-relative height every frame, including already-visible IDs.
@@ -1309,4 +1312,25 @@ function isValidHazardContactList(value){
     const idDescriptor=Object.getOwnPropertyDescriptor(event,"eventId"),atDescriptor=Object.getOwnPropertyDescriptor(event,"atMs");
     return Boolean(idDescriptor&&"value" in idDescriptor&&typeof idDescriptor.value==="string"&&idDescriptor.value.length>=1&&idDescriptor.value.length<=128&&atDescriptor&&"value" in atDescriptor&&typeof atDescriptor.value==="number"&&Number.isFinite(atDescriptor.value)&&atDescriptor.value>=0);
   });
+}
+
+// PROTOTYPE (lane-change double arrow review, not approved for release).
+// The assembly marks a lane-change final note with laneChangeFinal:{turn:"left"|"right"}.
+// globalThis.__AB_LANE_ARROW_VARIANT selects the review variant: "a" | "b" | "c".
+const LANE_CHANGE_VARIANTS=Object.freeze({
+  a:Object.freeze({count:2,first:.58,step:.2,sizes:[.15,.15],animate:false}),
+  b:Object.freeze({count:3,first:.58,step:.2,sizes:[.17,.13,.09],animate:false}),
+  c:Object.freeze({count:3,first:.58,step:.2,sizes:[.15,.15,.15],animate:true})
+});
+function laneChangeVariant(){const v=globalThis.__AB_LANE_ARROW_VARIANT;return LANE_CHANGE_VARIANTS[v]??LANE_CHANGE_VARIANTS.b;}
+function laneChangeFinalOf(target){const m=target?.laneChangeFinal;return m&&(m.turn==="left"||m.turn==="right")&&globalThis.__AB_LANE_ARROW_VARIANT!=="off"?m:null;}
+function laneChangeOrbObjects(target,icon,marker,nowMs,role,color){
+  const v=laneChangeVariant(),sign=marker.turn==="right"?1:-1,scale=icon.scale.x,out=[];
+  for(let i=0;i<v.count;i++){
+    let offset=v.first+i*v.step,size=v.sizes[i],alpha=icon.alpha;
+    if(v.animate){const phase=((nowMs/700)+i/v.count)%1;offset=v.first+phase*v.step*v.count;size=v.sizes[i]*(1-.35*phase);alpha*=phase<.15?phase/.15:1-.6*phase;}
+    const s=size*scale;
+    out.push(sceneObject(`${target.id}:lane-orb:${i}`,"icon",role,target.id,{x:icon.position.x+sign*offset*scale,y:icon.position.y,z:icon.position.z},{x:s,y:s,z:s},null,ASSET.laneChangeOrb,0,alpha,icon.state,null,icon.transparent,null,null,icon.sortDepth,10,null,null,icon.removal,null,color));
+  }
+  return out;
 }

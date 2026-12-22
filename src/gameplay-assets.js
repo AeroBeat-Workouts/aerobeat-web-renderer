@@ -14,9 +14,9 @@ const definitions=[
   ["any-note/outlined-circle-v1","any-note","outlined-circle-v1",142020,"eb1368f09fe3034b9690e18f17e066ea4af7d20522f7c3ee009888c01f5235a6"],
   ["athlete-marker/sphere-v1","athlete-marker","sphere-v1",90520,"f376934f218a25c11f2f31928c67684611aaf9c73aa1724548682ae280b5cbcc"],
   ["bomb/urchin-v1","bomb","urchin-v1",8364,"63d61feff050c284f2e3a228d345ea794c25bab48ab56cd4801d554c923def85"],
-  ["boxing-glove/boxing-glove-v1","boxing-glove","boxing-glove-v1",17568,"1012d4677617ec41180e22771b3f8427e995e16d7a6f80b9e52b30cd0b8bcd20"],
+  ["boxing-glove/boxing-glove-v1","boxing-glove","boxing-glove-v1",1766492,"410ef73dc175d8a05e9de8353fe352ddfa06a44bea68d303130c00fc8f7dc20f","assets/gameplay/approved/boxing-glove.glb"],
   ["directional-arrow/rounded-outline-v1","directional-arrow","rounded-outline-v1",152916,"75435bc79c0278da5488ab05d1a97ac409cdab390e10483748c30a5aa67ad7e4"],
-  ["flow-saber/flow-saber-v1","flow-saber","flow-saber-v1",6492,"ed4fce456f4b665f5d3589861a2233b6c67becd86a0fcf5765bb5f48289f40d3"],
+  ["flow-saber/flow-saber-v1","flow-saber","flow-saber-v1",934864,"6f2fe62ed756e79679ad05e9d7d3175a16c3cf44025709a9ccd58c50f0935eb0","assets/gameplay/approved/flow-saber.glb"],
   ["guard/outlined-shield-v1","guard","outlined-shield-v1",93944,"5c456ed0d6db8fbc500b7d9815ac72a2f5e40ae86ee582f01b80b40e4c03e09e"],
   ["knee-pad/segmented-lightwrap-v1","knee-pad","segmented-lightwrap-v1",113352,"2dc4a861acb672d177654123bcb06a9b7155ac5a9cedc4fe860fa24e644a1326"],
   ["knee-target/hover-shell-strike-v1","knee-target","hover-shell-strike-v1",75152,"ab9237a84cb01a4965a0aa7b929c4300652548b043655ec2998b9772e0c6fbb6"],
@@ -74,6 +74,12 @@ export function gameplayAssetMaterialRole(assetId,materialName){return cueMateri
 export function resolveGameplayAssetUrl(id,baseUrl=import.meta.url){
   const asset=byId.get(id);
   if(!asset)throw new TypeError(`Unknown gameplay asset identity: ${String(id)}`);
+  // The preloader passes its sibling module URL. Keep literal URLs for Vite, but respect other package roots.
+  const moduleUrl=import.meta.url;
+  if(baseUrl===moduleUrl||new URL(".",baseUrl).href===new URL(".",moduleUrl).href){
+    if(asset.role==="flow-saber")return new URL("../assets/gameplay/approved/flow-saber.glb",import.meta.url).href;
+    if(asset.role==="boxing-glove")return new URL("../assets/gameplay/approved/boxing-glove.glb",import.meta.url).href;
+  }
   return new URL(`../${"packagePath" in asset?asset.packagePath:`assets/gameplay/${gameplayAssetReleaseVersion}/${asset.path}`}`,baseUrl).href;
 }
 

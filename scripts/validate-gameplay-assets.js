@@ -20,8 +20,22 @@ const kneeAssets=[
  {id:"knee-strike/target-v1",role:"knee-endpoint",name:"target",bytes:174444,sha256:"64f7b7e069b590a6b472e409e8ad41371ff335d4039f18b55131e009b392efcd",nodes:7,meshes:4},
  {id:"knee-strike/trail-v1",role:"knee-trail",name:"trail",bytes:25740,sha256:"5649696805a7a86e35f4ebaeea6a8787961aab237c7239022556ba1a00cd2fa8",nodes:45,meshes:2}
 ];
+const equipmentRoles=["boxing-glove","flow-saber"];
+const releaseGlbs=releaseInventory.payload.filter(({path})=>path.endsWith(".glb"));
+assert.equal(releaseGlbs.length,11);
+assert.equal(createHash("sha256").update(await readFile(path.join(releaseRoot,"inventory.v1.json"))).digest("hex"),gameplayAssetInventorySha256);
 const legacyAssets=gameplayAssets.filter(({packagePath})=>!packagePath);
-assert.equal(legacyAssets.length,11);assert.deepEqual(legacyAssets.map(({path,bytes,sha256})=>({path,bytes,sha256})),releaseInventory.payload.filter(({path})=>path.endsWith(".glb")));
+assert.equal(legacyAssets.length,9);
+assert.deepEqual(legacyAssets.map(({path,bytes,sha256})=>({path,bytes,sha256})),releaseGlbs.filter(({path})=>!equipmentRoles.some(role=>path===`${role}/${role}-v1.glb`)));
+for(const role of equipmentRoles){
+ const asset=gameplayAssetForRole(role),packagePath=`assets/gameplay/approved/${role}.glb`;
+ assert.equal(asset.id,`${role}/${role}-v1`);assert.equal(gameplayAssetSet.roles[role],`${role}-v1`);
+ assert.equal(asset.packagePath,packagePath);assert.equal(resolveGameplayAssetUrl(asset.id),pathToFileURL(path.join(root,packagePath)).href);
+ const original=releaseGlbs.find(({path})=>path===`${asset.id}.glb`);
+ const bytes=await readFile(path.join(releaseRoot,original.path));
+ assert.equal(bytes.byteLength,original.bytes);assert.equal(createHash("sha256").update(bytes).digest("hex"),original.sha256);
+ assert.notEqual(asset.sha256,original.sha256);
+}
 for(const expected of kneeAssets){const asset=gameplayAssetForRole(expected.role);assert.equal(asset.id,expected.id);assert.equal(asset.bytes,expected.bytes);assert.equal(asset.sha256,expected.sha256);assert.equal(asset.packagePath,`assets/knee-strike/dcad70e4/${expected.name}.glb`);assert.equal(gameplayAssetSet.roles[expected.role],`${expected.name}-v1`);}
 assert.ok(Object.isFrozen(gameplayAssets)&&gameplayAssets.every(Object.isFrozen));assert.ok(Object.isFrozen(gameplayAssetSet)&&Object.isFrozen(gameplayAssetSet.roles)&&Object.isFrozen(gameplayAssetSet.constraints));assert.equal(gameplayAssetSet.constraints.guardCanonicalAsset,"guard/outlined-shield-v1");assert.equal(gameplayAssetSet.constraints.guardInstancesPerBeat,2);assert.equal(gameplayAssetForRole("guard").id,"guard/outlined-shield-v1");assert.throws(()=>gameplayAssetForRole("unknown"),/Unknown gameplay asset role/);assert.throws(()=>resolveGameplayAssetUrl("unknown"),/Unknown gameplay asset identity/);
 for(const asset of gameplayAssets)assert.equal(resolveGameplayAssetUrl(asset.id,"https://packages.example/@aerobeat/web-renderer/src/gameplay-assets.js"),`https://packages.example/@aerobeat/web-renderer/${asset.packagePath??`assets/gameplay/0.0.13/${asset.path}`}`);

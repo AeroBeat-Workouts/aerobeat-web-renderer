@@ -2,7 +2,7 @@
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
-**Dec 22, 12:39 AM ET — current (6mp.5).** Latest Game passed. Latest Demo is deliberately deferred per bb75 via 81cf. Keep 6mp.5 open. Next: when publication resumes, 4e22 to verify both styles and modes in the published Demo Guest editor. No Demo pipeline, shared pin or worker edits here.
+**Dec 22, 9:17 AM ET — current (6mp.5).** Latest Game passed. Coordinator bb75 confirmed approval to update Latest Demo. Integration Lead 81cf owns publication. Once 81cf confirms deployment, 4e22 will verify Boxing and Flow on both avatars in the published Demo Guest editor before closing 6mp.5 and 6mp. No pipeline, shared pin or worker edits by 4e22.
 
 - Latest Game `8734ef9d+`, bundle `Dxq7riQf`, renderer `b7da0ee`: Guest Settings → Avatar changes per 12 seconds in A Boxing, A Flow, B Boxing, B Flow order: desktop 123/121/128/138; simulated phone 124/121/129/132. Both runs fetched all four expected motion files with matching hashes and no page errors. A Flow showed bare hands briefly while loading on desktop; the settled frame showed both sabers. Evidence: `installed-b7da0ee` in the 4e22 test workspace.
 

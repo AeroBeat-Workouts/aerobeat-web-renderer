@@ -2,7 +2,11 @@
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
-**Dec 21, 10:42 PM ET — current (6mp.5).** Lead 4e22 implemented the idle and blended transitions in `tools/avatar-studies.py`. Next: finish portrait renders, inspect both bodies with fresh QA and check mobile playback. No sequence extension until speed review.
+**Dec 21, 10:49 PM ET — current (6mp.5).** Sent bb75 the combined idle and speed study. Await Derrick’s decision before extending the sequence. Fresh QA a9cdeb16 reviewed all twelve sheets, Game captures, pose stills and seam measurements. No actionable motion issues. Adjacent differences are subtle at 1×. Direct taps can keep two muted comparisons playing; allowed for manual comparison. Rate buttons isolate one clip. These are private review controls only.
+
+**Dec 21, 10:48 PM ET (6mp.5).** `4a5021a` rendered on Cookie. Fresh critic `a9cdeb16-a50e-4fb2-8a4b-912e89749993` verified running to inspect both rigs, seams, transitions, speed readability and editor samples. Lead checked both idle views, all five cuts, editor samples and phone layout. Cookie Brave 390×844 played all six synchronized comparisons at 1× and ¼×. Each VP8/Vorbis clip contains 120 frames at 60 Hz, yuv420p. Portrait review `r6-speeds-mobile` includes overhead PNGs because the finish points toward the camera. Next: resolve any QA findings before sending to bb75.
+
+**Dec 21, 10:42 PM ET (6mp.5).** Lead 4e22 implemented the idle and blended transitions in `tools/avatar-studies.py`. Next: finish portrait renders, inspect both bodies with fresh QA and check mobile playback. No sequence extension until speed review.
 
 - Two-second loop. At 0.5 s the athlete loads the left knee, at 1.5 s the right. Hips move ±0.14 rig units and dip 0.045. The head moves ±0.117. Loaded knee flex rises from 58–61° to 69–71°. Feet stay anchored. The idle fades out before the level cut and returns after follow-through.
 - A first pass switched the right arm solver when leaving the swing. Expert+ tip motion spiked to 0.062 A / 0.046 B at the return. Holding the same shoulder-relative plane brought that step down to 0.0017/0.0028. All 12 seams have the same hip step as ordinary idle (0.0073), with no foot movement. All 1,440 posed mesh checks and 2,880 rounded grip checks passed. Every idle pad equals the standalone loop and cuts match `cc50c35` exactly at 60 Hz.

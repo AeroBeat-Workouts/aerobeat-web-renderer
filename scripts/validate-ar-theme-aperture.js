@@ -140,8 +140,25 @@ assert.equal(typeof mi.isVisibleFunc, 'function'); assert.equal(fgMi.isVisibleFu
 assert.equal(mi.isVisibleFunc.call(mi, camEntity.camera.camera), false, 'mesh at the origin is beside/below the window');
 mi.node.setLocalPosition(0,1.4,-20); mi.node.syncHierarchy?.();
 assert.equal(mi.isVisibleFunc.call(mi, camEntity.camera.camera), true, 'mesh straight through the window is drawn');
+// A theme's own visibility test is chained, never replaced: its veto survives the portal cull,
+// and the portal still culls what the window cannot show.
+const ownCalls = []; let ownVerdict = false;
+const own = function (c) { ownCalls.push([this, c]); return ownVerdict; };
+const ownMi = new pc.MeshInstance(new pc.Mesh(device), new pc.StandardMaterial(), new pc.GraphNode());
+ownMi.isVisibleFunc = own; ownMi.node.setLocalPosition(0,1.4,-20); sky.addMeshInstances([ownMi]);
+papp.frame++; scene.fire('prerender:layer', camEntity.camera, sky, false); scene.fire('postrender:layer', camEntity.camera, sky, false);
+assert.notEqual(ownMi.isVisibleFunc, own, 'portal test chained onto the theme callback');
+assert.equal(ownMi.isVisibleFunc.call(ownMi, camEntity.camera.camera), false, 'theme veto survives through the window');
+assert.deepEqual(ownCalls.at(-1), [ownMi, camEntity.camera.camera], 'theme callback runs with its mesh and camera');
+ownVerdict = true;
+assert.equal(ownMi.isVisibleFunc.call(ownMi, camEntity.camera.camera), true, 'both pass: drawn');
+ownMi.node.setLocalPosition(40,1.4,-30);
+assert.equal(ownMi.isVisibleFunc.call(ownMi, camEntity.camera.camera), false, 'theme says yes, portal still culls beside the window');
+const chained = ownMi.isVisibleFunc; papp.frame++; scene.fire('prerender:layer', camEntity.camera, sky, false); scene.fire('postrender:layer', camEntity.camera, sky, false);
+assert.equal(ownMi.isVisibleFunc, chained, 'no double chaining on later frames');
 portalAperture.destroy();
-assert.equal(mi.isVisibleFunc, null); assert.equal(scene.hasEvent('prerender:layer'), false);
+assert.equal(mi.isVisibleFunc, null); assert.equal(ownMi.isVisibleFunc, own, 'destroy restores the theme callback');
+assert.equal(scene.hasEvent('prerender:layer'), false);
 const added = new pc.Layer({name:'later-owner'}); camera.camera.layers.push(added.id);
 aperture.destroy(); aperture.destroy(); aperture.setWindow(null);
 assert.throws(()=>aperture.setWindow(window),/destroyed/);

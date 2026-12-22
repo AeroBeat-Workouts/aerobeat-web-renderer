@@ -82,7 +82,9 @@ def flow_grip(bind, start, mid, end, s, angles):
 def forward_idle(rig):
     # Keep both elbows bent despite the rigs' different reach.
     y = .63 if 'female' in rig.name else .53
-    return STUDIES['ready'], ((.46,y,2.32),(-.46,y,2.32),(0,-26),(0,-26),.14,.14)
+    # Settle into a shallow squat with both soles planted.
+    body = (0, 0, .24, 0, 0, -.08, 0, 0)
+    return body, ((.46,y,2.32),(-.46,y,2.32),(0,-26),(0,-26),.14,.14)
 
 
 R6_STILLS = ('r6-start', 'r6-windup', 'r6-strike', 'r6-through', 'r6-return')
@@ -117,7 +119,7 @@ def level_sweep(rig, key, start, upper, lower):
     strike = 30 if 'female' in rig.name else 35
     heading, half_bend = {'r6-start': (-42, 48), 'r6-windup': (24, 26),
                           'r6-strike': (strike, 4.5),
-                          'r6-through': (77, 15.5)}[key]
+                          'r6-through': (94, 15.5)}[key]
     mid = start + Quaternion(Z, -math.radians(heading + half_bend)) @ Y * upper
     end = mid + Quaternion(Z, -math.radians(heading - half_bend)) @ Y * lower
     return mid, end

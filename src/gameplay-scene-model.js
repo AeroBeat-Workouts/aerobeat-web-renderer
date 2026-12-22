@@ -601,6 +601,8 @@ function isBeatBounceSemanticTarget(target){return isDynamicNoteFillTarget(targe
 function assetForTarget(target){if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
 /** @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
 function targetPositions(frame,target,config,reach){
+  // Early Spawn draws the next mode's notes before a Mixed cut; they keep their own mode's layout.
+  if(target.presentation!==undefined&&target.presentation!==frame.presentation){if(!isPresentation(target.presentation))throw new TypeError("Gameplay target presentation is invalid");frame={...frame,presentation:target.presentation};}
   // The caller resolves shoulder-relative height every frame, including already-visible IDs.
   // Preserve the authored X and add bounce/sky only after this final base Y is selected.
   const targetY=frame.presentation==="boxing_collider"&&["punch","guard"].includes(target.kind)&&target.heightWorldY!==undefined?target.heightWorldY:null;

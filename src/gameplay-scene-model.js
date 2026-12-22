@@ -21,7 +21,7 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{cuePhase:"inactive"|"prepare"|"hold"|"descent"|"recovery"|"complete",sequencePhase:"prepare"|"hold"|"wait"|"descent"|"recovery"|"complete"|"failed"|"cancelled",active:boolean,expectedProgress:number,hands:Partial<Record<"left"|"right",AeroKneeHandView>>}} AeroKneeHandSequenceView */
 /** Caller supplies authored contact time and the same optional spawn bounds as ordinary notes, including rows before native acquisition opens. @typedef {{eventId:string,beatCenterMs:number,ghostStartMs?:number,normalSpawnMs?:number,skyPreludeStartMs?:number,trails:Partial<Record<"left"|"right",readonly AeroKneeHandPoint[]>>,view:AeroKneeHandSequenceView}} AeroKneeHandSequence */
 /** @typedef {{active:boolean,xDeflection:number,yDeflection:number}} AeroDesiredCameraDeflection */
-/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,ghostNotes?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,signCountdown?:{label:string,progress:number}|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,kneeEnabled?:boolean,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
+/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,earlySpawnDistanceWorldUnits?:number,ghostNotes?:boolean,webcamBoxing?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,signCountdown?:{label:string,progress:number}|null,songVideo?:HTMLVideoElement|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,kneeEnabled?:boolean,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
 /** @typedef {"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"} AeroAftermathFamily */
 /** Bounded assembly-owned hit-success aftermath entry; the 7-beat FIFO and eviction marking are assembly-owned. Punch `mode` picks the launch curve: `straight` | `hook` | `uppercut` — hooks take the hand sign toward center (left +X, right -X). Flow `mode` is `single` or `slice` (slice = two complementary side pieces with seeded horizontal separation + independent tumble). Guard `mode` is `bonk` (tiny pop impulse, then falls to the floor). 0.0.56 W2: `shape` carries the hit note's ACTUAL asset shape (`"arrow"` for directional notes, `"orb"` for directionless / any notes) so the "hit corpse" is a cut-in-half of the note's real glyph — not a generic circle for everything. Absent (legacy entries) falls back to the per-family default. m5ix.22: the corpse fill desaturates from the note's HAND colour (the active gameplay theme's note colour); an `appearanceColor` key from older callers is tolerated and ignored. 0.0.63 D5: optional `sliceT` (number 0..1) is the fraction along the glyph's long axis where the saber blade actually crossed at cut time (0 = tail, 1 = tip/head, 0.5 = midpoint); the renderer retains this scored metadata but the visual always splits the authored GLB along local X=0 for its entire tail-to-tip length (or an orb diameter), independent of crossing. @typedef {{targetId:string,hitCommitMs:number,family:AeroAftermathFamily,hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"single"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",sliceT?:number,guardSeparationWU?:number,evictedAtMs?:number,direction?:import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection|null}} AeroAftermathEntry */
 /** Assembly-owned bounded hazard-contact event (obstacle head collision, bomb touch); the renderer only derives the vignette envelope. @typedef {{eventId:string,atMs:number}} AeroHazardContactEvent */
@@ -183,6 +183,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   const experiment=normalizeGameplayVisualExperimentConfig(experimentConfig);
   if(!isPresentation(frame?.presentation)||!Number.isFinite(frame.nowMs)||!Array.isArray(frame.targets)||!(frame.showGameplayGrid===undefined||typeof frame.showGameplayGrid==="boolean")||!(frame.reducedMotion===undefined||typeof frame.reducedMotion==="boolean"))throw new TypeError("Gameplay frame is invalid");
   if(frame.ghostNotes!==undefined&&typeof frame.ghostNotes!=="boolean")throw new TypeError("Frame ghost notes must be boolean");
+  if(frame.earlySpawnDistanceWorldUnits!==undefined&&(!Number.isFinite(frame.earlySpawnDistanceWorldUnits)||frame.earlySpawnDistanceWorldUnits<=0))throw new TypeError("Early Spawn distance must be positive and finite");
   if(frame.kneeEnabled!==undefined&&typeof frame.kneeEnabled!=="boolean")throw new TypeError("Knee variant enabled state is invalid");
   const kneeSequences=normalizeKneeHandSequences(frame);
   if(frame.noseMarkerVisible!==undefined&&typeof frame.noseMarkerVisible!=="boolean")throw new TypeError("Frame nose marker visibility is invalid");
@@ -283,6 +284,30 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
     const result=targetObjects(frame,target,window,segments[2],theme,tuning,presentationConfig,reach,aftermathTargetIds);
     if(result.objects.length===0&&result.feedback.length===0)culled.push(target.id);
     else{objects.push(...result.objects);feedback.push(...result.feedback);}
+  }
+  if(frame.webcamBoxing===true&&frame.presentation!=="flow"&&!frame.xrTrackJoin&&frame.overlay!=="tracking_lost"&&colliderSettings.colliderScale>0){
+    const volume={scale:colliderSettings.colliderScale,depthForward:colliderSettings.colliderDepthForward,depthBackward:colliderSettings.colliderDepthBackward,depthBackwardAthleteFacing:colliderSettings.colliderDepthBackwardAthleteFacing};
+    for(const hand of /** @type {const} */(["left","right"])){
+      const pose=equipmentPoses[hand];
+      if(!pose)continue;
+      const parts=resolveGloveColliderParts(pose,volume),front=parts[0];
+      // Depth cue only: don't require lateral alignment or predict punch credit.
+      const bright=sorted.some(target=>{
+        if(target.kind!=="guard"&&(target.kind!=="punch"||target.hand!==hand))return false;
+        if(target.judgement==="hit"||target.judgement==="miss")return false;
+        const z=(frame.nowMs-target.beatCenterMs)*CANONICAL_WORLD_UNITS_PER_MS;
+        return parts.some(({start,end,axis,radius})=>{
+          const rimZ=radius*Math.hypot(axis.x,axis.y);
+          return z>=Math.min(start.z,end.z)-rimZ&&z<=Math.max(start.z,end.z)+rimZ;
+        });
+      });
+      // The paired grabber GLB has a .35 WU outer radius. Select one side
+      // and keep its outline clear of the glove, even with long rear reach.
+      const position={...judgeToPresentationPoint(front.start),z:front.start.z};
+      const size=front.radius*1.3/.35;
+      const ring=sceneObject(`boxing-contact-${hand}`,"icon",hand,null,position,{x:size,y:size,z:.2*size},null,"knee-strike/grabber-v1",0,bright?1:.32,null,false,true,null,null,position.z,44,null,null,null,null,hand==="left"?theme.leftHandColor:theme.rightHandColor);
+      objects.push(Object.freeze({...ring,kneeHand:hand,kneeTiltXRad:0}));
+    }
   }
   for(const entry of frame.aftermath??[]){
     const guardTarget=entry.family==="guard"?sorted.find((target)=>target.id===entry.targetId&&target.kind==="guard"):undefined;
@@ -387,7 +412,10 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const latest=interval.endMs+window.afterMs+tuning.spentCullMs;
   const obstacleNormalSpawnMs=continuousObstacle&&Number.isFinite(target.normalSpawnMs)?target.normalSpawnMs:null,obstacleSkyStartMs=obstacleNormalSpawnMs===null?null:Math.max(0,obstacleNormalSpawnMs-presentationConfig.skyPreludeDurationMs);
   const trajectoryStart=obstacleNormalSpawnMs!==null?(presentationConfig.skyMode==="prelude"?obstacleSkyStartMs:obstacleNormalSpawnMs):Number.isFinite(target.bounceStartMs)&&Number.isFinite(target.normalSpawnMs)&&Number.isFinite(target.skyPreludeStartMs)?(presentationConfig.skyMode==="prelude"?Number(target.skyPreludeStartMs):Number(target.normalSpawnMs)):null;
-  if(frame.nowMs>latest||(trajectoryStart===null?interval.startMs-frame.nowMs>tuning.futureCullMs:frame.nowMs<trajectoryStart))return{objects:[],feedback:[]};
+  // Early Spawn can exceed the default ten-second cull, including bombs
+  // and notes without a beat mapper. Use their explicit lane entry time.
+  const entryMs = frame.earlySpawnDistanceWorldUnits === undefined ? trajectoryStart : target.normalSpawnMs ?? trajectoryStart;
+  if(frame.nowMs>latest||(entryMs===null?interval.startMs-frame.nowMs>tuning.futureCullMs:frame.nowMs<entryMs))return{objects:[],feedback:[]};
   const state=targetState(target,frame.nowMs,interval,window);
   const role=targetRole(target);
   if(continuousObstacle){
@@ -396,7 +424,11 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
     if(state!=="hit"&&state!=="miss"&&frame.nowMs<wallGateMs)return{objects:[],feedback:[]};
     const geometry=target.gameplayGeometry;
     const obstacleScale=tuning.obstacleScaleFactor;
-    const z0=timestampToWorldZ(interval.startMs,frame.nowMs,tuning.worldUnitsPerMs),z1=timestampToWorldZ(interval.endMs,frame.nowMs,tuning.worldUnitsPerMs);
+    const z0=timestampToWorldZ(interval.startMs,frame.nowMs,tuning.worldUnitsPerMs);
+    // Reveal the wall from the lane end rather than through the video. Never
+    // shift its leading face or shorten the authored contact interval.
+    const tailZ=timestampToWorldZ(interval.endMs,frame.nowMs,tuning.worldUnitsPerMs);
+    const z1=frame.earlySpawnDistanceWorldUnits === undefined ? tailZ : Math.max(tailZ,-frame.earlySpawnDistanceWorldUnits-.5);
     const center=(z0+z1)/2,depth=Math.abs(z1-z0);
     const pulse=target.contactPulseProgress===undefined?0:1-clamp(Number(target.contactPulseProgress),0,1);
     const wallLiftY=obstacleNormalSpawnMs!==null&&presentationConfig.skyMode==="prelude"&&state!=="hit"&&state!=="miss"?testPresentationSkyOffsetY(frame.nowMs,obstacleSkyStartMs,obstacleNormalSpawnMs,presentationConfig):0;

@@ -29,7 +29,7 @@ try{
   browser=await chromium.launch({headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
   const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1});
   const errors=[];page.on("pageerror",(error)=>errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${address.port}/.testbed/demo/index.html`);
+  await page.goto(`http://127.0.0.1:${address.port}/.testbed/demo/index.html?shadows=1`);
   await page.waitForFunction(()=>Boolean(/** @type {any} */(globalThis).__AERO_RENDERER_TEST__?.ready),null,{timeout:60000});
 
   // ---- (1) Flat ----
@@ -120,7 +120,8 @@ try{
     const inv=new pc.Mat4().copy(rig.getWorldTransform()).invert(),toRig=(entity,x,y,z)=>{const world=entity.getWorldTransform().transformPoint(new pc.Vec3(x,y,z)),p=inv.transformPoint(world);return[p.x,p.y,p.z];};
     const rigVertices=[[-2.1,0,36],[2.1,0,36],[-2.1,0,-36],[2.1,0,-36]].map((p)=>toRig(trackEntity,...p));
     const bandObjects=result.model.objects.filter((o)=>o.kind==="guidance_band"),bands=bandObjects.map((o)=>o.position.z);
-    const bandTops=bandObjects.map((o)=>toRig(renderer.worldRoot.findByName(o.id),0,.5,0)[1]);
+    // Guidance bands are staged as batched box vertices (one mesh per alpha); measure every staged top vertex.
+    const bandTops=[...renderer.guidanceBatches.values()].filter((b)=>b.entity.enabled).flatMap((b)=>{const staged=b.mesh.primitive[0].count/b.indexCount*b.vertices,tops=[];for(let v=0;v<staged;v++)if(b.base[(v%b.vertices)*3+1]>0)tops.push(toRig(b.entity,b.positions[v*3],b.positions[v*3+1],b.positions[v*3+2])[1]);return tops;});
     const rampEnabled=Boolean(renderer.trackRamp?.entity.enabled),trackScale=trackEntity.getLocalScale().clone();
     const shots={};
     // Athlete view and side profile of the flat full-width substrate entering the fixture platform.

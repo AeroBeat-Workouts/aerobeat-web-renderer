@@ -9,7 +9,8 @@ import vm from 'node:vm';
 import * as pc from 'playcanvas';
 import { createAeroPlayCanvasRenderer } from '../src/index.js';
 import { createTransitionCueTimeline } from '../src/transition-cue-model.js';
-import { TransitionSignComponent } from '../src/transition-sign-component.js';
+import { TransitionSignComponent, videoPanelPlacement } from '../src/transition-sign-component.js';
+import { VIDEO_PANEL, videoPanelLayout } from '@aerobeat/web-ui/video-panel';
 import { saberPath,gloveSource,footPaths,arrowSource,transitionLabels,transitionPalettes } from '../src/transition-sign-art.js';
 // Keep the old module surfaces exact; do not expose the leaf's extra frame/draw API.
 assert.deepEqual(Object.keys(compatibilityArt).sort(),['paintTransitionSign','transitionLabels','transitionPalettes','saberPath','gloveSource','footPaths','arrowSource'].sort());
@@ -84,6 +85,8 @@ try{
  const calls=[],ctx=new Proxy({measureText:()=>({width:4.8})},{get:(target,key)=>key in target?target[key]:(...args)=>calls.push([key,...args])});
  const root={enabled:false,setLocalPosition(...p){this.position=p;},setLocalEulerAngles(...a){this.euler=a;},setLocalScale(...s){this.scale=s;},destroy(){calls.push(['destroy-root']);}};
  const component=Object.assign(Object.create(TransitionSignComponent.prototype),{root,context:ctx,canvas:{},texture:{setSource(){calls.push(['upload']);},destroy(){calls.push(['destroy-texture']);}},material:{destroy(){calls.push(['destroy-material']);}},frameMaterial:{destroy(){calls.push(['destroy-frame-material']);}},mesh:{destroy(){calls.push(['destroy-mesh']);}},theme:'aqua',drawnKey:'',disposed:false});
+ component.frame={};component.ink={};
+ for(const material of [component.material,component.frameMaterial])Object.assign(material,{opacity:1,update(){}});
  const prepared=createTransitionCueTimeline(timeline);
  component.update(prepared,999,-56);assert.equal(root.enabled,false);
  component.update(prepared,1288,-56);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
@@ -140,6 +143,62 @@ try{
  }
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  const empty=createTransitionCueTimeline([]);
+  const plane={setLocalPosition(...p){this.position=p;},setLocalScale(...s){this.scale=s;},destroy(){}};
+  const media={videoWidth:1920,videoHeight:1080,currentTime:1};
+  const videoPlacement={...xr,video:media};
+  const params={},videoMaterial={setParameter(key,value){params[key]=value;},update(){},destroy(){}};
+  // Theme already painted; aspect/alpha unset so production computes the letterbox and fade.
+  component.video={plane,material:videoMaterial,panel:{destroy(){}},canvas:{},frame:-1,theme:'aqua',aspect:0,alpha:-1,media:null,presented:0,callback:null,texture:{getSource(){return this.source;},setSource(source){this.source=source;},destroy(){}}};
+  const box=videoPanelPlacement();
+  assert.equal(box.width,8.4,'panel keeps the old video width');
+  assert.ok(Math.abs(box.height/box.width-VIDEO_PANEL.height/VIDEO_PANEL.width)<1e-12,'panel world aspect equals the common panel design aspect');
+  // mgrl6 + ruda5: every source fits the panel's fixed 16:9 opening at its own aspect ratio; 21:9 letterboxes, 4:3 and portrait pillarbox.
+  for(const [w,h,fits] of [[1920,1080,'both'],[854,480,'width'],[640,480,'height'],[1440,1080,'height'],[1114,480,'width'],[2560,1080,'width'],[1160,480,'width'],[1080,1920,'height']]){
+   media.videoWidth=w;media.videoHeight=h;
+   component.update(empty,900,-56,videoPlacement);
+   assert.deepEqual(root.position,modePosition,'video panel uses the switch anchor even without cues');
+   assert.deepEqual(plane.scale,[8.4,1,box.height],'panel size is fixed; the video never resizes it');
+   assert.ok(Math.abs(plane.position[1]-plane.scale[2]/2+4.2)<1e-12,'panel bottom stays on the sign lower rim at the far track');
+   assert.equal(plane.position[0],0,'centred on the sign');
+   const expected=videoPanelLayout(w,h),[cx,cy,cw,ch]=params.uContent,[vx,vy,vw,vh]=params.uVideoRect;
+   assert.deepEqual(params.uContent,[expected.content.x,expected.content.y,expected.content.width,expected.content.height]);
+   assert.deepEqual(params.uVideoRect,[expected.video.x,expected.video.y,expected.video.width,expected.video.height]);
+   assert.ok(Math.abs(cw/ch-16/9)<1e-12,'content opening is 16:9');
+   assert.ok(Math.abs(vw/vh-w/h)<1e-9,`${w}x${h}: video keeps the source aspect ratio (no stretch)`);
+   assert.ok(vx>=cx-1e-9&&vy>=cy-1e-9&&vx+vw<=cx+cw+1e-9&&vy+vh<=cy+ch+1e-9,`${w}x${h}: video stays inside the 16:9 opening`);
+   if(fits!=='height')assert.ok(Math.abs(vw-cw)<1e-9,`${w}x${h}: wide source fills the opening width (letterbox)`);
+   if(fits!=='width')assert.ok(Math.abs(vh-ch)<1e-9,`${w}x${h}: tall source fills the opening height (pillarbox)`);
+   assert.ok(Math.abs(vx+vw/2-(cx+cw/2))<1e-9&&Math.abs(vy+vh/2-(cy+ch/2))<1e-9,`${w}x${h}: video centred in the opening`);
+   assert.equal(component.ink.enabled,false);
+  }
+  assert.deepEqual([params.uSize,params.uRadius,params.uContentRadius],[undefined,undefined,undefined],'static uniforms are set once at creation');
+  media.videoWidth=1920;media.videoHeight=1080;
+  // 8d2nh: with video frame callbacks, upload once per presented frame, not once per XR frame; cancel on release.
+  {
+   const uploads=[],pending=new Map(),cancelled=[];let next=1;
+   const vfc={videoWidth:1114,videoHeight:480,currentTime:5,getVideoPlaybackQuality(){return {totalVideoFrames:999};},
+    requestVideoFrameCallback(cb){pending.set(next,cb);return next++;},cancelVideoFrameCallback(id){cancelled.push(id);pending.delete(id);}};
+   const present=n=>{const [[id,cb]]=pending;pending.delete(id);cb(0,{presentedFrames:n});};
+   const saved=component.video;
+   component.video={plane,material:videoMaterial,panel:{destroy(){}},canvas:{},frame:-1,theme:'aqua',aspect:0,alpha:-1,media:null,presented:0,callback:null,texture:{source:null,getSource(){return this.source;},setSource(s){this.source=s;uploads.push(s);},destroy(){}}};
+   const tick=()=>component.update(empty,900,-56,{...xr,video:vfc});
+   tick();assert.equal(uploads.length,1,'first frame uploads');assert.equal(pending.size,1,'one callback pending');
+   tick();tick();assert.equal(uploads.length,1,'XR frames without a new video frame do not re-upload');
+   present(1);tick();tick();assert.equal(uploads.length,2,'a presented frame uploads exactly once');
+   present(2);tick();assert.equal(uploads.length,3);assert.equal(pending.size,1,'callback re-armed after each frame');
+   const id=[...pending.keys()][0];component.releaseVideo();assert.deepEqual(cancelled,[id],'release cancels the pending callback');
+   component.video=saved;
+  }
+  component.update(prepared,1075,-56,videoPlacement);
+  assert.equal(component.material.opacity,.5);assert.equal(params.uAlpha,.5);
+  assert.equal(params.uTime,1.075,'seasonal twinkle follows the song clock');
+  component.update(prepared,1150,-56,videoPlacement);
+  assert.equal(component.frameMaterial.opacity,1);assert.equal(plane.enabled,false);
+  component.update(empty,1225,-56,videoPlacement);
+  assert.equal(plane.enabled,true);assert.equal(params.uAlpha,.5);
+  component.update(empty,1300,-56,videoPlacement);
+  assert.equal(params.uAlpha,1);
+ component.hide();assert.equal(component.video,null);
  for(const label of ['3','2','1']){
   component.update(empty,0,-56,{farZ:-72,surfaceY:-2,countdown:{label,progress:(3-Number(label))/3}});
   assert.equal(root.enabled,true);assert.equal(root.position[2],-72);

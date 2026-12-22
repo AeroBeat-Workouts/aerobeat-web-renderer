@@ -19,7 +19,7 @@ const views=[
   {name:"side",position:{x:0,y:1.15,z:6.7},pitch:-14,fov:50}
 ];
 const server=createServer(async(request,response)=>{try{const pathname=new URL(request.url??"/","http://127.0.0.1").pathname,brandingRelative=pathname.startsWith("/branding/")?pathname.slice(10):null,relative=pathname==="/"?".testbed/demo/index.html":pathname.slice(1),file=brandingRelative===null?normalize(join(root,relative)):normalize(join(brandingRoot,brandingRelative)),allowed=brandingRelative===null?root:brandingRoot;if(file!==allowed&&!file.startsWith(`${allowed}/`)){response.writeHead(403).end();return;}const content=await readFile(file),types={".html":"text/html",".js":"text/javascript",".json":"application/json",".svg":"image/svg+xml",".glb":"model/gltf-binary"};response.writeHead(200,{"content-type":types[extname(file)]??"application/octet-stream","cache-control":"no-store"});response.end(content);}catch{response.writeHead(404).end();}});
-await new Promise((done)=>server.listen(0,"127.0.0.1",done));const address=server.address();if(!address||typeof address==="string")throw new Error("Browser fixture server failed");const url=`http://127.0.0.1:${address.port}/.testbed/demo/index.html`;
+await new Promise((done)=>server.listen(0,"127.0.0.1",done));const address=server.address();if(!address||typeof address==="string")throw new Error("Browser fixture server failed");const url=`http://127.0.0.1:${address.port}/.testbed/demo/index.html?shadows=1`;
 let browser;
 try{
   browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1}),noise=[];

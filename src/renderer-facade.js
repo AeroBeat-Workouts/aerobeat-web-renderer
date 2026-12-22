@@ -25,10 +25,14 @@ const equipmentRoles=Object.freeze(["left_wrist","right_wrist"]);
 const equipmentModes=Object.freeze(["flow","boxing"]);
 const gameplayCameraModes=Object.freeze(["flow","boxing"]);
 const nativeTargetShadowAssets=new Set(["directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-target/hover-shell-strike-v1"]);
+/** `?shadows=1` on the page URL turns native shadows on (off by default; debug flag, no UI). @returns {boolean} */
+function shadowsRequestedByUrl(){try{return new URLSearchParams(globalThis.location?.search??"").get("shadows")==="1";}catch{return false;}}
 const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1"]);
 /** aerobeat-web-assembly-m5ix.10: one pooled entity per DISTINCT gameplay asset (live and Boxing/obstacle corpse) plus one
  *  feedback glyph and its four tier textures are built when the GLBs are ready, and their programs linked offscreen. This is
  *  per type, never per note: the pools still grow lazily to the live count and are reused for the rest of the song. */
+/** Guidance bands per batched draw: the scene model caps song rows at 64 (target arrivals 24 + 16 continuations). */
+const GUIDANCE_BATCH_CAPACITY=64;
 const gameplayPoolPrewarm=Object.freeze({live:Object.freeze(["track/blue-glass-v1","any-note/outlined-circle-v1","directional-arrow/rounded-outline-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-strike/grabber-v1","knee-strike/target-v1","knee-strike/trail-v1"]),aftermath:Object.freeze(["guard/outlined-shield-v1","wall/red-glass-v1","bomb/urchin-v1"]),feedbackTexts:Object.freeze(["Great","Good","Almost","Miss"])});
 /** A timer is a real host task: promise-only checkpoints would still block XR updates. */
 const yieldGameplayWarmup=()=>new Promise((resolve)=>setTimeout(resolve,0));
@@ -239,7 +243,11 @@ export class AeroPlayCanvasRenderer {
   constructor(options={}){
     this.serviceId=aeroPlayCanvasRendererServiceId;
     this.contextAttributes=options.contextAttributes??{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:false};
-    this.canvas=null;this.app=null;this.appStarted=false;this.cameraEntity=null;/** @type {import("playcanvas").Entity|null} Hosted mode: the gameplay world root under the host's XR rig. */ this.hostedWorldRoot=null;/** @type {{rig:import("playcanvas").Entity,parked:boolean,flat:{scale:number,anchor:{x:number,y:number,z:number},restore:{position:import("playcanvas").Vec3,euler:import("playcanvas").Vec3,fov:number},offUpdate:()=>void}|null,restore:{gammaCorrection:number,toneMapping:number,ambient:import("playcanvas").Color,exposure:number}}|null} */ this.hosted=null;this.fixedCamera=null;/** @type {{presenting:boolean,hosted?:boolean,requestedMode?:string,effectiveMode?:string|null,environmentBlendMode?:string|null,restoreClearColor?:import("playcanvas").Color|null,rejectStart?:((error:Error)=>void)|null,space:string|null,rig:any,fade?:any,onFrame:((info:{frame:unknown,timestampMs:number})=>void)|null,onEnd:(()=>void)|null,offUpdate:(()=>void)|null,offEnd:(()=>void)|null}|null} */ this.xr=null;/** @type {{lines:readonly string[],emphasis:"normal"|"countdown"}|null} */ this.xrHudRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrHud=null;/** @type {{lines:readonly string[]}|null} */ this.xrDevPanelRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrDevPanel=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayHazardGlowLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.shadowReceiverLayer=null;this.pool=[];this.assetPools=new Map();this.assetPoolGeneration=-1;this.aftermathAssetPools=new Map();this.assetMaterials=new WeakMap();this.kneeTrailSources=new WeakMap();this.materialStates=new WeakMap();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.activeCount=0;this.overlayEntities=[];this.entityMaterials=new WeakMap();this.ownedMaterials=new Set();this.sliceVariantMaterials=new Map();this.materialUidCounter=0;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.shadowLightEntity=null;
+    /** Native target/equipment shadows are off by default (Bead aerobeat-web-assembly-ircyr: Derrick, pending a webcam playtest).
+     *  `options.shadows` (boolean) wins; otherwise the page URL flag `?shadows=1` turns them on. Read once: the light's
+     *  shader key never changes mid-session, so no program recompiles mid-song. @type {boolean} */
+    this.shadowsEnabled=typeof options.shadows==="boolean"?options.shadows:shadowsRequestedByUrl();
+    this.canvas=null;this.app=null;this.appStarted=false;this.cameraEntity=null;/** @type {import("playcanvas").Entity|null} Hosted mode: the gameplay world root under the host's XR rig. */ this.hostedWorldRoot=null;/** @type {{rig:import("playcanvas").Entity,parked:boolean,flat:{scale:number,anchor:{x:number,y:number,z:number},restore:{position:import("playcanvas").Vec3,euler:import("playcanvas").Vec3,fov:number},offUpdate:()=>void}|null,restore:{gammaCorrection:number,toneMapping:number,ambient:import("playcanvas").Color,exposure:number}}|null} */ this.hosted=null;this.fixedCamera=null;/** @type {{presenting:boolean,hosted?:boolean,requestedMode?:string,effectiveMode?:string|null,environmentBlendMode?:string|null,restoreClearColor?:import("playcanvas").Color|null,rejectStart?:((error:Error)=>void)|null,space:string|null,rig:any,fade?:any,onFrame:((info:{frame:unknown,timestampMs:number})=>void)|null,onEnd:(()=>void)|null,offUpdate:(()=>void)|null,offEnd:(()=>void)|null}|null} */ this.xr=null;/** @type {{lines:readonly string[],emphasis:"normal"|"countdown"}|null} */ this.xrHudRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrHud=null;/** @type {{lines:readonly string[]}|null} */ this.xrDevPanelRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrDevPanel=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayHazardGlowLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.shadowReceiverLayer=null;this.pool=[];this.guidanceBatches=new Map();this.assetPools=new Map();this.assetPoolGeneration=-1;this.aftermathAssetPools=new Map();this.assetMaterials=new WeakMap();this.kneeTrailSources=new WeakMap();this.materialStates=new WeakMap();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.activeCount=0;this.overlayEntities=[];this.entityMaterials=new WeakMap();this.ownedMaterials=new Set();this.sliceVariantMaterials=new Map();this.materialUidCounter=0;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.shadowLightEntity=null;
     this.iconAtlasData=null;this.iconEntries=new Map();this.iconTexture=null;this.iconAtlasError=null;this.atlasRestorePending=false;
     this.feverSignal=new Float32Array(2);
     this.feedbackTextVisible=true;
@@ -285,7 +293,7 @@ export class AeroPlayCanvasRenderer {
     if(!this.app)return;const root=this.gameplayRoot,a=yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     root.setLocalPosition(pivot.x-c*pivot.x-s*pivot.z,0,pivot.z+s*pivot.x-c*pivot.z);root.setLocalEulerAngles(0,yaw,0);root.setLocalScale(1,1,1);
   }
-  destroyGameplayLaneRoot(){this.gameplayLaneRoot?.destroy();this.gameplayLaneRoot=null;}
+  destroyGameplayLaneRoot(){this.gameplayLaneRoot?.destroy();this.gameplayLaneRoot=null;this.guidanceBatches=new Map();}
   attach(canvas,options=this.contextAttributes){
     if(this.destroyed)return this.describe();
     if(this.canvas===canvas&&this.app)return this.describe();
@@ -351,7 +359,7 @@ export class AeroPlayCanvasRenderer {
     if(this.hosted&&this.xr)this.finishXrPresentation(this.xr);else{const state=this.xr;void this.endXrPresentation();if(state)this.finishXrPresentation(state);}this.destroyXrHud();this.xrHudRequest=null;this.destroyXrDevPanel();this.xrDevPanelRequest=null;this.setDebugCameraEnabled(false);this.debugCameraAuthoringInputEnabled=true;
     if(this.canvas){this.canvas.removeEventListener("webglcontextlost",this.onContextLost);this.canvas.removeEventListener("webglcontextrestored",this.onContextRestored);}
     this.disposeTransitionSign();this.destroyInstantiatedPools();this.destroyHazardGlow();this.destroyShadowLight();this.destroyGameplayLaneRoot();this.environmentOwner.dispose();this.environmentLoadPromise=null;this.gameplayAssetLoader.dispose();this.gameplayAssetLoadPromise=null;for(const material of this.ownedMaterials)material.destroy();this.ownedMaterials.clear();this.materialStates=new WeakMap();
-    const app=this.app,hosted=this.hosted;this.removeGameplayLayers();if(hosted){const cam=this.cameraEntity?.camera;if(cam){cam.gammaCorrection=hosted.restore.gammaCorrection;cam.toneMapping=hosted.restore.toneMapping;}if(app){app.scene.ambientLight=hosted.restore.ambient;app.scene.exposure=hosted.restore.exposure;}try{this.hostedWorldRoot?.destroy();}catch{}}this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.appStarted=false;this.cameraEntity=null;this.pool=[];this.assetPools=new Map();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.overlayEntities=[];this.iconTexture=null;this.atlasRestorePending=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();this.cursorDiagnostics=Object.freeze({instanceCount:0,assetId:"athlete-marker/sphere-v1",roles:Object.freeze([]),depthTest:true,depthWrite:true});this.equipmentDiagnostics=Object.freeze({instanceCount:0,roles:Object.freeze([]),modes:Object.freeze([]),depthTest:true,depthWrite:false});
+    const app=this.app,hosted=this.hosted;this.removeGameplayLayers();if(hosted){const cam=this.cameraEntity?.camera;if(cam){cam.gammaCorrection=hosted.restore.gammaCorrection;cam.toneMapping=hosted.restore.toneMapping;}if(app){app.scene.ambientLight=hosted.restore.ambient;app.scene.exposure=hosted.restore.exposure;}try{this.hostedWorldRoot?.destroy();}catch{}}this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.appStarted=false;this.cameraEntity=null;this.pool=[];this.guidanceBatches=new Map();this.assetPools=new Map();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.overlayEntities=[];this.iconTexture=null;this.atlasRestorePending=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();this.cursorDiagnostics=Object.freeze({instanceCount:0,assetId:"athlete-marker/sphere-v1",roles:Object.freeze([]),depthTest:true,depthWrite:true});this.equipmentDiagnostics=Object.freeze({instanceCount:0,roles:Object.freeze([]),modes:Object.freeze([]),depthTest:true,depthWrite:false});
     if(app&&!hosted){try{app.destroy();}catch{}}
     this.canvas=null;this.contextLost=false;projectionReadyRenderers.delete(this);this.testPresentationConfig=defaultTestPresentationConfig;this.gameplayVisualExperimentConfig=defaultGameplayVisualExperimentConfig;this.gameplayCameraPoses=Object.freeze({});this.activeGameplayCameraMode=null;this.resetProductionCameraParallax();if(!this.destroyed)this.state="unsupported";return this.describe();
   }
@@ -472,7 +480,8 @@ export class AeroPlayCanvasRenderer {
   /** @param {import('./gameplay-scene-model.js').AeroGameplayFrame} frame @param {import('./gameplay-scene-model.js').AeroGameplaySceneModel} model */
   syncTransitionSign(frame,model){
     const countdown=this.xr?.presenting?frame.signCountdown:null;
-    if(!this.app||this.destroyed||this.contextLost||this.hosted?.parked||(!countdown&&!this.transitionCueTimeline.cues.length)){this.transitionSign?.hide();return;}
+    const video=this.xr?.presenting?frame.songVideo:null;
+    if(!this.app||this.destroyed||this.contextLost||this.hosted?.parked||(!video&&!countdown&&!this.transitionCueTimeline.cues.length)){this.transitionSign?.hide();return;}
     if(!this.transitionSign)this.transitionSign=new TransitionSignComponent(this.app,this.gameplayRoot,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD);
     const config=this.testPresentationConfig,spawnDistance=config.normalSpawnDistanceWorldUnits+(config.skyMode==='prelude'?config.skyPreludeDurationMs*this.tuning.worldUnitsPerMs:0);
     let farthestZ=-spawnDistance;
@@ -480,7 +489,7 @@ export class AeroPlayCanvasRenderer {
     const track=this.xr?.presenting?model.objects.find(object=>object.kind==='track'):null;
     this.transitionSign.update(this.transitionCueTimeline,frame.nowMs,farthestZ,track?{
       farZ:track.position.z-36*track.scale.z,surfaceY:track.position.y,
-      currentLane:frame.gameplayLaneFrame,destinationLane:frame.transitionDestinationLaneFrame,countdown
+      currentLane:frame.gameplayLaneFrame,destinationLane:frame.transitionDestinationLaneFrame,countdown,video
     }:null);
     const sign=this.transitionSign,kind=sign.active?.cue.kind;
     if(!kind)return;
@@ -879,12 +888,12 @@ export class AeroPlayCanvasRenderer {
     this.syncXrHud();this.syncXrDevPanel();this.applyXrPerformance(true);resolve();
   }
   /**
-   * Quest performance while presenting: fixed foveated rendering, a steady 72 Hz target and no
+   * Quest performance while presenting: fixed foveated rendering, a 90 Hz request (72 Hz fallback) and no
    * dynamic shadow map (a 2048 PCF map is costly on mobile GPUs and barely visible in VR).
    * Restored on exit, so flat rendering is unchanged.
    * @param {boolean} on
    */
-  applyXrPerformance(on){const xr=this.app?.xr,light=this.xr?.hosted?null:this.shadowLightEntity?.light;try{if(on&&xr){if(xr.fixedFoveation!==null&&xr.fixedFoveation!==undefined)xr.fixedFoveation=1;const rates=xr.supportedFrameRates;if(Array.isArray(rates)&&rates.includes(72))xr.updateTargetFrameRate(72);}}catch{}if(light){if(on){this.xrShadowsWere=light.castShadows;light.castShadows=false;}else if(this.xrShadowsWere!==undefined){light.castShadows=this.xrShadowsWere;this.xrShadowsWere=undefined;}}if(!this.xr?.hosted)this.warmPooledPrograms();}
+  applyXrPerformance(on){const xr=this.app?.xr,light=this.xr?.hosted?null:this.shadowLightEntity?.light;try{if(on&&xr){if(xr.fixedFoveation!==null&&xr.fixedFoveation!==undefined)xr.fixedFoveation=1;const rates=xr.supportedFrameRates;if(rates?.includes(90))xr.updateTargetFrameRate(90);else if(rates?.includes(72))xr.updateTargetFrameRate(72);}}catch{}if(light){if(on){this.xrShadowsWere=light.castShadows;light.castShadows=false;}else if(this.xrShadowsWere!==undefined){light.castShadows=this.xrShadowsWere;this.xrShadowsWere=undefined;}}if(!this.xr?.hosted)this.warmPooledPrograms();}
   /**
    * Move the VR rig (reference-space metres to presentation world units). Optional `hitPlaneDistanceM` (metres from the
    * body centre to the hit plane along facing, finite >= 0) enables the VR track join onto the theme floor (setXrFloor).
@@ -926,7 +935,7 @@ export class AeroPlayCanvasRenderer {
     this.feedbackTextFrame=[];
     this.transitionSign=null;this.gameplayLaneRoot=null;
     if(this.xr){this.xr.offUpdate?.();this.xr.offEnd?.();this.xr=null;}if(this.hosted?.flat){this.hosted.flat.offUpdate();}
-    this.xrHud=null;this.xrDevPanel=null;this.xrRigState=null;this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.cameraEntity=null;this.canvas=null;this.shadowLightEntity=null;this.shadowFloorEntity=null;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.gameplayHazardGlowLayer=null;this.shadowReceiverLayer=null;this.ownedMaterials.clear();this.assetPools=new Map();this.aftermathAssetPools=new Map();this.pool=[];this.feedbackPool=[];this.markerPool=[];this.equipmentPools=new Map();this.overlayEntities=[];this.gameplayAssetLoader.dispose();this.environmentOwner.dispose();
+    this.xrHud=null;this.xrDevPanel=null;this.xrRigState=null;this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.cameraEntity=null;this.canvas=null;this.shadowLightEntity=null;this.shadowFloorEntity=null;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.gameplayHazardGlowLayer=null;this.shadowReceiverLayer=null;this.ownedMaterials.clear();this.assetPools=new Map();this.aftermathAssetPools=new Map();this.pool=[];this.guidanceBatches=new Map();this.feedbackPool=[];this.markerPool=[];this.equipmentPools=new Map();this.overlayEntities=[];this.gameplayAssetLoader.dispose();this.environmentOwner.dispose();
   }
   /**
    * Flat hosted mode (m5ix.20, no XR): the host application's own "update" drives gameplay frames, and the host
@@ -1150,14 +1159,16 @@ export class AeroPlayCanvasRenderer {
       this.xrTurnInkLayer=null;
     }
     const gridLayer=this.gameplayGridLayer,guidanceLayer=this.gameplayGuidanceLayer,targetLayer=this.gameplayTargetLayer,colliderOverlayLayer=this.gameplayColliderOverlayLayer,flowColliderOverlayLayer=this.flowColliderOverlayLayer,hazardGlowLayer=this.gameplayHazardGlowLayer,receiverLayer=this.shadowReceiverLayer;this.shadowReceiverLayer=null;this.flowColliderOverlayLayer=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayColliderOverlayLayer=null;this.gameplayHazardGlowLayer=null;if(this.cameraEntity?.camera)this.cameraEntity.camera.layers=this.cameraEntity.camera.layers.filter((id)=>![gridLayer?.id,guidanceLayer?.id,targetLayer?.id,colliderOverlayLayer?.id,flowColliderOverlayLayer?.id,hazardGlowLayer?.id,receiverLayer?.id].includes(id));if(gridLayer)this.app?.scene.layers.removeTransparent(gridLayer);if(guidanceLayer)this.app?.scene.layers.removeTransparent(guidanceLayer);if(targetLayer)this.app?.scene.layers.remove(targetLayer);if(colliderOverlayLayer)this.app?.scene.layers.removeTransparent(colliderOverlayLayer);if(flowColliderOverlayLayer)this.app?.scene.layers.removeTransparent(flowColliderOverlayLayer);if(hazardGlowLayer)this.app?.scene.layers.removeTransparent(hazardGlowLayer);if(receiverLayer)this.app?.scene.layers.removeTransparent(receiverLayer);}
-  /** Create a downward directional light with PCF3 shadows for equipment and live targets. */
+  /** Create a downward directional light with PCF3 shadows for equipment and live targets. With shadows off (the
+   *  default) the same light still lights the scene but casts nothing, and there is no shadow map or receiver floor. */
   createShadowLight(){
     if(!this.app)return;
     this.destroyShadowLight();
     const entity=new pc.Entity("shadow-light",this.app);
-    entity.addComponent("light",{type:"directional",color:new pc.Color(1,1,1),intensity:2,castShadows:true,shadowType:pc.SHADOW_PCF3_32F,shadowResolution:2048,shadowIntensity:.4,shadowBias:0.001,normalOffsetBias:0.02,shadowDistance:12,layers:[pc.LAYERID_WORLD,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD,this.shadowReceiverLayer?.id??pc.LAYERID_WORLD]});
+    entity.addComponent("light",{type:"directional",color:new pc.Color(1,1,1),intensity:2,castShadows:this.shadowsEnabled,shadowType:pc.SHADOW_PCF3_32F,shadowResolution:2048,shadowIntensity:.4,shadowBias:0.001,normalOffsetBias:0.02,shadowDistance:12,layers:[pc.LAYERID_WORLD,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD,this.shadowReceiverLayer?.id??pc.LAYERID_WORLD]});
     this.worldRoot.addChild(entity);
     this.shadowLightEntity=entity;
+    if(!this.shadowsEnabled)return;
     // Hug the visible glass top, not its submerged volume bottom: the shared
     // opaque ocean writes depth below it. Keep the same native catcher and X ±2.1 extent.
     const floor=new pc.Entity("aero-shadow-floor",this.app);
@@ -1207,7 +1218,7 @@ export class AeroPlayCanvasRenderer {
     if(this.shadowLightEntity){this.shadowLightEntity.destroy();this.shadowLightEntity=null;}
     if(this.shadowFloorEntity){this.shadowFloorEntity.destroy();this.shadowFloorEntity=null;}
   }
-  useGameplayLayer(entity,kind){const layerId=kind==="grid"?this.gameplayGridLayer?.id:kind==="guidance"?this.gameplayGuidanceLayer?.id:kind==="target"?this.gameplayTargetLayer?.id:kind==="collider_overlay"?this.gameplayColliderOverlayLayer?.id:pc.LAYERID_WORLD;for(const component of entity.findComponents?.("render")??[])component.layers=[layerId??pc.LAYERID_WORLD];}
+  useGameplayLayer(entity,kind){const layerId=kind==="grid"?this.gameplayGridLayer?.id:kind==="guidance"?this.gameplayGuidanceLayer?.id:kind==="target"?this.gameplayTargetLayer?.id:kind==="collider_overlay"?this.gameplayColliderOverlayLayer?.id:pc.LAYERID_WORLD;const id=layerId??pc.LAYERID_WORLD;for(const component of entity.findComponents?.("render")??[]){const layers=component.layers;if(layers.length===1&&layers[0]===id)continue;component.layers=[id];}}
   lanePreview(frame){
     const destination=frame.transitionDestinationLaneFrame;
     if(!this.xr?.presenting)return null;
@@ -1267,18 +1278,26 @@ export class AeroPlayCanvasRenderer {
   updateSceneObjects(objects,guidance,preview=null){
     if(preview)objects=this.previewTracks(objects,preview);
     const loader=this.gameplayAssetLoader.describe(),mode=loader.state;if(mode==="ready"&&this.assetPoolGeneration!==loader.generation){this.destroyInstantiatedPools();this.assetPoolGeneration=loader.generation;}
-    for(const entity of this.pool)entity.enabled=false;for(const entries of this.assetPools.values())for(const entity of entries)entity.enabled=false;for(const entries of this.aftermathAssetPools.values())for(const entity of entries)entity.enabled=false;for(const entry of this.feedbackPool)entry.root.enabled=false;for(const entity of this.colliderOverlayPrimitivePool??[])entity.enabled=false;for(const entity of this.flowColliderCapsulePool??[])entity.enabled=false;for(const entity of this.boxingColliderWirePool??[])entity.enabled=false;for(const entity of this.boxingColliderCylinderPool??[])entity.enabled=false;for(const entity of this.wristBombColliderPool??[])entity.enabled=false;for(const entity of this.colliderOverlayConePool??[])entity.enabled=false;
+    // Pooled entities used this frame stay enabled; only unused ones are disabled after staging (same end state as
+    // disabling every pool first, without removing and re-adding each live mesh instance to its layers every frame).
+    const used=this.scenePoolUsed??=new Set();used.clear();
+    try{this.stageSceneObjects(objects,guidance,preview,loader,mode,used);}finally{this.disableUnusedScenePools(used);}
+  }
+  /** @param {Set<import("playcanvas").Entity>} used */
+  disableUnusedScenePools(used){const off=(entity)=>{if(!used.has(entity))entity.enabled=false;};for(const entity of this.pool)off(entity);for(const entries of this.assetPools.values())for(const entity of entries)off(entity);for(const entries of this.aftermathAssetPools.values())for(const entity of entries)off(entity);for(const entry of this.feedbackPool)off(entry.root);for(const entity of this.colliderOverlayPrimitivePool??[])off(entity);for(const entity of this.flowColliderCapsulePool??[])off(entity);for(const entity of this.boxingColliderWirePool??[])off(entity);for(const entity of this.boxingColliderCylinderPool??[])off(entity);for(const entity of this.wristBombColliderPool??[])off(entity);for(const entity of this.colliderOverlayConePool??[])off(entity);}
+  /** @param {Set<import("playcanvas").Entity>} used */
+  stageSceneObjects(objects,guidance,preview,loader,mode,used){
     this.feedbackTextFrame=[];
-    const assetCounts=new Map(),aftermathCounts=new Map(),renderedCounts=new Map();let primitiveIndex=0,wristBombIndex=0,feedbackIndex=0,fallbackCount=0,drawIndex=0;
+    const assetCounts=new Map(),aftermathCounts=new Map(),renderedCounts=new Map();let primitiveIndex=0,wristBombIndex=0,feedbackIndex=0,fallbackCount=0,drawIndex=0;const guidanceBands=[];
     for(const object of objects){let entity=null;if(object.kind==="hazard_glow")continue;
       // Knee art has no primitive substitute, including explicit loader fallback.
       if(object.kneeHand&&mode!=="ready")continue;
-      if(object.kind==="feedback"){const trackY=objects.find((entry)=>entry.kind==="track")?.position.y??gameplayWorldGrid.floorY-.08,drawOrder=object.renderOrder*100+drawIndex;if(object.feedback)this.feedbackTextFrame.push({object,drawOrder,trackY});if(!this.feedbackTextVisible){if(object.feedback)drawIndex++;continue;}entity=this.acquireFeedbackEntity(feedbackIndex++,object,trackY);if(entity)this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(entity)renderedCounts.set("world-feedback",(renderedCounts.get("world-feedback")??0)+1);continue;}if(object.kind==="aftermath"){const aftermathAsset=object.assetId??"any-note/outlined-circle-v1",index=aftermathCounts.get(aftermathAsset)??0;aftermathCounts.set(aftermathAsset,index+1);entity=mode==="ready"?this.acquireAftermathAssetEntity(aftermathAsset,index):this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;entity.enabled=true;entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);this.useGameplayLayer(entity,"target");this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(mode==="ready"&&object.aftermath?.sliceSign!=null)this.applyAftermathAppearance(object,entity);else if(mode==="ready")this.applyAftermathWholeAppearance(object,entity);else this.updateMaterial(entity,object.appearanceColor??this.roleColor(object.role),object.alpha,null,false,false);renderedCounts.set(aftermathAsset,(renderedCounts.get(aftermathAsset)??0)+1);continue;}if(object.kind==="collider_square"||object.kind==="collider_volume"||object.kind==="wrist_bomb_collider"||object.kind==="tolerance_cone"){entity=this.acquireColliderOverlayEntity(object,object.kind==="wrist_bomb_collider"?(wristBombIndex++):primitiveIndex++);if(!entity)continue;entity.enabled=true;entity.name=object.id;this.applyColliderOverlayAppearance(object,entity);
-      this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(object.kind==="collider_volume"&&object.shape==="cylinder")this.stageBoxingColliderWire(object);renderedCounts.set(object.kind,(renderedCounts.get(object.kind)??0)+1);continue;}if(object.assetId){if(mode==="ready"){const index=assetCounts.get(object.assetId)??0;entity=this.acquireAssetEntity(object.assetId,index);assetCounts.set(object.assetId,index+1);}else if(mode==="fallback"){entity=this.acquirePrimitiveEntity(primitiveIndex++);fallbackCount+=1;}}else entity=this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;this.useGameplayLayer(entity,object.kind==="cell"||object.kind==="lane"||object.kind==="timing"?"grid":object.kind==="guidance_band"?"guidance":object.kind==="icon"?"target":"world");entity.enabled=true;entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);
+      if(object.kind==="feedback"){const trackY=objects.find((entry)=>entry.kind==="track")?.position.y??gameplayWorldGrid.floorY-.08,drawOrder=object.renderOrder*100+drawIndex;if(object.feedback)this.feedbackTextFrame.push({object,drawOrder,trackY});if(!this.feedbackTextVisible){if(object.feedback)drawIndex++;continue;}entity=this.acquireFeedbackEntity(feedbackIndex++,object,trackY);if(entity)used.add(this.feedbackPool[feedbackIndex-1].root);if(entity)this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(entity)renderedCounts.set("world-feedback",(renderedCounts.get("world-feedback")??0)+1);continue;}if(object.kind==="aftermath"){const aftermathAsset=object.assetId??"any-note/outlined-circle-v1",index=aftermathCounts.get(aftermathAsset)??0;aftermathCounts.set(aftermathAsset,index+1);entity=mode==="ready"?this.acquireAftermathAssetEntity(aftermathAsset,index):this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;entity.enabled=true;used.add(entity);entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);this.useGameplayLayer(entity,"target");this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(mode==="ready"&&object.aftermath?.sliceSign!=null)this.applyAftermathAppearance(object,entity);else if(mode==="ready")this.applyAftermathWholeAppearance(object,entity);else this.updateMaterial(entity,object.appearanceColor??this.roleColor(object.role),object.alpha,null,false,false);renderedCounts.set(aftermathAsset,(renderedCounts.get(aftermathAsset)??0)+1);continue;}if(object.kind==="collider_square"||object.kind==="collider_volume"||object.kind==="wrist_bomb_collider"||object.kind==="tolerance_cone"){entity=this.acquireColliderOverlayEntity(object,object.kind==="wrist_bomb_collider"?(wristBombIndex++):primitiveIndex++);if(!entity)continue;entity.enabled=true;used.add(entity);entity.name=object.id;this.applyColliderOverlayAppearance(object,entity);
+      this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(object.kind==="collider_volume"&&object.shape==="cylinder")used.add(this.stageBoxingColliderWire(object));renderedCounts.set(object.kind,(renderedCounts.get(object.kind)??0)+1);continue;}if(object.kind==="guidance_band"){guidanceBands.push({object,order:object.renderOrder*100+drawIndex++});continue;}if(object.assetId){if(mode==="ready"){const index=assetCounts.get(object.assetId)??0;entity=this.acquireAssetEntity(object.assetId,index);assetCounts.set(object.assetId,index+1);}else if(mode==="fallback"){entity=this.acquirePrimitiveEntity(primitiveIndex++);fallbackCount+=1;}}else entity=this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;this.useGameplayLayer(entity,object.kind==="cell"||object.kind==="lane"||object.kind==="timing"?"grid":object.kind==="guidance_band"?"guidance":object.kind==="icon"?"target":"world");entity.enabled=true;used.add(entity);entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);
       if(preview&&(object.id==='track-preview'||preview.arriving.has(object.targetId)))this.poseOnDestination(entity,preview);
       this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);const appearance=object.appearanceColor??this.roleColor(object.role);if(object.assetId&&mode==="ready"){this.applyAssetAppearance(entity,object.assetId,appearance,object.alpha,object.kind==="obstacle"&&object.tintMix>0);if(object.kneeHand)this.applyKneeHandAsset(entity,object);renderedCounts.set(object.assetId,(renderedCounts.get(object.assetId)??0)+1);}else this.updateMaterial(entity,appearance,object.alpha,null,object.state==="spent",false);}
     this.applyHazardGlow(objects.find((entry)=>entry.kind==="hazard_glow")??null);
-    this.activeCount=[...renderedCounts.values()].reduce((sum,value)=>sum+value,0)+primitiveIndex;this.sceneDiagnostics=buildSceneDiagnostics(objects,guidance,mode,loader,renderedCounts,fallbackCount);
+    const guidanceBandCount=this.stageGuidanceBands(guidanceBands);this.activeCount=[...renderedCounts.values()].reduce((sum,value)=>sum+value,0)+primitiveIndex+guidanceBandCount;this.sceneDiagnostics=buildSceneDiagnostics(objects,guidance,mode,loader,renderedCounts,fallbackCount);
   }
   acquireAssetEntity(assetId,index){let entries=this.assetPools.get(assetId);if(!entries){entries=[];this.assetPools.set(assetId,entries);}while(entries.length<=index){const resource=this.gameplayAssetLoader.resourceFor(assetId);if(!resource?.instantiateRenderEntity)return null;const entity=resource.instantiateRenderEntity({castShadows:nativeTargetShadowAssets.has(assetId),receiveShadows:false});entity.enabled=false;this.cloneAssetMaterials(entity);if(assetId==="track/blue-glass-v1"){
       const records=this.assetMaterials.get(entity)??[];
@@ -1482,13 +1501,15 @@ export class AeroPlayCanvasRenderer {
       // render/link error. The host may update/render XR immediately afterwards.
       const draw=(entity,base,state,prepareOnly=false)=>{
         if(entity.enabled&&entity!==this.shadowFloorEntity)return;
-        const enabled=entity.enabled;
+        // Save each node's own flag, not the hierarchy-effective getter: a parked hosted world (root disabled)
+        // reads false for every child, and restoring that turned the shadow receiver off for good (ircyr).
+        const ownEnabled=(node)=>Boolean(Reflect.get(node,"_enabled")),enabled=ownEnabled(entity);
         const meshes=entity.findComponents("render").flatMap((component)=>component.meshInstances);
         if(!meshes.length)return;
         const records=this.assetMaterials.get(entity)??[],materialsBefore=records.map((record)=>record.meshInstance.material);
         const transform={position:entity.getLocalPosition().clone(),rotation:entity.getLocalRotation().clone(),scale:entity.getLocalScale().clone()},renderTarget=device.getRenderTarget();
         const saved=[],parents=[];
-        for(let parent=entity.parent;parent&&parent!==this.gameplayRoot;parent=parent.parent){parents.push({parent,enabled:parent.enabled});}
+        for(let parent=entity.parent;parent&&parent!==this.gameplayRoot;parent=parent.parent){parents.push({parent,enabled:ownEnabled(parent)});}
         try{
           for(const {parent} of parents)parent.enabled=true;
           if(base)for(const record of records)record.meshInstance.material=record.material;
@@ -1535,6 +1556,33 @@ export class AeroPlayCanvasRenderer {
       if(layer){if(cameraEntity?.camera)layer.removeCamera(cameraEntity.camera);if(light)layer.removeLight(light);}
       warmupLightEntity?.destroy();cameraEntity?.destroy();target?.destroy();texture?.destroy();
     }
+  }
+  /**
+   * yq7nz: every guidance band of the frame in ONE draw per band alpha (arrival .32, continuation .16)
+   * instead of one pooled box entity each. Same box geometry and vertex format as the pooled "box"
+   * primitive, same pooled material state (updateMaterial), layer and draw order (the first band's),
+   * so the shader is the already-warmed primitive variant. Bands are one colour with normal blending,
+   * depth write off, so their blend result does not depend on draw order.
+   * @param {{object:import("./gameplay-scene-model.js").AeroGameplaySceneObject,order:number}[]} bands @returns {number}
+   */
+  stageGuidanceBands(bands){
+    /** @type {Map<number,{object:import("./gameplay-scene-model.js").AeroGameplaySceneObject,order:number}[]>} */ const byAlpha=new Map();for(const band of bands){const group=byAlpha.get(band.object.alpha);if(group)group.push(band);else byAlpha.set(band.object.alpha,[band]);}
+    for(const [alpha,batch] of this.guidanceBatches)if(!byAlpha.has(alpha))batch.entity.enabled=false;
+    let staged=0;
+    for(const [alpha,group] of byAlpha){const batch=this.acquireGuidanceBatch(alpha);if(!batch)continue;const {entity,mesh,positions,base,vertices,indexCount,capacity}=batch,count=Math.min(group.length,capacity);
+      for(let index=0;index<count;index++){const {position,scale}=group[index].object;for(let vertex=0;vertex<vertices;vertex++){const source=vertex*3,target=(index*vertices+vertex)*3;positions[target]=position.x+scale.x*base[source];positions[target+1]=position.y+scale.y*base[source+1];positions[target+2]=position.z+scale.z*base[source+2];}}
+      if(!count){entity.enabled=false;continue;}mesh.setPositions(positions,3,count*vertices);mesh.update(pc.PRIMITIVE_TRIANGLES,false);mesh.primitive[0].count=count*indexCount;
+      const first=group[0].object;entity.enabled=true;entity.name=`guidance-bands-${alpha}`;this.applyDrawOrder(entity,group[0].order);this.updateMaterial(entity,first.appearanceColor??this.roleColor(first.role),alpha,null,first.state==="spent",false);staged+=count;}
+    return staged;
+  }
+  /** @param {number} alpha */
+  acquireGuidanceBatch(alpha){
+    const existing=this.guidanceBatches.get(alpha);if(existing)return existing;if(!this.app)return null;
+    const box=new pc.BoxGeometry(),capacity=GUIDANCE_BATCH_CAPACITY,vertices=box.positions.length/3,base=Float32Array.from(box.positions),normals=new Float32Array(box.normals.length*capacity),uvs=new Float32Array(box.uvs.length*capacity),uvs1=new Float32Array(box.uvs1.length*capacity),indices=[];
+    for(let index=0;index<capacity;index++){normals.set(box.normals,index*box.normals.length);uvs.set(box.uvs,index*box.uvs.length);uvs1.set(box.uvs1,index*box.uvs1.length);for(const value of box.indices)indices.push(value+index*vertices);}
+    const positions=new Float32Array(base.length*capacity),mesh=new pc.Mesh(this.app.graphicsDevice);mesh.clear(true,false,vertices*capacity,indices.length);mesh.setPositions(positions);mesh.setNormals(normals);mesh.setUvs(0,uvs);mesh.setUvs(1,uvs1);mesh.setIndices(indices);mesh.update();mesh.primitive[0].count=0;
+    const material=this.makeMaterial(),entity=new pc.Entity(`guidance-bands-${alpha}`,this.app);entity.addComponent("render",{material});const meshInstance=new pc.MeshInstance(mesh,material);meshInstance.cull=false;/** @type {import("playcanvas").RenderComponent} */(entity.render).meshInstances=[meshInstance];this.entityMaterials.set(entity,material);entity.enabled=false;this.gameplayRoot.addChild(entity);this.useGameplayLayer(entity,"guidance");
+    const batch={entity,mesh,positions,base,vertices,indexCount:box.indices.length,capacity};this.guidanceBatches.set(alpha,batch);return batch;
   }
   acquirePrimitiveEntity(index){while(this.pool.length<=index)this.pool.push(this.makeEntity(`pooled-${this.pool.length}`,"box"));return this.pool[index];}
   /** Acquire dedicated wrist spheres or the existing box/cone collider overlay geometry. */
@@ -1632,6 +1680,7 @@ export class AeroPlayCanvasRenderer {
     const {x,y,z,w}=object.capsule.orientation;
     wire.setLocalRotation(new pc.Quat(x,y,z,w));
     this.applyDrawOrder(wire,object.renderOrder*100);
+    return wire;
   }
   /** 0.0.53 W2: apply appearance for one collider-overlay scene object (unlit, bounded alpha, dedicated transparent layer). */
   applyColliderOverlayAppearance(object,entity){
@@ -1967,7 +2016,7 @@ export class AeroPlayCanvasRenderer {
       addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});
     created.lock().set(pixels);created.unlock();this.feedbackTextures.set(text,created);return created;
   }
-  clearSceneObjects(){this.setFever(false);this.feedbackTextFrame=[];this.transitionSign?.hide();for(const entity of this.pool)entity.enabled=false;for(const entries of this.assetPools.values())for(const entity of entries)entity.enabled=false;for(const entries of this.aftermathAssetPools.values())for(const entity of entries)entity.enabled=false;for(const entity of this.colliderOverlayPrimitivePool??[])entity.enabled=false;for(const entity of this.flowColliderCapsulePool??[])entity.enabled=false;for(const entity of this.boxingColliderWirePool??[])entity.enabled=false;for(const entity of this.boxingColliderCylinderPool??[])entity.enabled=false;for(const entity of this.wristBombColliderPool??[])entity.enabled=false;for(const entity of this.colliderOverlayConePool??[])entity.enabled=false;for(const entry of this.feedbackPool)entry.root.enabled=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();}
+  clearSceneObjects(){this.setFever(false);this.feedbackTextFrame=[];this.transitionSign?.hide();for(const entity of this.pool)entity.enabled=false;for(const batch of this.guidanceBatches.values())batch.entity.enabled=false;for(const entries of this.assetPools.values())for(const entity of entries)entity.enabled=false;for(const entries of this.aftermathAssetPools.values())for(const entity of entries)entity.enabled=false;for(const entity of this.colliderOverlayPrimitivePool??[])entity.enabled=false;for(const entity of this.flowColliderCapsulePool??[])entity.enabled=false;for(const entity of this.boxingColliderWirePool??[])entity.enabled=false;for(const entity of this.boxingColliderCylinderPool??[])entity.enabled=false;for(const entity of this.wristBombColliderPool??[])entity.enabled=false;for(const entity of this.colliderOverlayConePool??[])entity.enabled=false;for(const entry of this.feedbackPool)entry.root.enabled=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();}
   destroyPrimitiveEntity(entity){const material=this.entityMaterials.get(entity);if(material&&this.ownedMaterials.delete(material))material.destroy();entity.destroy();}
   destroyMarkerPool(){for(const entity of this.markerPool){const records=this.assetMaterials.get(entity)??[];for(const record of records)if(record.materialOwned)record.material.destroy();if(records.length)entity.destroy();else this.destroyPrimitiveEntity(entity);}this.markerPool=[];this.markerPoolMode="none";}
   destroyEquipmentPools(){for(const entries of this.equipmentPools.values())for(const entity of entries.slice(1)){for(const record of this.assetMaterials.get(entity)??[])if(record.materialOwned)record.material.destroy();const material=this.entityMaterials.get(entity);if(material&&this.ownedMaterials.delete(material))material.destroy();}for(const root of this.equipmentPoseRoots.values())root.destroy();this.equipmentPools.clear();this.equipmentPoseRoots.clear();this.equipmentGlbEntities.clear();this.equipmentPrimitiveChildren.clear();}

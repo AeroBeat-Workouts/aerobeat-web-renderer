@@ -11,6 +11,15 @@ import {
 assert.equal(aeroPlayCanvasRendererServiceId,"aero.renderer.playcanvas");
 assert.equal(equipmentPoseContractsCommit,"9544415ee5e42deaa4de99967c961d158d6720d7","renderer cylinder and pose semantics must remain pinned to the shared contracts owner commit");
 const debugRenderer=createAeroPlayCanvasRenderer();assert.equal(Object.getOwnPropertySymbols(debugRenderer).length,0,"m5ix.22: the per-song effective-palette seam is removed");assert.equal(debugRenderer[Symbol.for("aerobeat.web-renderer.internal-effective-palette")],undefined);debugRenderer.resetDebugCamera();const debugRotation=new pc.Quat().setFromEulerAngles(debugRenderer.debugPitch*180/Math.PI,debugRenderer.debugYaw*180/Math.PI,0),debugForward=debugRotation.transformVector(new pc.Vec3(0,0,-1));assert.ok(debugForward.z<-.99,"reset debug camera must face negative-Z gameplay");assert.ok(Math.abs(debugForward.y)<1e-12,"reset debug camera must use Derrick-reviewed level pitch");assert.equal(debugRenderer.debugYaw,0);
+for(const [supportedFrameRates,expected] of [[[72,90,120],[90]],[[90],[90]],[[72,80],[72]],[[80,120],[]],[null,[]]]){
+  const renderer=createAeroPlayCanvasRenderer(),requests=[];
+  renderer.xr={hosted:true};
+  renderer.app={xr:{supportedFrameRates,updateTargetFrameRate:rate=>requests.push(rate)}};
+  renderer.applyXrPerformance(true);
+  assert.deepEqual(requests,expected,`XR target for ${supportedFrameRates}`);
+  renderer.applyXrPerformance(false);
+  assert.deepEqual(requests,expected,"XR exit must not request a frame rate");
+}
 const motionFrame=Object.freeze({presentation:"flow",nowMs:0,targets:[]});
 const approximate=(actual,expected,message,tolerance=1e-9)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${message}: ${actual} != ${expected}`);
 const makeMotionRenderer=(yaw=0)=>{let now=0;const renderer=createAeroPlayCanvasRenderer({now:()=>now});renderer.debugEnabled=true;renderer.debugYaw=yaw;return{renderer,advance(milliseconds){now+=milliseconds;renderer.renderGameplayFrame(motionFrame);}};};

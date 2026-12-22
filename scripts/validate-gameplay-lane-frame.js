@@ -149,7 +149,9 @@ for(const hosted of [false,true]){
   const model={objects:[{kind:'track',position:track.getLocalPosition(),scale:track.getLocalScale()}]};
   const ink={render:{layers:[17]}};
   renderer.xrTurnInkLayer={id:23};
-  renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root,ink,layer:17});
+  // jmtpr crossfade: update() toggles the themed frame and reads sign opacity; stub them (no GPU material here).
+  const frameEntity={enabled:false};
+  renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root,ink,layer:17,frame:frameEntity,material:{opacity:1},frameMaterial:{}});
   for(const [from,to,kind] of [
     [30,60,'left'],[-30,-60,'right'],[150,-180,'left'],[-180,150,'right'],
     // Native clock positions 11 ↔ 12 wrap between -330° and identity.
@@ -164,6 +166,7 @@ for(const hosted of [false,true]){
       Object.assign(renderer.transitionSign,{theme:timeline.theme,drawnKey:`${timeline.theme}/${kind}/${phase}/${timeline.durations.boxing}`});
       renderer.syncTransitionSign({nowMs,gameplayLaneFrame:current,transitionDestinationLaneFrame:destination},model);
       assert.deepEqual(ink.render.layers,[23],'XR turn ink uses the post-scenery layer');
+      assert.equal(frameEntity.enabled,true,'themed frame shown with its turn sign');
       near(matrix(lane),before,'arrow never moves current track early');
     }
     const targets=[{id:'old',beatCenterMs:699},{id:'cut',beatCenterMs:700},{id:'future',beatCenterMs:1100}];

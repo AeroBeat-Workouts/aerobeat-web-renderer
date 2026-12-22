@@ -62,6 +62,10 @@ The background/environment, XR rig, camera and head never enter the gameplay lan
 
 The legacy `AeroWebGl2Renderer`, `createAeroWebGl2Renderer`, `aero.renderer.webgl2`, `buildGameplayRenderPlan`, and 2D/2.5D gameplay plan are removed rather than aliased.
 
+## Shadows (off by default)
+
+Native shadows are off by default in every mode (flat/webcam, hosted VR, standalone XR, AR) until Derrick re-confirms after a webcam playtest that they are worth their GPU cost. With them off, the directional light still lights the scene but casts nothing: there is no shadow map and no shadow receiver floor. Add `?shadows=1` to the page URL to turn them on for a comparison; the constructor option `createAeroPlayCanvasRenderer({shadows:true})` does the same in tests. The setting is read once per renderer, so the light's shader key never changes mid-song. The shadow descriptions below apply only when shadows are on.
+
 ## World and timing contract
 
 The authoritative body grid is row-major from top-left and uses one equal world unit per canonical cell. A strict private `showGameplayGrid` frame boolean defaults hidden and only exact `true` enables the twelve neutral Flow/Boxing Grid faces; safe/blocked overlays, track, targets, walls, feedback, and separately staged markers remain; timing tiles remain only for settings-absent legacy frames, while Boxing Lanes never creates the floor. Grid coordinates use one equal world unit per canonical cell: four columns map to X `[-1.5, -0.5, 0.5, 1.5]`, and three rows map to Y `[2, 1, 0]`. Visible neutral/safe/blocked cell faces use equal X/Y insets inside that pitch, and normalized calibrated cursors use the same `4 × 3` outer bounds. Time maps only to world Z with `z = -(timestampMs - nowMs) * worldUnitsPerMs`: future events are farther toward world `-Z` and approach zero. The fixed athlete camera sits on world `+Z`, looks along camera-local/world `-Z`, and therefore projects world `+X` screen-right. Source scoring cells, timestamps, judgements, variants, and conversion records are never rewritten by the renderer.

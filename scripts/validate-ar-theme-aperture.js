@@ -109,6 +109,61 @@ for(const yaw of [-90,37,90]) {
     const offset=origin.clone().add(ray.mulScalar(t)).sub(c);
     close(offset.dot(right),1.75); close(offset.dot(new pc.Vec3(0,1,0)),0);
 }
+// Portal visibility: theme layers get cone culling and per-eye scissor only while the window is set
+// in an actual AR session; World/foreground never does. Destroy restores the device and meshes.
+const sky = new pc.Layer({name:'Sky'}), mi = new pc.MeshInstance(new pc.Mesh(device), new pc.StandardMaterial(), new pc.GraphNode());
+sky.addMeshInstances([mi]);
+const fgMi = new pc.MeshInstance(new pc.Mesh(device), new pc.StandardMaterial(), new pc.GraphNode()); foreground.addMeshInstances([fgMi]);
+assert.throws(()=>createArThemeAperture({app,camera,layerIndex:index,themeLayers:[{}]}),/host_invalid/);
+const scene = Object.assign(new pc.EventHandler(), {layers:composition});
+const camEntity = {camera:{layers:[theme.id,foreground.id],camera:{xrActive:false,xrViews:null,updateViewTransforms(){}}}};
+const papp = Object.assign(new pc.EventHandler(), {graphicsDevice:device,root:new pc.GraphNode(),scene,xr:Object.assign(new pc.EventHandler(),{active:true,type:pc.XRTYPE_AR,session:{environmentBlendMode:'alpha-blend'},camera:camEntity}),frame:1});
+const deviceViewport = device.setViewport;
+const portalAperture = createArThemeAperture({app:papp,camera:camEntity,layerIndex:index,themeLayers:[sky]});
+portalAperture.setWindow({centerM:{x:0,y:1.4,z:-3},right:{x:1,y:0,z:0},up:{x:0,y:1,z:0},radiusM:2.5,featherM:.5});
+scene.fire('prerender:layer', camEntity.camera, sky, false);
+assert.equal(device.setViewport, deviceViewport, 'no XR views: no scissor hook');
+const view = new pc.RenderView(); view.setViewport(0,0,32,64);
+view.setView(new pc.Mat4().setPerspective(90,.5,.05,100).data, new pc.Mat4().setTranslate(0,1.6,0).data); view.updateTransforms(null);
+Object.assign(camEntity.camera.camera, {xrActive:true,xrViews:[view],frustum:new pc.Frustum()});
+camEntity.camera.camera.frustum.setFromMat4(view.projViewOffMat);
+scene.fire('prerender:layer', camEntity.camera, sky, false);
+assert.notEqual(device.setViewport, deviceViewport, 'theme layer renders with the eye scissor');
+const scissors = []; const deviceScissor = device.setScissor; device.setScissor = (...r) => scissors.push(r);
+device.setViewport(0,0,32,64); device.setScissor = deviceScissor;
+assert.equal(scissors.length,1); assert.ok(scissors[0][2] < 32 || scissors[0][3] < 64, 'scissor is smaller than the eye');
+scene.fire('postrender:layer', camEntity.camera, sky, false);
+assert.equal(device.setViewport, deviceViewport, 'device restored after the layer');
+scene.fire('prerender:layer', camEntity.camera, foreground, false);
+assert.equal(device.setViewport, deviceViewport, 'gameplay layers are never scissored');
+assert.equal(typeof mi.isVisibleFunc, 'function'); assert.equal(fgMi.isVisibleFunc, null);
+assert.equal(mi.isVisibleFunc.call(mi, camEntity.camera.camera), false, 'mesh at the origin is beside/below the window');
+mi.node.setLocalPosition(0,1.4,-20); mi.node.syncHierarchy?.();
+assert.equal(mi.isVisibleFunc.call(mi, camEntity.camera.camera), true, 'mesh straight through the window is drawn');
+// A theme's own visibility test is chained, never replaced: its veto survives the portal cull,
+// and the portal still culls what the window cannot show.
+const ownCalls = []; let ownVerdict = false;
+const own = function (c) { ownCalls.push([this, c]); return ownVerdict; };
+const ownMi = new pc.MeshInstance(new pc.Mesh(device), new pc.StandardMaterial(), new pc.GraphNode());
+ownMi.isVisibleFunc = own; ownMi.node.setLocalPosition(0,1.4,-20); sky.addMeshInstances([ownMi]);
+papp.frame++; scene.fire('prerender:layer', camEntity.camera, sky, false); scene.fire('postrender:layer', camEntity.camera, sky, false);
+assert.notEqual(ownMi.isVisibleFunc, own, 'portal test chained onto the theme callback');
+assert.equal(ownMi.isVisibleFunc.call(ownMi, camEntity.camera.camera), false, 'theme veto survives through the window');
+assert.deepEqual(ownCalls.at(-1), [ownMi, camEntity.camera.camera], 'theme callback runs with its mesh and camera');
+ownVerdict = true;
+assert.equal(ownMi.isVisibleFunc.call(ownMi, camEntity.camera.camera), true, 'both pass: drawn');
+ownMi.node.setLocalPosition(40,1.4,-30);
+assert.equal(ownMi.isVisibleFunc.call(ownMi, camEntity.camera.camera), false, 'theme says yes, portal still culls beside the window');
+const chained = ownMi.isVisibleFunc; papp.frame++; scene.fire('prerender:layer', camEntity.camera, sky, false); scene.fire('postrender:layer', camEntity.camera, sky, false);
+assert.equal(ownMi.isVisibleFunc, chained, 'no double chaining on later frames');
+// A callback installed later by someone else is left alone on teardown.
+const laterMi = new pc.MeshInstance(new pc.Mesh(device), new pc.StandardMaterial(), new pc.GraphNode()); sky.addMeshInstances([laterMi]);
+papp.frame++; scene.fire('prerender:layer', camEntity.camera, sky, false); scene.fire('postrender:layer', camEntity.camera, sky, false);
+const later = () => true; laterMi.isVisibleFunc = later;
+portalAperture.destroy();
+assert.equal(mi.isVisibleFunc, null); assert.equal(ownMi.isVisibleFunc, own, 'destroy restores the theme callback');
+assert.equal(laterMi.isVisibleFunc, later, 'destroy only restores slots that still hold the portal wrapper');
+assert.equal(scene.hasEvent('prerender:layer'), false);
 const added = new pc.Layer({name:'later-owner'}); camera.camera.layers.push(added.id);
 aperture.destroy(); aperture.destroy(); aperture.setWindow(null);
 assert.throws(()=>aperture.setWindow(window),/destroyed/);
@@ -117,4 +172,6 @@ assert.deepEqual(composition.layerList,before);
 assert.deepEqual(camera.camera.layers,[theme.id,foreground.id,added.id]);
 assert.equal(app.hasEvent('prerender'),false); assert.equal(xr.hasEvent('end'),false);
 device.destroy();
+// Portal visibility math (facing/away/near/partly-behind/lane-switch) runs with the aperture checks.
+await import('./validate-ar-theme-portal.js');
 console.log('AR theme aperture: native material/layer/lifecycle + projection algebra PASS (source-only; no GPU/session/compositor proof)');

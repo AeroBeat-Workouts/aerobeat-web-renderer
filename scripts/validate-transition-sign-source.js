@@ -148,25 +148,47 @@ try{
   const videoPlacement={...xr,video:media};
   const params={},videoMaterial={setParameter(key,value){params[key]=value;},update(){},destroy(){}};
   // Theme already painted; aspect/alpha unset so production computes the letterbox and fade.
-  component.video={plane,material:videoMaterial,panel:{destroy(){}},canvas:{},frame:-1,theme:'aqua',aspect:0,alpha:-1,texture:{getSource(){return this.source;},setSource(source){this.source=source;},destroy(){}}};
+  component.video={plane,material:videoMaterial,panel:{destroy(){}},canvas:{},frame:-1,theme:'aqua',aspect:0,alpha:-1,media:null,presented:0,callback:null,texture:{getSource(){return this.source;},setSource(source){this.source=source;},destroy(){}}};
   const box=videoPanelPlacement();
   assert.equal(box.width,8.4,'panel keeps the old video width');
   assert.ok(Math.abs(box.height/box.width-VIDEO_PANEL.height/VIDEO_PANEL.width)<1e-12,'panel world aspect equals the common panel design aspect');
-  for(const [width,height] of [[1920,1080],[1080,1920],[1440,1080],[2560,1080]]){
-   media.videoWidth=width;media.videoHeight=height;
+  // mgrl6 + ruda5: every source fits the panel's fixed 16:9 opening at its own aspect ratio; 21:9 letterboxes, 4:3 and portrait pillarbox.
+  for(const [w,h,fits] of [[1920,1080,'both'],[854,480,'width'],[640,480,'height'],[1440,1080,'height'],[1114,480,'width'],[2560,1080,'width'],[1160,480,'width'],[1080,1920,'height']]){
+   media.videoWidth=w;media.videoHeight=h;
    component.update(empty,900,-56,videoPlacement);
    assert.deepEqual(root.position,modePosition,'video panel uses the switch anchor even without cues');
    assert.deepEqual(plane.scale,[8.4,1,box.height],'panel size is fixed; the video never resizes it');
-   assert.ok(Math.abs(plane.position[1]-plane.scale[2]/2+4.2)<1e-12,'panel bottom stays on the sign bottom at the far track');
-   assert.equal(plane.position[0],0);
-   const expected=videoPanelLayout(width,height);
+   assert.ok(Math.abs(plane.position[1]-plane.scale[2]/2+4.2)<1e-12,'panel bottom stays on the sign lower rim at the far track');
+   assert.equal(plane.position[0],0,'centred on the sign');
+   const expected=videoPanelLayout(w,h),[cx,cy,cw,ch]=params.uContent,[vx,vy,vw,vh]=params.uVideoRect;
    assert.deepEqual(params.uContent,[expected.content.x,expected.content.y,expected.content.width,expected.content.height]);
    assert.deepEqual(params.uVideoRect,[expected.video.x,expected.video.y,expected.video.width,expected.video.height]);
-   assert.ok(Math.abs(params.uVideoRect[2]/params.uVideoRect[3]-width/height)<1e-9,`${width}x${height}: source aspect kept`);
+   assert.ok(Math.abs(cw/ch-16/9)<1e-12,'content opening is 16:9');
+   assert.ok(Math.abs(vw/vh-w/h)<1e-9,`${w}x${h}: video keeps the source aspect ratio (no stretch)`);
+   assert.ok(vx>=cx-1e-9&&vy>=cy-1e-9&&vx+vw<=cx+cw+1e-9&&vy+vh<=cy+ch+1e-9,`${w}x${h}: video stays inside the 16:9 opening`);
+   if(fits!=='height')assert.ok(Math.abs(vw-cw)<1e-9,`${w}x${h}: wide source fills the opening width (letterbox)`);
+   if(fits!=='width')assert.ok(Math.abs(vh-ch)<1e-9,`${w}x${h}: tall source fills the opening height (pillarbox)`);
+   assert.ok(Math.abs(vx+vw/2-(cx+cw/2))<1e-9&&Math.abs(vy+vh/2-(cy+ch/2))<1e-9,`${w}x${h}: video centred in the opening`);
    assert.equal(component.ink.enabled,false);
   }
   assert.deepEqual([params.uSize,params.uRadius,params.uContentRadius],[undefined,undefined,undefined],'static uniforms are set once at creation');
   media.videoWidth=1920;media.videoHeight=1080;
+  // 8d2nh: with video frame callbacks, upload once per presented frame, not once per XR frame; cancel on release.
+  {
+   const uploads=[],pending=new Map(),cancelled=[];let next=1;
+   const vfc={videoWidth:1114,videoHeight:480,currentTime:5,getVideoPlaybackQuality(){return {totalVideoFrames:999};},
+    requestVideoFrameCallback(cb){pending.set(next,cb);return next++;},cancelVideoFrameCallback(id){cancelled.push(id);pending.delete(id);}};
+   const present=n=>{const [[id,cb]]=pending;pending.delete(id);cb(0,{presentedFrames:n});};
+   const saved=component.video;
+   component.video={plane,material:videoMaterial,panel:{destroy(){}},canvas:{},frame:-1,theme:'aqua',aspect:0,alpha:-1,media:null,presented:0,callback:null,texture:{source:null,getSource(){return this.source;},setSource(s){this.source=s;uploads.push(s);},destroy(){}}};
+   const tick=()=>component.update(empty,900,-56,{...xr,video:vfc});
+   tick();assert.equal(uploads.length,1,'first frame uploads');assert.equal(pending.size,1,'one callback pending');
+   tick();tick();assert.equal(uploads.length,1,'XR frames without a new video frame do not re-upload');
+   present(1);tick();tick();assert.equal(uploads.length,2,'a presented frame uploads exactly once');
+   present(2);tick();assert.equal(uploads.length,3);assert.equal(pending.size,1,'callback re-armed after each frame');
+   const id=[...pending.keys()][0];component.releaseVideo();assert.deepEqual(cancelled,[id],'release cancels the pending callback');
+   component.video=saved;
+  }
   component.update(prepared,1075,-56,videoPlacement);
   assert.equal(component.material.opacity,.5);assert.equal(params.uAlpha,.5);
   assert.equal(params.uTime,1.075,'seasonal twinkle follows the song clock');

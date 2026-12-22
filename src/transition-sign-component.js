@@ -39,7 +39,7 @@ export class TransitionSignComponent{
   this.frameMaterial=new pc.StandardMaterial();this.frameMaterial.name='aero-transition-sign-themed-frame';this.frameMaterial.useLighting=false;this.frameMaterial.diffuse.set(0,0,0);this.frameMaterial.emissive.set(1,1,1);this.frameMaterial.emissiveVertexColor=true;this.frameMaterial.cull=pc.CULLFACE_NONE;this.frameMaterial.update();
   this.frame=new pc.Entity('aero-transition-sign-frame',app);this.root.addChild(this.frame);
   this.lastSignMs=-Infinity;
-  /** @type {{plane:pc.Entity,texture:pc.Texture,panel:pc.Texture,canvas:HTMLCanvasElement,material:pc.ShaderMaterial,frame:number,theme:string,aspect:number,alpha:number}|null} */this.video=null;
+  /** @type {{plane:pc.Entity,texture:pc.Texture,panel:pc.Texture,canvas:HTMLCanvasElement,material:pc.ShaderMaterial,frame:number,theme:string,aspect:number,alpha:number,media:HTMLVideoElement|null,presented:number,callback:number|null}|null} */this.video=null;
   /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
  /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
@@ -102,7 +102,7 @@ export class TransitionSignComponent{
    const plane=new pc.Entity('aero-song-video',this.app);
    plane.addComponent('render',{type:'plane',material,layers:[this.layer],castShadows:false,receiveShadows:false});
    plane.setLocalEulerAngles(90,0,0);this.root.addChild(plane);
-   this.video={plane,texture,panel,canvas,material,frame:-1,theme:'',aspect:0,alpha:-1};
+   this.video={plane,texture,panel,canvas,material,frame:-1,theme:'',aspect:0,alpha:-1,media:null,presented:0,callback:null};
   }
   const video=this.video,{plane,texture,material}=video;
   if(video.theme!==theme){
@@ -110,6 +110,7 @@ export class TransitionSignComponent{
    paintVideoPanel(context,theme,2);video.panel.setSource(video.canvas);
    material.setParameter('uMode',videoPanelStyle(theme).mode);video.theme=theme;
   }
+  // One fit rule (web-ui videoPanelLayout): the source keeps its aspect inside the fixed 16:9 opening; wide letterboxes, 4:3 and portrait pillarbox.
   const aspect=media.videoWidth/media.videoHeight;
   if(aspect!==video.aspect){
    const {content,video:rect}=videoPanelLayout(media.videoWidth,media.videoHeight);
@@ -120,11 +121,25 @@ export class TransitionSignComponent{
   plane.enabled=true;plane.setLocalScale(box.width,1,box.height);plane.setLocalPosition(0,box.y,box.z);
   if(video.alpha!==alpha){material.setParameter('uAlpha',alpha);video.alpha=alpha;}
   material.setParameter('uTime',nowMs/1000);
-  const frame=media.getVideoPlaybackQuality?.().totalVideoFrames||media.currentTime;
+  // A detached <video> refreshes its paintable frame only about every 250 ms unless a video frame callback is pending.
+  // In an XR session Chromium runs these callbacks from the XR frame loop, so each decoded frame is shown and uploaded once.
+  if(video.media!==media){
+   video.media?.cancelVideoFrameCallback?.(video.callback);
+   video.media=media;video.presented=0;video.callback=null;
+   if(typeof media.requestVideoFrameCallback==='function'){
+    const presented=(/** @type {number} */_now,/** @type {{presentedFrames?:number}} */metadata)=>{
+     if(this.video!==video||video.media!==media)return;
+     video.presented=metadata?.presentedFrames??video.presented+1;video.callback=media.requestVideoFrameCallback(presented);
+    };
+    video.callback=media.requestVideoFrameCallback(presented);
+   }
+  }
+  const frame=video.callback!==null?video.presented:media.getVideoPlaybackQuality?.().totalVideoFrames||media.currentTime;
   if(frame!==video.frame||texture.getSource()!==media){texture.setSource(media);video.frame=frame;}
  }
  releaseVideo(){
   if(!this.video)return;
+  if(this.video.callback!==null)this.video.media?.cancelVideoFrameCallback?.(this.video.callback);
   this.video.plane.destroy();this.video.texture.destroy();this.video.panel.destroy();this.video.material.destroy();this.video=null;
  }
  hide(){this.root.enabled=false;this.active=null;this.lastSignMs=-Infinity;this.releaseVideo();}

@@ -174,16 +174,34 @@ function createPortalVisibility({app, camera, aperture, themeLayers}) {
         frame = portalFrame(eyes, /** @type {NonNullable<typeof window>} */ (window));
         computedFrame = app.frame;
         // Theme meshes come and go with theme swaps: adopt any new cullable one.
-        for (const l of themeLayers) for (const mi of l.meshInstances) if (mi.cull && !mi.isVisibleFunc) mi.isVisibleFunc = visible;
+        for (const l of themeLayers) for (const mi of l.meshInstances) if (mi.cull) adopt(mi);
         return frame;
     };
-    /** Default frustum test, plus the portal cones for this camera while the window is set. @this {pc.MeshInstance} @param {pc.Camera} c */
-    function visible(c) {
-        const aabb = this.aabb; sphere.center.copy(aabb.center); sphere.radius = aabb.halfExtents.length();
-        if (c.frustum.containsSphere(sphere) <= 0) return false;
+    // A theme may install its own visibility test (e.g. a union AABB with per-member checks).
+    // Chain it, never replace it: a mesh draws only if its own test AND the portal test pass.
+    /** @type {WeakMap<pc.MeshInstance,{chained:Function,prior:Function|null}>} */
+    const chains = new WeakMap();
+    /** @param {pc.MeshInstance} mi */
+    const adopt = mi => {
+        const known = chains.get(mi);
+        if (known && mi.isVisibleFunc === known.chained) return;
+        const prior = mi.isVisibleFunc ?? null;
+        /** @this {pc.MeshInstance} @param {pc.Camera} c */
+        const chained = function (c) { return (prior ? prior.call(this, c) : inFrustum(this, c)) && throughPortal(this, c); };
+        chains.set(mi, {chained, prior}); mi.isVisibleFunc = chained;
+    };
+    /** The engine's default test. @param {pc.MeshInstance} mi @param {pc.Camera} c */
+    const inFrustum = (mi, c) => {
+        const aabb = mi.aabb; sphere.center.copy(aabb.center); sphere.radius = aabb.halfExtents.length();
+        return c.frustum.containsSphere(sphere) > 0;
+    };
+    /** Portal cones for this camera while the window is set. @param {pc.MeshInstance} mi @param {pc.Camera} c */
+    const throughPortal = (mi, c) => {
         const f = c === cam ? current() : null;
-        return !f || portalShows(f, sphere.center, sphere.radius);
-    }
+        if (!f) return true;
+        const aabb = mi.aabb; sphere.center.copy(aabb.center); sphere.radius = aabb.halfExtents.length();
+        return portalShows(f, sphere.center, sphere.radius);
+    };
     // The forward renderer sets each eye's viewport before each draw, and setupViewport resets
     // the scissor to the full target before any layer clear. While a scissored layer renders,
     // follow each eye viewport with that eye's rect; clears stay full size.
@@ -210,7 +228,10 @@ function createPortalVisibility({app, camera, aperture, themeLayers}) {
         setWindow(w) { window = w; computedFrame = -1; },
         destroy() {
             scene.off('prerender:layer', before); scene.off('postrender:layer', after); after();
-            for (const l of themeLayers) for (const mi of l.meshInstances) if (mi.isVisibleFunc === visible) mi.isVisibleFunc = null;
+            for (const l of themeLayers) for (const mi of l.meshInstances) {
+                const known = chains.get(mi);
+                if (known && mi.isVisibleFunc === known.chained) mi.isVisibleFunc = known.prior;
+            }
         }
     };
 }

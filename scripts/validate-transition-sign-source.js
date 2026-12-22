@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import * as pc from 'playcanvas';
 import { createAeroPlayCanvasRenderer } from '../src/index.js';
 import { createTransitionCueTimeline } from '../src/transition-cue-model.js';
-import { TransitionSignComponent, videoPanelPlacement } from '../src/transition-sign-component.js';
+import { TransitionSignComponent, videoPanelPlacement, transitionSignParts } from '../src/transition-sign-component.js';
 import { VIDEO_PANEL, videoPanelLayout } from '@aerobeat/web-ui/video-panel';
 import { saberPath,gloveSource,footPaths,arrowSource,transitionLabels,transitionPalettes } from '../src/transition-sign-art.js';
 // Keep the old module surfaces exact; do not expose the leaf's extra frame/draw API.
@@ -65,7 +65,18 @@ assert.deepEqual(transitionPalettes,{aqua:['#39dcff','#ff639c','#101c2c'],winter
 const renderer=createAeroPlayCanvasRenderer();assert.deepEqual(renderer.transitionCueTimeline.cues,[]);
 const timeline=[{id:'box',kind:'boxing',startMs:1000,endMs:4000}];renderer.setTransitionCueTimeline(timeline);const retained=renderer.transitionCueTimeline;assert.throws(()=>renderer.setTransitionCueTimeline([{...timeline[0],endMs:0}]));assert.equal(renderer.transitionCueTimeline,retained);
 let hidden=0,disposed=0;renderer.transitionSign={hide(){hidden++;},dispose(){disposed++;}};
-renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);renderer.clear();assert.equal(hidden,2);renderer.detach();assert.equal(disposed,1);assert.equal(renderer.transitionSign,null);renderer.destroy();
+renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);
+{
+ // Setting a timeline on an attached renderer prepares and links its signs right away; context loss drops them.
+ const facade=createAeroPlayCanvasRenderer(),events=[],saved=globalThis.document;globalThis.document=/** @type {any} */({});
+ facade.app={graphicsDevice:{}};facade.transitionSign={hide(){},prepare(value){events.push(['prepare',value.theme]);return events.length===1;},warmPrograms(){events.push(['warm']);},dispose(){events.push(['dispose']);}};
+ facade.setTransitionCueTimeline([]);assert.deepEqual(events,[]);
+ facade.setTransitionCueTimeline(timeline,{theme:'winter'});assert.deepEqual(events,[['prepare','winter'],['warm']]);
+ facade.prepareTransitionSign();assert.deepEqual(events.at(-1),['prepare','winter'],'warm-up repeat links nothing new');
+ facade.contextLost=true;facade.setTransitionCueTimeline(timeline);assert.equal(events.length,3);
+ facade.disposeTransitionSign();assert.equal(facade.transitionSign,null);
+ if(saved===undefined)delete globalThis.document;else globalThis.document=saved;facade.app=null;facade.destroy();
+}renderer.clear();assert.equal(hidden,2);renderer.detach();assert.equal(disposed,1);assert.equal(renderer.transitionSign,null);renderer.destroy();
 // Exercise the real facade presentation/depth handoff without a browser or GPU.
 {
  const facade=createAeroPlayCanvasRenderer(),updates=[];
@@ -79,14 +90,21 @@ renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);renderer.clear();as
  assert.deepEqual(updates.map(([, , ,placement])=>placement?[placement.farZ,placement.surfaceY]:null),[null,[-70,-2],null],'only XR forwards the actual track end and floor');
  facade.app=null;facade.xr=null;facade.transitionSign=null;facade.destroy();
 }
+// Recorded Canvas: every read has ink in one small box, so production cropping and packing run.
+function recordedCanvas(calls){
+ const context=new Proxy({measureText:()=>({width:4.8}),getImageData(x,y,width,height){const data=new Uint8ClampedArray(width*height*4);if(width>200&&height>100){data[(100*width+100)*4+3]=255;data[(199*width+299)*4+3]=255;}return{data,width,height};}},{get:(target,key)=>key in target?target[key]:(...args)=>calls.push([key,...args])});
+ return{width:0,height:0,getContext:()=>context};
+}
 // Exercise production update/hide/dispose while recording resource operations.
+const oldDocument=globalThis.document;
 const oldPath=globalThis.Path2D;globalThis.Path2D=class {constructor(path){this.path=path;}};
 try{
- const calls=[],ctx=new Proxy({measureText:()=>({width:4.8})},{get:(target,key)=>key in target?target[key]:(...args)=>calls.push([key,...args])});
+ const calls=[];globalThis.document=/** @type {any} */({createElement:()=>recordedCanvas(calls)});
+ const canvas=recordedCanvas(calls),ctx=canvas.getContext();
  const root={enabled:false,setLocalPosition(...p){this.position=p;},setLocalEulerAngles(...a){this.euler=a;},setLocalScale(...s){this.scale=s;},destroy(){calls.push(['destroy-root']);}};
- const component=Object.assign(Object.create(TransitionSignComponent.prototype),{root,context:ctx,canvas:{},texture:{setSource(){calls.push(['upload']);},destroy(){calls.push(['destroy-texture']);}},material:{destroy(){calls.push(['destroy-material']);}},frameMaterial:{destroy(){calls.push(['destroy-frame-material']);}},mesh:{destroy(){calls.push(['destroy-mesh']);}},theme:'aqua',drawnKey:'',disposed:false});
+ const component=Object.assign(Object.create(TransitionSignComponent.prototype),{root,context:ctx,canvas,texture:{setSource(){calls.push(['upload']);},destroy(){calls.push(['destroy-texture']);}},atlases:new Map(),uniforms:{matrix:new Float32Array(12),offset:new Float32Array(12),rect:new Float32Array(12)},alpha:1,inkTexture:(name)=>({name,setSource(){calls.push(['upload']);},destroy(){calls.push(['destroy-atlas',name]);}}),material:{params:{},setParameter(key,value){this.params[key]=value;},destroy(){calls.push(['destroy-material']);}},frameMaterial:{destroy(){calls.push(['destroy-frame-material']);}},mesh:{destroy(){calls.push(['destroy-mesh']);}},theme:'aqua',drawnKey:'',disposed:false});
  component.frame={};component.ink={};
- for(const material of [component.material,component.frameMaterial])Object.assign(material,{opacity:1,update(){}});
+ Object.assign(component.frameMaterial,{opacity:1,update(){}});
  const prepared=createTransitionCueTimeline(timeline);
  component.update(prepared,999,-56);assert.equal(root.enabled,false);
  component.update(prepared,1288,-56);assert.equal(root.enabled,true);assert.ok(root.position[2]<-56);assert.equal(root.euler[1],0);assert.ok(root.scale[0]>1);assert.equal(component.active.phase,.12);assert.equal(calls.filter(([key])=>key==='upload').length,1);
@@ -190,7 +208,7 @@ try{
    component.video=saved;
   }
   component.update(prepared,1075,-56,videoPlacement);
-  assert.equal(component.material.opacity,.5);assert.equal(params.uAlpha,.5);
+  assert.equal(component.material.params.uAlpha,.5);assert.equal(component.frameMaterial.opacity,.5);assert.equal(params.uAlpha,.5);
   assert.equal(params.uTime,1.075,'seasonal twinkle follows the song clock');
   component.update(prepared,1150,-56,videoPlacement);
   assert.equal(component.frameMaterial.opacity,1);assert.equal(plane.enabled,false);
@@ -205,6 +223,49 @@ try{
   assert.equal(calls.findLast(([key])=>key==='fillText')[1],label);
  }
  component.update(empty,0,-56);assert.equal(root.enabled,false);
- component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
-}finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;}
-console.log('PASS exact shared leaf compatibility identities/no web-ui root imports; all-theme shared geometry/native adapter positions/triangle-order/linear-RGBA parity; final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal. Source-only, no browser/GPU acceptance.');
+ component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);
+ assert.equal(calls.filter(([key])=>key==='destroy-atlas').length,5,'all five prepared atlases released once');assert.equal(component.atlases.size,0);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
+ // 8 MB saved per frame: after prepare(), a full cue of every kind poses parts and uploads nothing.
+ {
+  const durations={flow:2400,boxing:2400,left:600,right:600,stance:1000};
+  const cues=Object.keys(durations).map((kind,index)=>({id:kind,kind,startMs:index*5000,endMs:index*5000+durations[kind],...(kind==='stance'?{targetStance:'right_front'}:{})}));
+  const fresh=()=>Object.assign(Object.create(TransitionSignComponent.prototype),{
+   root:{enabled:false,setLocalPosition(){},setLocalEulerAngles(){},setLocalScale(){}},context:ctx,canvas,frame:{removeComponent(){},addComponent(){}},ink:{},
+   texture:{setSource(){calls.push(['upload']);},destroy(){}},atlases:new Map(),uniforms:{matrix:new Float32Array(12),offset:new Float32Array(12),rect:new Float32Array(12)},alpha:1,
+   inkTexture:(name)=>({name,setSource(){calls.push(['upload']);},destroy(){calls.push(['destroy-atlas',name]);}}),
+   material:{setParameter(){},destroy(){}},frameMaterial:{update(){},destroy(){}},theme:'',drawnKey:'',disposed:false,app:{graphicsDevice:null}});
+  const count=(name)=>calls.filter(([key])=>key===name).length;
+  const sign=fresh();
+  // Frame geometry needs a device; theme switching is recorded without building a GPU mesh.
+  sign.themeFrame=function(theme){if(this.theme===theme)return;for(const [key,atlas] of this.atlases)if(atlas.theme!==theme){atlas.texture.destroy();this.atlases.delete(key);}this.theme=theme;this.drawnKey='';};
+  let released=count('destroy-atlas');
+  for(const theme of Object.keys(transitionPalettes)){
+   const timeline=createTransitionCueTimeline(cues,{theme}),before=count('upload');
+   assert.equal(sign.prepare(timeline),true);assert.equal(count('upload')-before,5,`${theme}: one upload per kind`);
+   assert.deepEqual([...sign.atlases.keys()],cues.map(cue=>`${theme}/${cue.kind}`),'only the current theme stays in memory');
+   assert.equal(count('destroy-atlas'),released,'previous theme released');released+=5;
+   assert.equal(sign.prepare(timeline),false,'already prepared');
+   assert.equal(sign.prepare(createTransitionCueTimeline(cues,{theme,durations:{boxing:1800}})),false,'the phase-0 art serves every duration');
+   for(const cue of cues)for(let nowMs=cue.startMs;nowMs<cue.endMs;nowMs+=1000/90){sign.update(timeline,nowMs,-56);assert.equal(sign.active.cue.kind,cue.kind);}
+   assert.equal(count('upload')-before,5,`${theme}: full cues upload nothing`);
+  }
+  // Every phase's parts exist in the phase-0 atlas with the same draw styles (names a moved/reordered part).
+  for(const theme of Object.keys(transitionPalettes))for(const kind of Object.keys(durations)){
+   const first=transitionSignParts(ctx,kind,0,theme,2400),keys=first.map(part=>part.key);
+   assert.equal(new Set(keys).size,keys.length);assert.equal(keys.length,kind==='left'||kind==='right'?2:3,`${kind}: moving parts and caption`);
+   for(let phase=0;phase<=1;phase+=1/256){
+    const parts=transitionSignParts(ctx,kind,phase,theme,2400);
+    assert.deepEqual([...parts.map(part=>part.key)].sort(),[...keys].sort(),`${theme}/${kind}/${phase}`);
+    for(const part of parts){
+     // No moving part grows past its phase-0 raster, so posing only ever samples down (or 1:1).
+     const reference=first.find(other=>other.key===part.key).matrix,size=m=>Math.hypot(m[0],m[1]);
+     assert.ok(size(part.matrix)<=size(reference)+1e-9,`${theme}/${kind}/${phase}: scale`);
+    }
+   }
+  }
+  const before=count('destroy-atlas');sign.mesh={destroy(){}};sign.texture={destroy(){}};sign.root={destroy(){}};sign.dispose();
+  assert.equal(count('destroy-atlas')-before,5);
+  const late=fresh();late.disposed=true;assert.equal(late.prepare(createTransitionCueTimeline(cues)),false);
+ }
+}finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;}
+console.log('PASS exact shared leaf compatibility identities/no web-ui root imports; all-theme shared geometry/native adapter positions/triangle-order/linear-RGBA parity; final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal; one atlas upload per kind+theme and none during full cues, theme change and disposal release. Source-only, no browser/GPU acceptance.');

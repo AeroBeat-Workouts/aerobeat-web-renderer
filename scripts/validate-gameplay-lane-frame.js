@@ -151,7 +151,7 @@ for(const hosted of [false,true]){
   renderer.xrTurnInkLayer={id:23};
   // jmtpr crossfade: update() toggles the themed frame and reads sign opacity; stub them (no GPU material here).
   const frameEntity={enabled:false};
-  renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root,ink,layer:17,frame:frameEntity,material:{opacity:1},frameMaterial:{}});
+  renderer.transitionSign=Object.assign(Object.create(TransitionSignComponent.prototype),{root,ink,layer:17,frame:frameEntity,alpha:1,material:{},frameMaterial:{}});
   for(const [from,to,kind] of [
     [30,60,'left'],[-30,-60,'right'],[150,-180,'left'],[-180,150,'right'],
     // Native clock positions 11 ↔ 12 wrap between -330° and identity.

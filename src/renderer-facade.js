@@ -14,6 +14,7 @@ import { gameplayAssetMaterialRole } from "./gameplay-assets.js";
 import { normalizeIconAtlasData } from "./icon-atlas.js";
 import { createTransitionCueTimeline, sampleTransitionCue } from "./transition-cue-model.js";
 import { TransitionSignComponent } from "./transition-sign-component.js";
+import { laneSwitchTiming } from "./lane-switch-timing.js";
 import { mapNormalizedLandmarkToViewport, normalizeOverlaySurfaceDescriptor } from "./landmark-mapping.js";
 import { AFTERMATH_CORPSE_DESATURATION, buildGameplaySceneModel, defaultRendererThemeTokens, gameplayWorldGrid, xrTrackJoinGeometry } from "./gameplay-scene-model.js";
 import { colorTokenToRgba, defaultRendererVisualProfile, normalizeBackgroundProjection, normalizeRendererTheme, normalizeRendererVisualProfile, rendererTuningFromVisualProfile } from "./visual-profiles.js";
@@ -1230,32 +1231,56 @@ export class AeroPlayCanvasRenderer {
   lanePreview(frame){
     const destination=frame.transitionDestinationLaneFrame;
     if(!this.xr?.presenting)return null;
-    // Assembly drops the destination frame at the cut. Finish the old glass
-    // under the new parent, without rotating the player or the new notes.
+    // Assembly drops the destination frame at the cut. Finish both glass
+    // animations after it, without rotating the player or the new notes.
     if(!destination){
       const tail=this.departingGlass;
-      if(!tail||frame.nowMs<tail.cut||frame.nowMs>=tail.end||frame.gameplayLaneFrame?.yawDegrees!==tail.yaw)return null;
-      return {...tail,nowMs:frame.nowMs,arriving:new Set(),outgoing:true};
+      if(!tail||frame.nowMs<tail.cut||frame.gameplayLaneFrame?.yawDegrees!==tail.yaw)return null;
+      const glass=this.laneSwitchGlass(tail,frame);
+      if(frame.nowMs>=glass.end)return null;
+      return {...tail,...glass,nowMs:frame.nowMs,arriving:new Set(),outgoing:true};
     }
     const cue=sampleTransitionCue(this.transitionCueTimeline,frame.nowMs)?.cue;
     if(!cue||(cue.kind!=='left'&&cue.kind!=='right'))return null;
     const yaw=destination.yawDegrees-(frame.gameplayLaneFrame?.yawDegrees??0);
     const rotation=new pc.Quat().setFromEulerAngles(0,yaw,0);
-    const arriving=new Set();
-    let lastDepartureMs=cue.startMs;
+    const arriving=new Set(),departing=[];
     for(const target of frame.targets){
       if((target.intervalStartMs??target.beatCenterMs)>=cue.endMs)arriving.add(target.id);
-      else lastDepartureMs=Math.max(lastDepartureMs,target.intervalEndMs??target.endMs??target.beatCenterMs);
+      else departing.push(target);
     }
-    const duration=Math.min(350,(cue.endMs-cue.startMs)/2);
     const pivot=new pc.Vec3().copy(destination.pivot);
-    // Projection drops spent notes. Remember the final beat through this
-    // warning, even when the next frame only contains destination targets.
+    // Projection drops resolved notes after their feedback. Remember each
+    // departing note's hit/miss time through this warning and past the cut.
     const prior=this.departingGlass;
-    if(prior?.cue===cue)lastDepartureMs=Math.max(lastDepartureMs,prior.lastDepartureMs);
-    const end=Math.max(cue.endMs,lastDepartureMs+duration);
-    this.departingGlass={cue,pivot,duration,end,lastDepartureMs,cut:cue.endMs,yaw:destination.yawDegrees,rotation:rotation.clone().invert()};
-    return {rotation,pivot,arriving,cue,duration,end,nowMs:frame.nowMs};
+    const state=prior?.cue===cue&&frame.nowMs>=prior.lastNowMs?prior:{cue,pivot,notes:new Map(),cut:cue.endMs,yaw:destination.yawDegrees,rotation:rotation.clone().invert()};
+    this.departingGlass=state;
+    const glass=this.laneSwitchGlass(state,frame,departing);
+    return {rotation,pivot,arriving,cue,...glass,nowMs:frame.nowMs};
+  }
+  /** Old/new glass lengths from the old lane's final hit or miss (laneSwitchTiming).
+   * @param {{cue:{startMs:number},notes:Map<string,number|null>,lastNowMs?:number}} state
+   * @param {{nowMs:number,targets:readonly any[]}} frame @param {readonly any[]} [departing]
+   */
+  laneSwitchGlass(state,frame,departing=frame.targets.filter(target=>state.notes.has(target.id))){
+    const nowMs=frame.nowMs,seen=new Set();
+    for(const target of departing){
+      seen.add(target.id);
+      // Hit progress is elapsed feedback; a miss carries its commit time.
+      const commit=target.judgement==='hit'?nowMs-Number(target.feedbackProgress??0)*this.tuning.feedbackDurationMs
+        :target.judgement==='miss'?Number(target.missCommitMs):null;
+      const known=state.notes.get(target.id);
+      state.notes.set(target.id,commit===null?null:typeof known==='number'?Math.min(known,commit):commit);
+    }
+    // A pending note that leaves unjudged is over when it leaves.
+    for(const [id,commit]of state.notes)if(commit===null&&!seen.has(id))state.notes.set(id,nowMs);
+    state.lastNowMs=nowMs;
+    let triggerMs=state.cue.startMs;
+    for(const commit of state.notes.values())triggerMs=Math.max(triggerMs,commit??Infinity);
+    const t=laneSwitchTiming,progress=(start,duration)=>duration>0?Math.min(1,Math.max(0,(nowMs-start)/duration)):nowMs>=start?1:0;
+    const withdrawStart=triggerMs+t.withdrawDelayMs,revealStart=triggerMs+t.revealDelayMs;
+    return {triggerMs,oldLength:1-progress(withdrawStart,t.withdrawDurationMs),newLength:progress(revealStart,t.revealDurationMs),
+      end:Math.max(withdrawStart+t.withdrawDurationMs,revealStart+t.revealDurationMs)};
   }
   // Keep the shared lane root and judgement on the active heading. Only the
   // approaching destination objects need a relative rotation before the cut.
@@ -1264,7 +1289,7 @@ export class AeroPlayCanvasRenderer {
     entity.setLocalPosition(preview.rotation.transformVector(offset).add(preview.pivot));
     entity.setLocalRotation(new pc.Quat().mul2(preview.rotation,entity.getLocalRotation()));
   }
-  previewTracks(objects,{cue,nowMs,duration,end,outgoing}){
+  previewTracks(objects,{oldLength,newLength,outgoing}){
     const index=objects.findIndex(o=>o.kind==='track');
     if(index<0)return objects;
     const track=objects[index];
@@ -1274,13 +1299,12 @@ export class AeroPlayCanvasRenderer {
       const halfDepth=36*track.scale.z;
       return {...track,id,position:{...track.position,z:track.position.z+halfDepth*(1-length)},scale:{...track.scale,z:track.scale.z*length}};
     };
+    // Before the cut the shared lane root is the old heading; after it, the new one.
+    const [current,other]=outgoing?[newLength,oldLength]:[oldLength,newLength];
+    // A fully withdrawn or not-yet-revealed glass is not drawn at all.
+    const glass=[...(current>0?[segment(track.id,current)]:[]),...(other>0?[segment('track-preview',other)]:[])];
     const copy=objects.slice();
-    const remaining=(end-nowMs)/duration;
-    if(outgoing)copy.splice(index+1,0,segment('track-preview',remaining));
-    else {
-      copy[index]=segment(track.id,remaining);
-      if(nowMs>cue.startMs)copy.splice(index+1,0,segment('track-preview',(nowMs-cue.startMs)/duration));
-    }
+    copy.splice(index,1,...glass);
     return copy;
   }
   updateSceneObjects(objects,guidance,preview=null){

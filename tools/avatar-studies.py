@@ -114,7 +114,7 @@ def r6_still(rig, key, side=1):
     weight = (-.11, -.055, 0, .075)[i]
     # Let one shoulder lead above the other as the two blades cross.
     stagger = 0 if side else (-.35, -.28, -.17, 0)[i]
-    body = (side*weight, 0, .09, side*hip, side*yaw, -.06, 0, stagger)
+    body = (side*weight, 0, .09, side*hip, side*yaw, -.06, 0, 0, stagger)
     grips = list(forward_idle(rig)[1])
     grips[2:4] = right, left
     if side:
@@ -150,6 +150,11 @@ def flow_weight(body, seconds, amount=1):
 
 def r6_key(rig, key, side=1):
     body, grips = r6_still(rig, key, side)
+    return arm_key(rig, key, body, grips, side)
+
+
+def arm_key(rig, key, body, grips, side=1):
+    body = (*body, 0)[:9]
     tr, _ = study(rig, False, key, sample=(body, grips), side=side)
     planes = {}
     for prefix, s in SIDES:
@@ -187,7 +192,55 @@ def r6_motion(rig, difficulty='Easy', fps=30, side=1):
     keys = ('r6-return', *R6_STILLS)
     times = (0, 22, 26, 28, 32, 54)
     poses = [r6_key(rig, key, side) for key in keys]
-    for frame_index in range(2*fps):
+    yield from flow_curve(rig, fps, cut, poses, times, (0,0,.65,1.4,0,0), paired=not side)
+
+
+def flow_sequence(rig, fps=30):
+    from flow_notes import pairs, DOUBLES
+    singles = list(pairs())
+    tiers = tuple(R6_CUT_TICKS)
+    for i, tier in enumerate(tiers):
+        for side in (1, -1, 0):
+            yield from r6_motion(rig, tier, fps, side)
+        for beats in singles[i::len(tiers)]:
+            # The middle outward stroke already uses the full two-column arc.
+            remaining = tuple(b for b in beats if b not in ((1,6,'right'),(-1,5,'left')))
+            yield from note_motion(rig, remaining, tier, fps)
+        for double in DOUBLES[2*i:2*i+2]:
+            if double != ((1,6,'right'),(-1,5,'left')):
+                yield from note_motion(rig, (double,), tier, fps)
+
+
+def note_motion(rig, beats, difficulty, fps=30):
+    from flow_notes import pose, double_pose
+    ready = r6_key(rig, 'r6-return')
+    cut = R6_CUT_TICKS[difficulty]
+    poses = [ready]
+    times = [0]
+    speeds = [0]
+    # Keep the second preparation connected to the first follow-through.
+    for index, beat in enumerate(beats):
+        contact = 28 + index*24*20/cut
+        for offset in (-1,0,1):
+            if isinstance(beat[0], tuple):
+                body, grips = double_pose(beat, offset)
+            else:
+                body, grips = pose(beat, offset)
+                body = tuple(v*beat[0] if j in (0,3,4,6) else v for j,v in enumerate(body))
+            if 'female' not in rig.name:
+                # Compensate the two fitted fist offsets as in the level cut.
+                grips = (*grips[:2], (*grips[2], -18), (*grips[3], -13.644), *grips[4:])
+            poses.append(arm_key(rig, 'note', body, grips))
+            times.append(contact+5*offset)
+            speeds.append(1.45 if offset == 0 else 0)
+    poses.append(ready)
+    times.append(times[-1]+22)
+    speeds.append(0)
+    yield from flow_curve(rig, fps, cut, poses, times, speeds, seconds_total=4 if len(beats)>1 else 2)
+
+
+def flow_curve(rig, fps, cut, poses, times, speeds, paired=False, seconds_total=2):
+    for frame_index in range(seconds_total*fps):
         t = 28 + (frame_index*30 - 28*fps)*20/(fps*cut)
         seconds = frame_index/fps
         if t < 0 or t >= times[-1]:
@@ -196,8 +249,7 @@ def r6_motion(rig, difficulty='Easy', fps=30, side=1):
         i = next(j for j in range(len(times)-1) if t < times[j+1])
         u = (t-times[i])/(times[i+1]-times[i])
         # Ease into and out of the cut without stopping at contact.
-        start_speed = (0, 0, .65, 1.4, 0)[i]
-        end_speed = (0, .65, 1.4, 0, 0)[i]
+        start_speed, end_speed = speeds[i:i+2]
         w = u*u*(3-2*u) + u*(1-u)*((1-u)*start_speed-u*end_speed)
         a, g, initial = poses[i]
         b, h, final = poses[i+1]
@@ -212,7 +264,7 @@ def r6_motion(rig, difficulty='Easy', fps=30, side=1):
             # Thread the right tip above the left during preparation;
             # both arms arrive together before the cut starts.
             progress = w
-            if not side and i == 0:
+            if paired and i == 0:
                 progress = w*w*(2-w) if s > 0 else 1-(1-w)**3
                 j = 2 + int(s < 0)
                 roll, bend, flex = grips[j]
@@ -241,8 +293,8 @@ def study(rig, boxing, key, stance=1, sample=None, sweep=None, side=1):
     if key in R6_STILLS and sample is None:
         sample = r6_still(rig, key)
     body, grips = sample or (STUDIES[key], FLOW.get(key))
-    x,y,dip,hip,yaw,pitch,tilt,accent = body
-    pivot, stagger = (accent, 0) if boxing else (0, accent)
+    x,y,dip,hip,yaw,pitch,tilt,pivot,*extra = body
+    stagger = extra[0] if extra else 0
     x,hip,yaw,tilt = (v*stance for v in (x,hip,yaw,tilt))
     shift = V((x,y,-dip))*scale
     transforms, turns = {}, {}

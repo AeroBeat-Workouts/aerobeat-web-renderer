@@ -120,11 +120,7 @@ def flow(rig):
     poses = import_module('avatar-studies')
     # The editor has no song selection. Demonstrate Easy through Expert+
     # in order, keeping every contact on an even frame for 15 Hz playback.
-    def sequence():
-        for tier in poses.R6_CUT_TICKS:
-            for side in (1, -1, 0):
-                yield from poses.r6_motion(rig, tier, FPS, side)
-    for _, rotations in sequence():
+    for _, rotations in poses.flow_sequence(rig, FPS):
         for bone in rig.pose.bones:
             bone.rotation_mode = 'QUATERNION'
             bone.rotation_quaternion = rotations[bone.name]

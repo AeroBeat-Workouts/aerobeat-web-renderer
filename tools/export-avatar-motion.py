@@ -12,7 +12,6 @@ sys.path.insert(0, str(Path('tools').resolve()))
 import base_poses as bp
 import author_reels as reels
 from jab_proof import ease
-from reel_timeline import reel_frames
 
 FPS = 30
 TO_GLTF = Matrix.Rotation(-pi / 2, 3, 'X').to_quaternion()
@@ -119,43 +118,13 @@ def boxing(rig):
 def flow(rig):
     sys.path.insert(0, str(Path.cwd()))
     poses = import_module('avatar-studies')
-    ready = poses.FLOW['ready']
-    for label, _, args in reel_frames('flow', FPS):
-        _, _, (dx,dz), side, _, weight, phase, double = args
-        lateral = dx*(2*phase-1)
-        height = dz*(2*phase-1)
-        low = max(0,-height)
-        turn = 0 if double else -side*lateral-.38*height
-        push = 4*phase*(1-phase)
-        dot = dx == dz == 0
-        body = (-.19*turn,.06*push-.12*low,.225+.285*low-.08*max(0,height),
-                .36*turn,.64*turn,-.14-.65*low,-.18*turn,.28*max(0,turn))
-        def blend(start,finish):
-            return tuple(a+(b-a)*weight for a,b in zip(start,finish))
-        grips = list(ready)
-        for i,s in enumerate((1,-1)):
-            if not double and s != side:
-                target = (s*(.68+.28*max(0,s*lateral)),.47,2.28-.22*low)
-                angles = (54,-16)
-            else:
-                across = lateral*side
-                width = .53 + (.27 if double else .78)*across
-                if across>0:
-                    width = .53+.49*across
-                depth = .75+.41*push+.48*low-.37*max(0,height)
-                target = (s*width,depth,2.76+.71*max(0,height)-1.13*low)
-                angles = (38+30*max(0,across)+75*min(0,across),-23-7*low)
-                if double:
-                    # Keep parallel lanes through the high load. A narrow load
-                    # points both tips across the centre before the downswing.
-                    target = (s*(.88+.22*across),depth,target[2])
-                    angles = (62+10*across,-24)
-                if dot:
-                    target,angles = (s*.49,.61+.59*push,2.44+.22*push),(42,-22)
-            grips[i] = blend(ready[i],target)
-            grips[2+i] = blend(ready[2+i],angles)
-        sample = blend(poses.STUDIES['ready'],body), grips
-        _, rotations = poses.study(rig,False,label,side,sample)
+    # The editor has no song selection. Demonstrate Easy through Expert+
+    # in order, keeping every contact on an even frame for 15 Hz playback.
+    def sequence():
+        for tier in poses.R6_CUT_TICKS:
+            for side in (1, -1, 0):
+                yield from poses.r6_motion(rig, tier, FPS, side)
+    for _, rotations in sequence():
         for bone in rig.pose.bones:
             bone.rotation_mode = 'QUATERNION'
             bone.rotation_quaternion = rotations[bone.name]

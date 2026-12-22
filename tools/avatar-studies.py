@@ -90,7 +90,8 @@ def forward_idle(rig):
 R6_STILLS = ('r6-start', 'r6-windup', 'r6-strike', 'r6-through', 'r6-return')
 
 
-def r6_still(rig, key):
+def r6_still(rig, key, side=1):
+    # side: right (+1), left (-1), or simultaneous outward (0).
     # Keep the fist center on the forearm line. The hand bones point away
     # from the hilt center in the bind pose, differently for each hand.
     if key == 'r6-return':
@@ -99,29 +100,41 @@ def r6_still(rig, key):
     female = 'female' in rig.name
     bend, flex = (-17.547, -12.915) if female else (-19.516, -9.563)
     off_angles = (-18.147, -16.055) if female else (-23.298, -13.644)
-    right = (-1, bend + (5, 2, -5, -10)[i], flex)
-    # Turn the other blade out of the sweep before loading the cut.
+    # Each fist has its own bind offset, even for mirrored cuts.
     outward = 81 if female else 65
-    left = ((outward, outward, 28, -9)[i], *off_angles)
+    def wrist(s, bend, flex):
+        if side and s != side:
+            return ((outward, outward, 28, -9)[i], bend, flex)
+        return (-1, bend + (5, 2, -5, -10)[i], flex)
+    right = wrist(1, bend, flex)
+    left = wrist(-1, *off_angles)
     yaw = (.79, .42, .16, -.39)[i]
     hip = (.42, .15, .0688, -.21)[i]
     # Carry the head with the weight transfer, crossing center at contact.
     weight = (-.11, -.055, 0, .075)[i]
-    body = (weight, 0, .09, hip, yaw, -.06, 0, 0)
-    start = forward_idle(rig)[1][0]  # Only used at idle; the sweep sets its own wrist.
-    cover = (-.61, (.21, .26, .35, .53)[i] + (.1 if female else 0), 2.30)
-    return body, (start, cover, right, left, .6, .24)
+    # Let one shoulder lead above the other as the two blades cross.
+    stagger = 0 if side else (-.35, -.28, -.17, 0)[i]
+    body = (side*weight, 0, .09, side*hip, side*yaw, -.06, 0, stagger)
+    grips = list(forward_idle(rig)[1])
+    grips[2:4] = right, left
+    if side:
+        j = int(side > 0)
+        grips[j] = (-side*.61, (.21, .26, .35, .53)[i] + (.1 if female else 0), 2.30)
+        grips[j+4] = .24
+    return body, grips
 
 
-def level_sweep(rig, key, start, upper, lower):
+def level_sweep(rig, key, start, upper, lower, s, paired):
     # Bearings clockwise from forward. Keep a soft elbow at full reach,
     # with the hilt leading the blade through the shoulder-height target.
     strike = 30 if 'female' in rig.name else 35
     heading, half_bend = {'r6-start': (-42, 48), 'r6-windup': (24, 26),
                           'r6-strike': (strike, 4.5),
                           'r6-through': (94, 15.5)}[key]
-    mid = start + Quaternion(Z, -math.radians(heading + half_bend)) @ Y * upper
-    end = mid + Quaternion(Z, -math.radians(heading - half_bend)) @ Y * lower
+    if paired:
+        heading = (37, 32, strike, 89)[R6_STILLS.index(key)]
+    mid = start + Quaternion(Z, -s*math.radians(heading + half_bend)) @ Y * upper
+    end = mid + Quaternion(Z, -s*math.radians(heading - half_bend)) @ Y * lower
     return mid, end
 
 
@@ -135,22 +148,25 @@ def flow_weight(body, seconds, amount=1):
     return pose
 
 
-def r6_key(rig, key):
-    tr, _ = study(rig, False, key)
-    body, grips = r6_still(rig, key)
-    arm = tr['RightArm'] @ rig.data.bones['RightArm'].head_local
-    # Use the forearm segment before the offset wrist joint rotates.
-    elbow, wrist = (tr['RightForeArm'] @ rig.data.bones[n].head_local
-                    for n in ('RightForeArm', 'RightHand'))
-    axis = (wrist-elbow).normalized()
-    return body, grips, grip_frame(axis, arm-elbow), axis.angle(elbow-arm)
+def r6_key(rig, key, side=1):
+    body, grips = r6_still(rig, key, side)
+    tr, _ = study(rig, False, key, sample=(body, grips), side=side)
+    planes = {}
+    for prefix, s in SIDES:
+        arm = tr[prefix+'Arm'] @ rig.data.bones[prefix+'Arm'].head_local
+        # Use the forearm segment before the offset wrist joint rotates.
+        elbow, wrist = (tr[prefix+'ForeArm'] @ rig.data.bones[prefix+n].head_local
+                        for n in ('ForeArm', 'Hand'))
+        axis = (wrist-elbow).normalized()
+        planes[s] = grip_frame(axis, arm-elbow), axis.angle(elbow-arm)
+    return body, grips, planes
 
 
 def idle_sample(rig, ready, seconds):
     # Keep the same shoulder-relative arm plane across the swing boundary.
-    body, grips, frame, angle = ready
+    body, grips, planes = ready
     sample = flow_weight(body, seconds), grips
-    return study(rig, False, 'forward-idle', sample=sample, sweep=(frame, angle))
+    return study(rig, False, 'forward-idle', sample=sample, sweep=planes)
 
 
 def flow_idle(rig, fps=30):
@@ -164,13 +180,13 @@ def flow_idle(rig, fps=30):
 R6_CUT_TICKS = {'Easy': 20, 'Normal': 17, 'Hard': 15, 'Expert': 13, 'Expert+': 11}
 
 
-def r6_motion(rig, difficulty='Easy', fps=30):
+def r6_motion(rig, difficulty='Easy', fps=30, side=1):
     # Use the approved 30 Hz curve as the clock. Align contact at 28/30 s
     # for comparison; pad both ends with idle rather than stretching recovery.
     cut = R6_CUT_TICKS[difficulty]
     keys = ('r6-return', *R6_STILLS)
     times = (0, 22, 26, 28, 32, 54)
-    poses = [r6_key(rig, key) for key in keys]
+    poses = [r6_key(rig, key, side) for key in keys]
     for frame_index in range(2*fps):
         t = 28 + (frame_index*30 - 28*fps)*20/(fps*cut)
         seconds = frame_index/fps
@@ -183,14 +199,26 @@ def r6_motion(rig, difficulty='Easy', fps=30):
         start_speed = (0, 0, .65, 1.4, 0)[i]
         end_speed = (0, .65, 1.4, 0, 0)[i]
         w = u*u*(3-2*u) + u*(1-u)*((1-u)*start_speed-u*end_speed)
-        a, g, q, angle = poses[i]
-        b, h, r, target = poses[i+1]
+        a, g, initial = poses[i]
+        b, h, final = poses[i+1]
         def mix(x, y):
             return tuple(v+(z-v)*w for v,z in zip(x,y))
         grips = [mix(g[j],h[j]) for j in (0,1)]
         grips.extend(mix((*g[j],0)[:3], (*h[j],0)[:3]) for j in (2,3))
         grips.extend(mix(g[4:], h[4:]))
-        frame = q.slerp(r,w)
+        planes = {}
+        for s, (q, angle) in initial.items():
+            r, target = final[s]
+            # Thread the right tip above the left during preparation;
+            # both arms arrive together before the cut starts.
+            progress = w
+            if not side and i == 0:
+                progress = w*w*(2-w) if s > 0 else 1-(1-w)**3
+                j = 2 + int(s < 0)
+                roll, bend, flex = grips[j]
+                if s > 0:
+                    grips[j] = (roll + 60*4*w*(1-w), bend, flex)
+            planes[s] = q.slerp(r,progress), angle+(target-angle)*progress
         body = list(mix(a,b))
         if i == 0:
             # Load the core just before the arm finishes preparing.
@@ -200,11 +228,10 @@ def r6_motion(rig, difficulty='Easy', fps=30):
         # Fade the ongoing idle out before preparation and back after through.
         fade = max(0, 1-min(t, times[-1]-t)/18)
         body = flow_weight(body, seconds, fade*fade*(3-2*fade))
-        plane = frame, angle+(target-angle)*w
-        yield study(rig, False, 'r6-motion', sample=(body,grips), sweep=plane)
+        yield study(rig, False, 'r6-motion', sample=(body,grips), sweep=planes)
 
 
-def study(rig, boxing, key, stance=1, sample=None, sweep=None):
+def study(rig, boxing, key, stance=1, sample=None, sweep=None, side=1):
     global shift
     bones = rig.data.bones
     rest = {b.name:b.head_local for b in bones}
@@ -214,7 +241,8 @@ def study(rig, boxing, key, stance=1, sample=None, sweep=None):
     if key in R6_STILLS and sample is None:
         sample = r6_still(rig, key)
     body, grips = sample or (STUDIES[key], FLOW.get(key))
-    x,y,dip,hip,yaw,pitch,tilt,pivot = body
+    x,y,dip,hip,yaw,pitch,tilt,accent = body
+    pivot, stagger = (accent, 0) if boxing else (0, accent)
     x,hip,yaw,tilt = (v*stance for v in (x,hip,yaw,tilt))
     shift = V((x,y,-dip))*scale
     transforms, turns = {}, {}
@@ -266,16 +294,16 @@ def study(rig, boxing, key, stance=1, sample=None, sweep=None):
         reach = .21
         if key.startswith('block-'):
             drop, reach = .24, .55
-        turn(prefix+'Shoulder',Quaternion(Z,yaw+s*reach) @ Quaternion(Y,s*drop))
+        turn(prefix+'Shoulder',Quaternion(Z,yaw+s*reach) @ Quaternion(Y,s*drop+stagger))
         start = transforms[prefix+'Shoulder'] @ a
         pole = V((s*.06,-.21,-1)) if boxing else V((s*.46,-.42,-1))
-        if s > 0 and sweep is not None:
-            plane, angle = sweep
+        if sweep is not None:
+            plane, angle = sweep[s]
             mid = start + plane @ Quaternion(Z,-angle) @ X * (b-a).length
             end = mid + plane @ X * (c-b).length
             target = None
-        elif s > 0 and key in R6_STILLS[:-1]:
-            mid,end = level_sweep(rig, key, start, (b-a).length, (c-b).length)
+        elif side in (0, s) and key in R6_STILLS[:-1]:
+            mid,end = level_sweep(rig, key, start, (b-a).length, (c-b).length, s, side == 0)
             target = None
         elif not boxing:
             target = V(grips[int(s<0)])*scale
@@ -283,8 +311,8 @@ def study(rig, boxing, key, stance=1, sample=None, sweep=None):
                 pole.x = s*grips[4+int(s<0)]
         elif hooking:
             # Keep the elbow behind the fist; bend the knees for body shots.
-            sweep = s*{'arc':-.66,'hook':-.32,'through':.16}[key.split('-')[-1]]
-            plane = Quaternion(Z,sweep) @ Quaternion(X,-.28 if 'body' in key else 0)
+            hook_angle = s*{'arc':-.66,'hook':-.32,'through':.16}[key.split('-')[-1]]
+            plane = Quaternion(Z,hook_angle) @ Quaternion(X,-.28 if 'body' in key else 0)
             mid = start + (plane @ Y)*(b-a).length
             end = mid - s*(plane @ X)*(c-b).length
             target = None

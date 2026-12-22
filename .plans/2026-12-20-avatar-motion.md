@@ -2,7 +2,11 @@
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
-**Dec 22, 12:25 AM ET — current (6mp.5).** Game only tonight per bb75 via publisher 81cf. Next: 4e22 to check Guest Settings and all four motion responses on Latest Game once 81cf confirms installation. Keep 6mp.5 open for deferred Latest Demo. No Demo pipeline, shared pin or worker edits here.
+**Dec 22, 12:39 AM ET — current (6mp.5).** Latest Game passed. Latest Demo is deliberately deferred per bb75 via 81cf. Keep 6mp.5 open. Next: when publication resumes, 4e22 to verify both styles and modes in the published Demo Guest editor. No Demo pipeline, shared pin or worker edits here.
+
+- Latest Game `8734ef9d+`, bundle `Dxq7riQf`, renderer `b7da0ee`: Guest Settings → Avatar changes per 12 seconds in A Boxing, A Flow, B Boxing, B Flow order: desktop 123/121/128/138; simulated phone 124/121/129/132. Both runs fetched all four expected motion files with matching hashes and no page errors. A Flow showed bare hands briefly while loading on desktop; the settled frame showed both sabers. Evidence: `installed-b7da0ee` in the 4e22 test workspace.
+
+**Dec 22, 12:25 AM ET — combined build.**
 
 - Publisher has combined renderer `b7da0ee`. It retains portal `324cae0` and the exact Avatar source and assets of `1ee11ab`. Game phone showed 61–64 changes per 6 seconds and all four responses matched. The runner now scrolls until Mouse is visible because two taps left it below the fold. Simulated Quest showed eight distinct samples per case; reduced motion, drag, release, switch and reopen passed.
 

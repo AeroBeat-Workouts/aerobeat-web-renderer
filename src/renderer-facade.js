@@ -25,6 +25,8 @@ const equipmentRoles=Object.freeze(["left_wrist","right_wrist"]);
 const equipmentModes=Object.freeze(["flow","boxing"]);
 const gameplayCameraModes=Object.freeze(["flow","boxing"]);
 const nativeTargetShadowAssets=new Set(["directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-target/hover-shell-strike-v1"]);
+/** `?shadows=1` on the page URL turns native shadows on (off by default; debug flag, no UI). @returns {boolean} */
+function shadowsRequestedByUrl(){try{return new URLSearchParams(globalThis.location?.search??"").get("shadows")==="1";}catch{return false;}}
 const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1"]);
 /** aerobeat-web-assembly-m5ix.10: one pooled entity per DISTINCT gameplay asset (live and Boxing/obstacle corpse) plus one
  *  feedback glyph and its four tier textures are built when the GLBs are ready, and their programs linked offscreen. This is
@@ -241,6 +243,10 @@ export class AeroPlayCanvasRenderer {
   constructor(options={}){
     this.serviceId=aeroPlayCanvasRendererServiceId;
     this.contextAttributes=options.contextAttributes??{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:false};
+    /** Native target/equipment shadows are off by default (Bead aerobeat-web-assembly-ircyr: Derrick, pending a webcam playtest).
+     *  `options.shadows` (boolean) wins; otherwise the page URL flag `?shadows=1` turns them on. Read once: the light's
+     *  shader key never changes mid-session, so no program recompiles mid-song. @type {boolean} */
+    this.shadowsEnabled=typeof options.shadows==="boolean"?options.shadows:shadowsRequestedByUrl();
     this.canvas=null;this.app=null;this.appStarted=false;this.cameraEntity=null;/** @type {import("playcanvas").Entity|null} Hosted mode: the gameplay world root under the host's XR rig. */ this.hostedWorldRoot=null;/** @type {{rig:import("playcanvas").Entity,parked:boolean,flat:{scale:number,anchor:{x:number,y:number,z:number},restore:{position:import("playcanvas").Vec3,euler:import("playcanvas").Vec3,fov:number},offUpdate:()=>void}|null,restore:{gammaCorrection:number,toneMapping:number,ambient:import("playcanvas").Color,exposure:number}}|null} */ this.hosted=null;this.fixedCamera=null;/** @type {{presenting:boolean,hosted?:boolean,requestedMode?:string,effectiveMode?:string|null,environmentBlendMode?:string|null,restoreClearColor?:import("playcanvas").Color|null,rejectStart?:((error:Error)=>void)|null,space:string|null,rig:any,fade?:any,onFrame:((info:{frame:unknown,timestampMs:number})=>void)|null,onEnd:(()=>void)|null,offUpdate:(()=>void)|null,offEnd:(()=>void)|null}|null} */ this.xr=null;/** @type {{lines:readonly string[],emphasis:"normal"|"countdown"}|null} */ this.xrHudRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrHud=null;/** @type {{lines:readonly string[]}|null} */ this.xrDevPanelRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrDevPanel=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayHazardGlowLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.shadowReceiverLayer=null;this.pool=[];this.guidanceBatches=new Map();this.assetPools=new Map();this.assetPoolGeneration=-1;this.aftermathAssetPools=new Map();this.assetMaterials=new WeakMap();this.kneeTrailSources=new WeakMap();this.materialStates=new WeakMap();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.activeCount=0;this.overlayEntities=[];this.entityMaterials=new WeakMap();this.ownedMaterials=new Set();this.sliceVariantMaterials=new Map();this.materialUidCounter=0;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.shadowLightEntity=null;
     this.iconAtlasData=null;this.iconEntries=new Map();this.iconTexture=null;this.iconAtlasError=null;this.atlasRestorePending=false;
     this.feverSignal=new Float32Array(2);
@@ -1153,14 +1159,16 @@ export class AeroPlayCanvasRenderer {
       this.xrTurnInkLayer=null;
     }
     const gridLayer=this.gameplayGridLayer,guidanceLayer=this.gameplayGuidanceLayer,targetLayer=this.gameplayTargetLayer,colliderOverlayLayer=this.gameplayColliderOverlayLayer,flowColliderOverlayLayer=this.flowColliderOverlayLayer,hazardGlowLayer=this.gameplayHazardGlowLayer,receiverLayer=this.shadowReceiverLayer;this.shadowReceiverLayer=null;this.flowColliderOverlayLayer=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayColliderOverlayLayer=null;this.gameplayHazardGlowLayer=null;if(this.cameraEntity?.camera)this.cameraEntity.camera.layers=this.cameraEntity.camera.layers.filter((id)=>![gridLayer?.id,guidanceLayer?.id,targetLayer?.id,colliderOverlayLayer?.id,flowColliderOverlayLayer?.id,hazardGlowLayer?.id,receiverLayer?.id].includes(id));if(gridLayer)this.app?.scene.layers.removeTransparent(gridLayer);if(guidanceLayer)this.app?.scene.layers.removeTransparent(guidanceLayer);if(targetLayer)this.app?.scene.layers.remove(targetLayer);if(colliderOverlayLayer)this.app?.scene.layers.removeTransparent(colliderOverlayLayer);if(flowColliderOverlayLayer)this.app?.scene.layers.removeTransparent(flowColliderOverlayLayer);if(hazardGlowLayer)this.app?.scene.layers.removeTransparent(hazardGlowLayer);if(receiverLayer)this.app?.scene.layers.removeTransparent(receiverLayer);}
-  /** Create a downward directional light with PCF3 shadows for equipment and live targets. */
+  /** Create a downward directional light with PCF3 shadows for equipment and live targets. With shadows off (the
+   *  default) the same light still lights the scene but casts nothing, and there is no shadow map or receiver floor. */
   createShadowLight(){
     if(!this.app)return;
     this.destroyShadowLight();
     const entity=new pc.Entity("shadow-light",this.app);
-    entity.addComponent("light",{type:"directional",color:new pc.Color(1,1,1),intensity:2,castShadows:true,shadowType:pc.SHADOW_PCF3_32F,shadowResolution:2048,shadowIntensity:.4,shadowBias:0.001,normalOffsetBias:0.02,shadowDistance:12,layers:[pc.LAYERID_WORLD,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD,this.shadowReceiverLayer?.id??pc.LAYERID_WORLD]});
+    entity.addComponent("light",{type:"directional",color:new pc.Color(1,1,1),intensity:2,castShadows:this.shadowsEnabled,shadowType:pc.SHADOW_PCF3_32F,shadowResolution:2048,shadowIntensity:.4,shadowBias:0.001,normalOffsetBias:0.02,shadowDistance:12,layers:[pc.LAYERID_WORLD,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD,this.shadowReceiverLayer?.id??pc.LAYERID_WORLD]});
     this.worldRoot.addChild(entity);
     this.shadowLightEntity=entity;
+    if(!this.shadowsEnabled)return;
     // Hug the visible glass top, not its submerged volume bottom: the shared
     // opaque ocean writes depth below it. Keep the same native catcher and X ±2.1 extent.
     const floor=new pc.Entity("aero-shadow-floor",this.app);

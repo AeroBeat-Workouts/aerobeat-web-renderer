@@ -29,7 +29,7 @@ try{
   browser=await chromium.launch({headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
   const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1});
   const errors=[];page.on("pageerror",(error)=>errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${address.port}/.testbed/demo/index.html`);
+  await page.goto(`http://127.0.0.1:${address.port}/.testbed/demo/index.html?shadows=1`);
   await page.waitForFunction(()=>Boolean(/** @type {any} */(globalThis).__AERO_RENDERER_TEST__?.ready),null,{timeout:60000});
 
   // ---- (1) Flat ----

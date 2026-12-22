@@ -27,7 +27,7 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const address = server.address();
 if (!address || typeof address === "string") throw new Error("First-cut browser server failed");
-const pageUrl = `http://127.0.0.1:${address.port}/.testbed/demo/index.html`;
+const pageUrl = `http://127.0.0.1:${address.port}/.testbed/demo/index.html?shadows=1`;
 let browser;
 try {
   browser = await chromium.launch({ headless: true });

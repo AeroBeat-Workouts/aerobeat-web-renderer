@@ -23,7 +23,7 @@ function fixture(){
     entity.setLocalPosition(4,5,6);entity.setLocalEulerAngles(10,20,30);entity.setLocalScale(2,3,4);
     entities.push(entity);return entity;
   }};}};
-  const renderer=createAeroPlayCanvasRenderer({gameplayAssetLoader:loader});
+  const renderer=createAeroPlayCanvasRenderer({gameplayAssetLoader:loader,shadows:true});
   renderer.app=app;renderer.canvas=canvas;renderer.cameraEntity=camera;
   // Existing signed-Flow shader linking needs real WebGL (covered by its browser
   // validator). Treat that independent prerequisite as already complete here.

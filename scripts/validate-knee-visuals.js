@@ -10,14 +10,15 @@ const phases={prepareStartMs:400,holdStartMs:2400,descentStartMs:3400,contactMs:
 const trails={left:[{x:1,y:2.8},{x:1.2,y:1.8},{x:1,y:.4}],right:[{x:2,y:2.8},{x:1.8,y:1.8},{x:2,y:.4}]};
 const hand=(cuePosition,actualPosition=null,actualProgress=null)=>({cuePosition,actualPosition,actualProgress});
 const view={cuePhase:"descent",sequencePhase:"descent",active:true,expectedProgress:.2,contactTimeMs:null,hands:{left:hand(trails.left[0]),right:hand(trails.right[0])}};
-const sequence={eventId:"drop",beatCenterMs:4000,endpointSide:"left",phases,trails,view};
+// One second of approach plus one second of fly-in, as for this song's ordinary notes.
+const sequence={eventId:"drop",beatCenterMs:4000,normalSpawnMs:3000,skyPreludeStartMs:2000,endpointSide:"left",phases,trails,view};
 const base={presentation:"boxing_collider",nowMs:3500,targets:[],kneeEnabled:true,timingWindowAfterMs:200,kneeHandSequences:[sequence]};
 const model=(change={})=>buildGameplaySceneModel({...base,...change});
 const objects=(change={})=>model(change).objects.filter(o=>o.targetId==="drop");
 const at=(nowMs,row=sequence,change={})=>objects({nowMs,kneeHandSequences:[row],...change});
 const find=(list,side,part)=>list.find(o=>o.id===`knee-hand-drop-${side}-${part}`);
 const ready=at(3000,{...sequence,view:{...view,cuePhase:"hold",sequencePhase:"wait",expectedProgress:0}}),held=objects();
-assert.equal(ready.length,4);assert.equal(held.length,5);
+assert.equal(ready.length,5);assert.equal(held.length,5);
 assert.deepEqual(objects({presentation:"flow"}),held,"Flow and Boxing consume identical helper geometry");
 assert.deepEqual(objects({seated:true}),held,"Seated uses the same calibrated-upper-reach action");
 const unchanged=JSON.stringify(sequence);objects();assert.equal(JSON.stringify(sequence),unchanged);
@@ -50,19 +51,20 @@ for(const endpointSide of ["left","right","left","right","right","left"]){
 for(const presentation of ["flow","boxing_collider"]){
   for(const skyMode of ["off","prelude"]){
     const config=parseTestPresentationConfig(JSON.stringify({...defaultTestPresentationConfig,skyMode}));
-    const row={...sequence,normalSpawnMs:1000,skyPreludeStartMs:100,view:{...view,active:false,cuePhase:"inactive"}};
+    const row={...sequence,view:{...view,active:false,cuePhase:"inactive"}};
     const count=nowMs=>buildGameplaySceneModel({...base,presentation,nowMs,kneeHandSequences:[row]},undefined,undefined,config).objects.filter(o=>o.targetId==="drop").length;
-    const spawn=skyMode==="prelude"?100:400;
-    assert.equal(count(spawn-1),0);assert.equal(count(spawn),4,"earlier of ordinary spawn and caller preparation");
+    const rings=skyMode==="prelude"?400:1400,knee=skyMode==="prelude"?2000:3000;
+    assert.equal(count(rings-1),0);assert.equal(count(rings),4,"rings appear first, with the ordinary note lead before their own arrival");
+    assert.equal(count(knee-1),4);assert.equal(count(knee),5,"the knee appears later by exactly the ring-to-knee gap");
   }
   for(const nowMs of [1000,2399,2400,3000,3399,3400,3999,4000,4100]){
-    const parts=at(nowMs,sequence,{presentation});assert.equal(parts.length,nowMs<3400?4:5);
+    const parts=at(nowMs,sequence,{presentation});assert.equal(parts.length,nowMs<2000?4:5);
     for(const side of ["left","right"])for(const part of ["cue","trail"]){
-      const o=find(parts,side,part);assert.equal(o.position.z,nowMs<2400?timestampToWorldZ(2400,nowMs):0);
+      const o=find(parts,side,part);assert.equal(o.position.z,nowMs<2400?timestampToWorldZ(2400,nowMs):Math.max(0,timestampToWorldZ(4000,nowMs)));
       assert.equal(o.alpha,1);assert.equal(o.sortDepth,o.position.z);
     }
     const star=find(parts,"left","endpoint");
-    if(nowMs<3400)assert.equal(star,undefined);else assert.equal(star.position.z,timestampToWorldZ(4000,nowMs));
+    if(nowMs<2000)assert.equal(star,undefined);else assert.equal(star.position.z,timestampToWorldZ(4000,nowMs));
   }
   for(const change of [{kneeHandSequences:[]},{kneeHandSequences:undefined},{kneeEnabled:false},{overlay:"tracking_lost"}])assert.deepEqual(objects({...change,presentation}),[]);
   const kneeTarget={id:"drop",kind:"knee",family:"knee_left",hand:"left",cell:9,cells:[],lane:"left",beatCenterMs:4000};
@@ -80,16 +82,38 @@ assert.equal(paused.overlay.kind,"paused");assert.ok(paused.objects.some(o=>o.ta
 const moving={...sequence,view:{...view,hands:{left:hand(trails.left[0],{x:1.1,y:2.2},.3),right:hand(trails.right[0],{x:1.8,y:1.4},.7)}}};
 assert.equal(find(at(2399,moving),"left","cue").position.y,2.8);
 for(const nowMs of [2400,3500]){
-  const parts=at(nowMs,moving);assert.equal(parts.length,nowMs===2400?4:5);
+  const parts=at(nowMs,moving);assert.equal(parts.length,5);
   for(const side of ["left","right"]){
     const {x,y}=moving.view.hands[side].actualPosition,ring=find(parts,side,"cue");
     assert.deepEqual(ring.position,{x:x-1.5,y,z:0});assert.equal(ring.scale.x,1);assert.equal(find(parts,side,"progress"),undefined);
   }
 }
-for(const sequencePhase of ["failed","cancelled","complete","recovery"]){
+for(const sequencePhase of ["failed","complete","recovery"]){
   const row={...moving,view:{...moving.view,active:false,cuePhase:"inactive",sequencePhase}};
   for(const nowMs of [3000,3500,4000,4199])assert.deepEqual(at(nowMs,row),at(nowMs,moving),"phase alone neither culls nor bonks");
-  assert.deepEqual(at(4200,row),[]);assert.deepEqual(at(4050,row,{timingWindowAfterMs:50}),[]);
+  for(const missed of [at(4300,row),at(4051,row,{timingWindowAfterMs:50}),at(3500,row,{targets:[{id:"drop",kind:"knee",family:"knee_left",hand:"left",cell:9,cells:[],lane:"left",beatCenterMs:4000,judgement:"miss",tier:"miss",missCommitMs:3450}]}).filter(o=>o.kind==="icon")]){
+    assert.equal(missed.length,3,"a missed strike stays visible without its guide trail");
+    assert.ok(missed.every(o=>o.appearanceColor==="#2a3038"&&o.alpha===1));
+  }
+  for(const o of at(4700,row))assert.equal(o.position.z,timestampToWorldZ(4000,4700),"missed rings and knee pass the athlete");
+  assert.deepEqual(at(4800,row),[]);
+}
+assert.deepEqual(at(3500,{...moving,view:{...moving.view,sequencePhase:"cancelled"}}),[]);
+{ // Ordinary fly-in from above, then host knee settings.
+  const high=find(at(900),"left","cue"),joined=find(at(1400),"left","cue");
+  assert.ok(high.position.y>joined.position.y+10);assert.equal(joined.position.y,2.8);
+  assert.ok(find(at(2500),"left","endpoint").position.y>10);assert.equal(find(at(3000),"left","endpoint").position.y,0);
+  const kneePresentation={sizeScale:2,speedScale:.5,flyInHeightWorldUnits:0};
+  assert.equal(find(at(900,sequence,{kneePresentation}),"left","cue").position.y,2.8);
+  assert.equal(find(at(3000,sequence,{kneePresentation}),"left","endpoint").scale.x,2);
+  assert.equal(find(at(3000,sequence,{kneePresentation}),"left","endpoint").position.z,-3);
+  for(const bad of [null,{},{...kneePresentation,sizeScale:0},{...kneePresentation,flyInHeightWorldUnits:51}])assert.throws(()=>at(3000,sequence,{kneePresentation:bad}),/knee presentation/);
+}
+for(const presentation of ["flow","boxing_collider"])for(const [judgement,tier,extra,text] of [["hit","great",{feedbackProgress:0},"Great"],["hit","good",{feedbackProgress:0},"Good"],["miss","miss",{missCommitMs:3500},"Miss"]]){
+  const target={id:"drop",kind:"knee",family:"knee_left",hand:"left",cell:9,cells:[],lane:"left",beatCenterMs:4000,judgement,tier,...extra};
+  const list=objects({presentation,targets:[target]}),words=list.filter(o=>o.kind==="feedback");
+  assert.deepEqual(words.map(o=>o.feedback.text),[text]);
+  assert.ok(list.filter(o=>o.kind==="icon").every(o=>o.assetId.startsWith("knee-strike/")),"no ordinary note body for a knee");
 }
 const hit={...moving,view:{...moving.view,active:false,cuePhase:"recovery",sequencePhase:"complete",contactTimeMs:3950}};
 const impact=at(3950,hit),pop=at(4025,hit),fall=at(4450,hit);
@@ -117,7 +141,7 @@ assert.deepEqual(at(4025,hit),pop,"absolute-time seek is repeatable");
 for(const bad of [null,{},[sequence,sequence],[{...sequence,eventId:""}],[{...sequence,endpointSide:"both"}],[{...sequence,phases:{...phases,holdStartMs:3400}}],[{...sequence,phases:{...phases,contactMs:4001}}],[{...sequence,trails:{...trails,left:[trails.left[0],trails.left[0]]}}],[{...sequence,trails:{...trails,left:[{x:NaN,y:2},trails.left[1]]}}],[{...sequence,view:{...view,hands:{...view.hands,left:hand({x:Infinity,y:1})}}}],[{...sequence,view:{...view,hands:{...view.hands,left:hand({x:1,y:2},{x:1,y:2},2)}}}]])assert.throws(()=>model({kneeHandSequences:bad}),/knee|sequence|trail|hand/i);
 for(const contactTimeMs of [undefined,NaN,3399,4800])assert.throws(()=>at(3500,{...sequence,view:{...view,contactTimeMs}}),/view/i);
 for(const beatCenterMs of [undefined,NaN,Infinity,-1])assert.throws(()=>at(3500,{...sequence,beatCenterMs}),/contact time/i);
-for(const timing of [{normalSpawnMs:4001},{normalSpawnMs:-1},{normalSpawnMs:NaN},{skyPreludeStartMs:0},{normalSpawnMs:500,skyPreludeStartMs:501}])assert.throws(()=>at(3500,{...sequence,...timing}),/spawn|prelude/i);
+for(const timing of [{normalSpawnMs:4001},{normalSpawnMs:-1},{normalSpawnMs:NaN},{normalSpawnMs:undefined,skyPreludeStartMs:0},{normalSpawnMs:500,skyPreludeStartMs:501}])assert.throws(()=>at(3500,{...sequence,...timing}),/spawn|prelude/i);
 
 // Pinned native node hierarchies, not a GPU or visual acceptance test.
 async function nativeAsset(asset){

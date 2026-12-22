@@ -1,7 +1,7 @@
 // Source-only native PlayCanvas transforms. No browser, GPU, or simulated scene model.
 import assert from 'node:assert/strict';
 import * as pc from 'playcanvas';
-import { createAeroPlayCanvasRenderer, sampleTransitionCue } from '../src/index.js';
+import { createAeroPlayCanvasRenderer, laneSwitchTiming, sampleTransitionCue } from '../src/index.js';
 import { TransitionSignComponent } from '../src/transition-sign-component.js';
 import { buildGameplaySceneModel, xrTrackJoinGeometry } from '../src/gameplay-scene-model.js';
 
@@ -174,19 +174,39 @@ for(const hosted of [false,true]){
     const preview=previewAt(699);
     assert.deepEqual([...preview.arriving],['cut','future']);
     assert.equal(previewAt(700),null);
-    for(const [time,oldLength,newLength] of [[250,1,.5],[550,1,1],[699,1,1],[250,1,.5]]){
-      const tracks=renderer.previewTracks(model.objects,previewAt(time));
-      near(tracks.map(t=>t.scale.z*72),[102*oldLength,102*newLength],'extend then retract, including seek');
-      near(tracks.map(t=>t.position.z+36*t.scale.z),[2,2],'platform ends stay fixed');
-    }
-    for(const last of [{beatCenterMs:600},{intervalStartMs:440,intervalEndMs:600,beatCenterMs:520}]){
+    // 244mr: the old lane withdraws right after its final note is hit or
+    // missed, and the new lane appears at that same moment (laneSwitchTiming).
+    const W=laneSwitchTiming.withdrawDurationMs,R=laneSwitchTiming.revealDurationMs;
+    assert.deepEqual([laneSwitchTiming.withdrawDelayMs,laneSwitchTiming.revealDelayMs],[0,0],'withdraw and reveal start at the final hit');
+    const lengthsAt=(nowMs,trigger,outgoing=false)=>{
+      const clamp=v=>Math.min(1,Math.max(0,v)),old=1-clamp((nowMs-trigger)/W),next=clamp((nowMs-trigger)/R);
+      return (outgoing?[next,old]:[old,next]).filter(v=>v>0);
+    };
+    const glassAt=(frame)=>{const preview=renderer.lanePreview(frame);return preview?renderer.previewTracks(model.objects,preview):model.objects.filter(o=>o.kind==='track');};
+    const turnFrame=(nowMs,list)=>({nowMs,targets:[...list,targets[1]],gameplayLaneFrame:current,transitionDestinationLaneFrame:destination});
+    const afterCut=(nowMs)=>({nowMs,targets:[],gameplayLaneFrame:destination});
+    const check=(tracks,expected,label)=>{near(tracks.map(t=>t.scale.z*72/102),expected,label);near(tracks.map(t=>t.position.z+36*t.scale.z),expected.map(()=>2),'platform ends stay fixed');};
+    // Pending final note: the old glass stays whole and no new glass is drawn, however long the warning.
+    renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
+    for(const nowMs of [100,250,550,560])check(glassAt(turnFrame(nowMs,[{id:'last',beatCenterMs:600}])),[1],'no new glass before the final note');
+    // Hit at 560 (seen 20 ms into its feedback): both glass animations start at the hit, then finish after the cut.
+    const hit=(nowMs)=>({id:'last',beatCenterMs:600,judgement:'hit',feedbackProgress:(nowMs-560)/renderer.tuning.feedbackDurationMs});
+    for(const nowMs of [580,600,699])check(glassAt(turnFrame(nowMs,[hit(nowMs)])),lengthsAt(nowMs,560),'withdraw and reveal from the final hit');
+    for(const nowMs of [700,800,909])check(glassAt(afterCut(nowMs)),lengthsAt(nowMs,560,true),'animations finish after the cut');
+    check(glassAt(afterCut(910)),[1],'only the new glass remains');
+    // Seeking back before the hit restores the whole old lane.
+    check(glassAt(turnFrame(550,[{id:'last',beatCenterMs:600}])),[1],'seek back restores the old lane');
+    // A miss triggers at its commit time; an interval note at its end judgement.
+    for(const last of [{beatCenterMs:600,judgement:'miss',missCommitMs:640},{intervalStartMs:440,intervalEndMs:600,beatCenterMs:520,judgement:'miss',missCommitMs:640}]){
       renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
-      for(const [nowMs,length] of [[600,1],[650,5/6],[675,.75],[550,1]]){
-        const late=renderer.lanePreview({nowMs,targets:[{id:'late',...last},targets[1]],gameplayLaneFrame:current,transitionDestinationLaneFrame:destination});
-        const tracks=renderer.previewTracks(model.objects,late);
-        near(tracks.map(t=>t.scale.z*72/102),[length,1],'retract only after the final departing beat or interval, including seek');
-      }
+      check(glassAt(turnFrame(600,[{id:'late',...last,judgement:undefined,missCommitMs:undefined}])),[1],'pending interval keeps the old lane');
+      for(const nowMs of [640,675,699])check(glassAt(turnFrame(nowMs,[{id:'late',...last}])),lengthsAt(nowMs,640),'withdraw from the final miss');
     }
+    // An unjudged note that leaves the projection triggers when it leaves.
+    renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
+    check(glassAt(turnFrame(600,[{id:'last',beatCenterMs:600}])),[1],'pending');
+    for(const nowMs of [650,690])check(glassAt(turnFrame(nowMs,[])),lengthsAt(nowMs,650),'unjudged note leaving triggers');
+    renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
     // Identical local poses separate before the cut. The arriving note then
     // takes the old slot without jumping or leaving a duplicate behind.
     renderer.gameplayAssetLoader.describe=()=>({state:'ready',generation:renderer.assetPoolGeneration});
@@ -219,11 +239,12 @@ for(const hosted of [false,true]){
   for(const endMs of [3764,4114]){
     renderer.setTransitionCueTimeline([{id:'long',kind:'right',startMs:0,endMs}]);
     const frame={gameplayLaneFrame:{pivot,yawDegrees:-330},transitionDestinationLaneFrame:{pivot,yawDegrees:0},targets:[{id:'due',beatCenterMs:endMs}]};
-    for(const [nowMs,lengths] of [[0,[1]],[175,[1,.5]],[350,[1,1]],[endMs-350,[1,1]],[endMs-175,[.5,1]]]){
+    // No old-lane note left in the warning: the switch starts at the warning onset.
+    for(const [nowMs,lengths] of [[0,[1]],[175,[.5,.5]],[350,[1]],[endMs-350,[1]],[endMs-175,[1]]]){
       const preview=renderer.lanePreview({...frame,nowMs});
       assert.ok(preview.arriving.has('due'),'cut note belongs to destination from cue onset');
       const tracks=renderer.previewTracks(model.objects,preview);
-      near(tracks.map(t=>t.scale.z*72/102),lengths,'long cue uses bounded extension and retraction');
+      near(tracks.map(t=>t.scale.z*72/102),lengths,'empty warning switches at onset');
     }
   }
   // Assembly V4 lane-turns (360 selection), authoredXrLaneFrames at 5→6→5
@@ -236,8 +257,12 @@ for(const hosted of [false,true]){
   for(const [cut,from,to] of [[4764,-150,-180],[9764,-180,-150]]){
     const oldLane={pivot:body,yawDegrees:from},newLane={pivot:body,yawDegrees:to};
     let heading;
-    for(const [offset,oldLength] of [[-3763,1],[-3589,1],[-1,1],[0,349/350],[174,.5],[174,.5],[349,0]]){
-      const nowMs=cut+offset,frame={nowMs,targets:offset<0?[{id:'final',beatCenterMs:cut-1}]:[],
+    // Final old-lane note hit 200 ms before the cut, seen through its feedback.
+    const hitAt=cut-200,clamp=v=>Math.min(1,Math.max(0,v));
+    for(const offset of [-3763,-3589,-200,-1,0,149,149,300]){
+      const nowMs=cut+offset,oldLength=1-clamp((nowMs-hitAt)/350),newLength=clamp((nowMs-hitAt)/350);
+      const final=nowMs<hitAt?{id:'final',beatCenterMs:cut-1}:{id:'final',beatCenterMs:cut-1,judgement:'hit',feedbackProgress:(nowMs-hitAt)/renderer.tuning.feedbackDurationMs};
+      const frame={nowMs,targets:offset<0?[final]:[],
         ...(offset<0?{gameplayLaneFrame:oldLane,transitionDestinationLaneFrame:newLane}:{gameplayLaneFrame:newLane})};
       renderer.applyGameplayLaneFrame(frame.gameplayLaneFrame);
       renderer.updateSceneObjects(glass,{},renderer.lanePreview(frame));
@@ -248,7 +273,8 @@ for(const hosted of [false,true]){
         near(values(departing.forward),heading,'old glass stays on original heading through cut');
         near([departing.getLocalScale().z/glass[0].scale.z],[oldLength],'late beat retains visible retraction');
       }else assert.equal(departing.enabled,false,'spent glass released');
-      near([arriving.getLocalScale().z/glass[0].scale.z],[Math.min(1,(offset+3764)/350)],'destination grows and remains full');
+      if(newLength)near([arriving.getLocalScale().z/glass[0].scale.z],[newLength],'destination grows from the final hit and remains full');
+      else assert.ok(!arriving?.enabled,'no destination glass before the final hit');
       if(offset===-1){
         const timeline=renderer.transitionCueTimeline,{phase,cue}=sampleTransitionCue(timeline,nowMs);
         Object.assign(renderer.transitionSign,{theme:timeline.theme,drawnKey:`${timeline.theme}/${cue.kind}/${phase}/${timeline.durations.boxing}`});

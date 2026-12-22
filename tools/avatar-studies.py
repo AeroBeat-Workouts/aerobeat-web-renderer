@@ -97,11 +97,14 @@ def r6_still(rig, key):
     female = 'female' in rig.name
     bend, flex = (-17.547, -12.915) if female else (-19.516, -9.563)
     off_angles = (-18.147, -16.055) if female else (-23.298, -13.644)
-    right = (36 if i == 0 else -1, bend + (5, 2, -5, -10)[i], flex)
-    left = ((6, 0, -15, -9)[i], *off_angles)
-    yaw = (.70, .48, .16, -.32)[i]
-    body = (0, 0, .09, .43*yaw, yaw, -.06, 0, 0)
-    start = (-.31, .52 if female else .44, 2.64)
+    right = (-1, bend + (5, 2, -5, -10)[i], flex)
+    # Turn the other blade out of the sweep before loading the cut.
+    outward = 81 if female else 65
+    left = ((outward, outward, 28, -9)[i], *off_angles)
+    yaw = (.79, .42, .16, -.39)[i]
+    hip = (.42, .15, .0688, -.21)[i]
+    body = (0, 0, .09, hip, yaw, -.06, 0, 0)
+    start = forward_idle(rig)[1][0]  # Only used at idle; the sweep sets its own wrist.
     cover = (-.61, (.21, .26, .35, .53)[i] + (.1 if female else 0), 2.30)
     return body, (start, cover, right, left, .6, .24)
 
@@ -110,7 +113,8 @@ def level_sweep(rig, key, start, upper, lower):
     # Bearings clockwise from forward. Keep a soft elbow at full reach,
     # with the hilt leading the blade through the shoulder-height target.
     strike = 30 if 'female' in rig.name else 35
-    heading, half_bend = {'r6-windup': (24, 26), 'r6-strike': (strike, 4.5),
+    heading, half_bend = {'r6-start': (-42, 48), 'r6-windup': (24, 26),
+                          'r6-strike': (strike, 4.5),
                           'r6-through': (77, 15.5)}[key]
     mid = start + Quaternion(Z, -math.radians(heading + half_bend)) @ Y * upper
     end = mid + Quaternion(Z, -math.radians(heading - half_bend)) @ Y * lower
@@ -149,12 +153,14 @@ def r6_motion(rig):
         grips.extend(mix((*g[j],0)[:3], (*h[j],0)[:3]) for j in (2,3))
         grips.extend(mix(g[4:], h[4:]))
         frame = q.slerp(r,w)
-        if i == 1:
-            # Bring the tip forward before rolling flat to clear the left saber.
-            arc = math.sin(math.pi*u)**2
-            frame = Quaternion(Z,-.8*arc) @ Quaternion(X,-.6*arc) @ frame
+        body = list(mix(a,b))
+        if i == 0:
+            # Load the core just before the arm finishes preparing.
+            v = min(1, t/13)
+            for j in (3,4):
+                body[j] = a[j]+(b[j]-a[j])*v*v*(3-2*v)
         plane = frame, angle+(target-angle)*w
-        yield study(rig, False, 'r6-motion', sample=(mix(a,b),grips), sweep=plane)
+        yield study(rig, False, 'r6-motion', sample=(body,grips), sweep=plane)
 
 
 def study(rig, boxing, key, stance=1, sample=None, sweep=None):
@@ -227,12 +233,10 @@ def study(rig, boxing, key, stance=1, sample=None, sweep=None):
             mid = start + plane @ Quaternion(Z,-angle) @ X * (b-a).length
             end = mid + plane @ X * (c-b).length
             target = None
-        elif s > 0 and key in ('r6-windup', 'r6-strike', 'r6-through'):
+        elif s > 0 and key in R6_STILLS[:-1]:
             mid,end = level_sweep(rig, key, start, (b-a).length, (c-b).length)
             target = None
         elif not boxing:
-            if s > 0 and key == 'r6-start':
-                pole.y = .29
             target = V(grips[int(s<0)])*scale
             if len(grips) > 4:
                 pole.x = s*grips[4+int(s<0)]

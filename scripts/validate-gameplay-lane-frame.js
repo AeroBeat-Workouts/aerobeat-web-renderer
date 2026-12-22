@@ -206,6 +206,16 @@ for(const hosted of [false,true]){
     renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
     check(glassAt(turnFrame(600,[{id:'last',beatCenterMs:600}])),[1],'pending');
     for(const nowMs of [650,690])check(glassAt(turnFrame(nowMs,[])),lengthsAt(nowMs,650),'unjudged note leaving triggers');
+    // Bombs and walls are never judged: they do not hold the old glass.
+    renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
+    for(const nowMs of [580,650,699])check(glassAt(turnFrame(nowMs,[hit(nowMs),{id:'bomb',kind:'bomb',beatCenterMs:650},{id:'wall',kind:'obstacle',intervalStartMs:500,intervalEndMs:900,beatCenterMs:500}])),lengthsAt(nowMs,560),'hazards do not delay the switch');
+    // A short spawn lead hides later old-lane notes: never switch before cut - lead.
+    const fullConfig=renderer.testPresentationConfig;
+    renderer.testPresentationConfig={...fullConfig,normalSpawnDistanceWorldUnits:1.2,skyMode:'off'};
+    renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
+    check(glassAt(turnFrame(200,[])),[1],'no switch before every old-lane note can be seen');
+    check(glassAt(turnFrame(600,[])),lengthsAt(600,500),'switch from cut - spawn lead');
+    renderer.testPresentationConfig=fullConfig;
     renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
     // Identical local poses separate before the cut. The arriving note then
     // takes the old slot without jumping or leaving a duplicate behind.

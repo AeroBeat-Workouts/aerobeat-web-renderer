@@ -2,7 +2,9 @@
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
-**Dec 21, 10:04 PM ET — current (6mp.5).** Derrick requested a slight squat at idle and a little more blade rotation past the note. Lead 4e22 will keep contact and speed unchanged, check both bodies and blades on Cookie, and return a fresh independent critique and portrait review to bb75 before extending Flow.
+**Dec 21, 10:13 PM ET — current (6mp.5).** Await Derrick’s feedback on `r6-squat-mobile` before extending Flow. Sent bb75 the portrait study from `9100c69`. Fresh QA 5940005f inspected 180 panels, strike stills, Game samples and measurements. No actionable joint, stance, clearance, rotation or loop defects. The fast elbow opening is best judged at 1×. Game samples show movement but not the target. Kept independent incoming and outgoing speed tuning unchanged.
+
+**Dec 21, 10:04 PM ET (6mp.5).** Derrick requested a slight squat at idle and a little more blade rotation past the note. Lead 4e22 will keep contact and speed unchanged, check both bodies and blades on Cookie, and return a fresh independent critique and portrait review to bb75 before extending Flow.
 
 The new Flow idle lowers the hips another 0.06 rig units without changing Boxing. Both hips sit 0.15 below contact, with 58–61° of knee flexion at idle. The study now applies vertical as well as lateral travel to body and props so the feet stay fixed. From contact to finish, blade bearing goes from −30.23° to +22.77° on A and −37.96° to +20.04° on B, 17° farther than before. Frames 22–32 stay within 0.19° and 0.09° of level. At frame 28 elbow angles are 173.28° and 173.01°, heights +0.003 and −0.021 relative to the row. The 120 posed mesh checks found no blade hits. Minimum blade separation sampled every 1/16 frame: 0.131 and 0.158. All 240 exported grips passed.
 

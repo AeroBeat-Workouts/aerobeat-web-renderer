@@ -103,7 +103,9 @@ def r6_still(rig, key):
     left = ((outward, outward, 28, -9)[i], *off_angles)
     yaw = (.79, .42, .16, -.39)[i]
     hip = (.42, .15, .0688, -.21)[i]
-    body = (0, 0, .09, hip, yaw, -.06, 0, 0)
+    # Carry the head with the weight transfer, crossing center at contact.
+    weight = (-.11, -.055, 0, .075)[i]
+    body = (weight, 0, .09, hip, yaw, -.06, 0, 0)
     start = forward_idle(rig)[1][0]  # Only used at idle; the sweep sets its own wrist.
     cover = (-.61, (.21, .26, .35, .53)[i] + (.1 if female else 0), 2.30)
     return body, (start, cover, right, left, .6, .24)
@@ -124,7 +126,7 @@ def level_sweep(rig, key, start, upper, lower):
 def r6_motion(rig):
     # Two seconds at 30 fps. Even keys survive the editor's 15 fps sampling.
     keys = ('r6-return', *R6_STILLS)
-    times = (0, 16, 26, 30, 36, 54)
+    times = (0, 22, 26, 28, 32, 54)
     poses = []
     for key in keys:
         tr, _ = study(rig, False, key)
@@ -156,8 +158,8 @@ def r6_motion(rig):
         body = list(mix(a,b))
         if i == 0:
             # Load the core just before the arm finishes preparing.
-            v = min(1, t/13)
-            for j in (3,4):
+            v = min(1, t/(times[1]-3))
+            for j in (0,3,4):
                 body[j] = a[j]+(b[j]-a[j])*v*v*(3-2*v)
         plane = frame, angle+(target-angle)*w
         yield study(rig, False, 'r6-motion', sample=(body,grips), sweep=plane)

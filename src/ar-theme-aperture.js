@@ -187,7 +187,7 @@ function createPortalVisibility({app, camera, aperture, themeLayers}) {
         if (known && mi.isVisibleFunc === known.chained) return;
         const prior = mi.isVisibleFunc ?? null;
         /** @this {pc.MeshInstance} @param {pc.Camera} c */
-        const chained = function (c) { return (prior ? prior.call(this, c) : inFrustum(this, c)) && throughPortal(this, c); };
+        const chained = function (c) { return (!prior || prior.call(this, c)) && inFrustum(this, c) && throughPortal(this, c); };
         chains.set(mi, {chained, prior}); mi.isVisibleFunc = chained;
     };
     /** The engine's default test. @param {pc.MeshInstance} mi @param {pc.Camera} c */

@@ -156,8 +156,13 @@ ownMi.node.setLocalPosition(40,1.4,-30);
 assert.equal(ownMi.isVisibleFunc.call(ownMi, camEntity.camera.camera), false, 'theme says yes, portal still culls beside the window');
 const chained = ownMi.isVisibleFunc; papp.frame++; scene.fire('prerender:layer', camEntity.camera, sky, false); scene.fire('postrender:layer', camEntity.camera, sky, false);
 assert.equal(ownMi.isVisibleFunc, chained, 'no double chaining on later frames');
+// A callback installed later by someone else is left alone on teardown.
+const laterMi = new pc.MeshInstance(new pc.Mesh(device), new pc.StandardMaterial(), new pc.GraphNode()); sky.addMeshInstances([laterMi]);
+papp.frame++; scene.fire('prerender:layer', camEntity.camera, sky, false); scene.fire('postrender:layer', camEntity.camera, sky, false);
+const later = () => true; laterMi.isVisibleFunc = later;
 portalAperture.destroy();
 assert.equal(mi.isVisibleFunc, null); assert.equal(ownMi.isVisibleFunc, own, 'destroy restores the theme callback');
+assert.equal(laterMi.isVisibleFunc, later, 'destroy only restores slots that still hold the portal wrapper');
 assert.equal(scene.hasEvent('prerender:layer'), false);
 const added = new pc.Layer({name:'later-owner'}); camera.camera.layers.push(added.id);
 aperture.destroy(); aperture.destroy(); aperture.setWindow(null);

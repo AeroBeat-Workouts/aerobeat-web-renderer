@@ -269,7 +269,7 @@ try{
   // Every phase's parts exist in the phase-0 atlas with the same draw styles (names a moved/reordered part).
   for(const theme of Object.keys(transitionPalettes))for(const kind of Object.keys(durations)){
    const first=transitionSignParts(ctx,kind,0,theme,2400),keys=first.map(part=>part.key);
-   assert.equal(new Set(keys).size,keys.length);assert.equal(keys.length,kind==='left'||kind==='right'?2:3,`${kind}: moving parts and caption`);
+   assert.equal(new Set(keys).size,keys.length);assert.equal(keys.length,3,`${kind}: moving parts and caption`);
    for(let phase=0;phase<=1;phase+=1/256){
     const parts=transitionSignParts(ctx,kind,phase,theme,2400);
     assert.deepEqual([...parts.map(part=>part.key)].sort(),[...keys].sort(),`${theme}/${kind}/${phase}`);

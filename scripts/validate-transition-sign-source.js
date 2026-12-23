@@ -10,7 +10,7 @@ import * as pc from 'playcanvas';
 import { createAeroPlayCanvasRenderer } from '../src/index.js';
 import { createTransitionCueTimeline } from '../src/transition-cue-model.js';
 import { TransitionSignComponent, videoPanelPlacement, transitionSignParts } from '../src/transition-sign-component.js';
-import { VIDEO_PANEL, videoPanelLayout } from '@aerobeat/web-ui/video-panel';
+import { VIDEO_PANEL, videoPanelLayout, bindVideoPanel } from '@aerobeat/web-ui/video-panel';
 import { saberPath,gloveSource,footPaths,arrowSource,transitionLabels,transitionPalettes } from '../src/transition-sign-art.js';
 // Keep the old module surfaces exact; do not expose the leaf's extra frame/draw API.
 assert.deepEqual(Object.keys(compatibilityArt).sort(),['paintTransitionSign','transitionLabels','transitionPalettes','saberPath','gloveSource','footPaths','arrowSource'].sort());
@@ -163,41 +163,46 @@ try{
  const empty=createTransitionCueTimeline([]);
   const media={videoWidth:1920,videoHeight:1080,currentTime:1};
   const videoPlacement={...xr,video:media};
-  function recordedVideo(uploads=[]){
-   const root={setLocalPosition(...p){this.position=p;},setLocalScale(...s){this.scale=s;}};
+  // The kit factory is recorded: each panel remembers its design size, uniforms and fade calls.
+  const kitPanels=[];
+  component.app={};
+  bindVideoPanel(component.app,(parent,layer,texture,size)=>{
+   const root={size,setLocalPosition(...p){this.position=p;},setLocalScale(...s){this.scale=s;}};
    const material={params:{},setParameter(key,value){this.params[key]=value;}};
    const panel={root,material,alphas:[],update(alpha){this.alphas.push(alpha);},destroy(){calls.push(['destroy-panel']);}};
+   kitPanels.push(panel);return panel;
+  });
+  function recordedVideo(uploads=[]){
    const texture={getSource(){return this.source;},setSource(source){this.source=source;uploads.push(source);},destroy(){calls.push(['destroy-video']);}};
-   return {panel,texture,frame:-1,aspect:0,media:null,presented:0,callback:null};
+   return {panel:null,texture,frame:-1,aspect:0,layout:videoPanelLayout(0,0),media:null,presented:0,callback:null};
   }
   component.video=recordedVideo();
-  const {root:panelRoot,material:{params},alphas}=component.video.panel;
-  const box=videoPanelPlacement();
-  assert.equal(box.width,8.4,'panel keeps the old video width');
-  assert.ok(Math.abs(box.height/box.width-VIDEO_PANEL.height/VIDEO_PANEL.width)<1e-12,'panel world aspect equals the common panel design aspect');
-  // mgrl6 + ruda5: every source fits the panel's fixed 16:9 opening at its own aspect ratio; 21:9 letterboxes, 4:3 and portrait pillarbox.
-  for(const [w,h,fits] of [[1920,1080,'both'],[854,480,'width'],[640,480,'height'],[1440,1080,'height'],[1114,480,'width'],[2560,1080,'width'],[1160,480,'width'],[1080,1920,'height']]){
+  const box16=videoPanelPlacement();
+  assert.equal(box16.width,8.4,'a 16:9 panel keeps the old video width');
+  assert.ok(Math.abs(box16.height/box16.width-VIDEO_PANEL.height/VIDEO_PANEL.width)<1e-12,'16:9 keeps the common panel design aspect');
+  // 8542l: the panel takes each source's aspect, so the video fills the rounded opening and no panel background shows beside it.
+  for(const [w,h] of [[1920,1080],[854,480],[640,480],[1440,1080],[1114,480],[2560,1080],[1160,480],[1080,1920]]){
    media.videoWidth=w;media.videoHeight=h;
+   const created=kitPanels.length,changed=component.video.aspect!==w/h;
    component.update(empty,900,-56,videoPlacement);
+   component.update(empty,900,-56,videoPlacement);
+   assert.equal(kitPanels.length,created+(changed?1:0),`${w}x${h}: a panel is rebuilt only when the aspect changes, never per frame`);
+   const {root:panelRoot,material:{params}}=component.video.panel,expected=videoPanelLayout(w,h),box=videoPanelPlacement(expected);
    assert.deepEqual(root.position,modePosition,'video panel uses the switch anchor even without cues');
-   const scale=box.width/VIDEO_PANEL.width;
+   assert.deepEqual(panelRoot.size,{width:expected.width,height:expected.height},'the kit builds the panel at the fitted size');
+   const scale=8.4/VIDEO_PANEL.width;
    assert.deepEqual(panelRoot.scale,[scale,scale,scale],'fixed uniform scale from design pixels to sign units');
-   assert.ok(Math.abs(panelRoot.position[1]-panelRoot.scale[1]*VIDEO_PANEL.height/2+4.2)<1e-12,'panel bottom stays on the sign lower rim at the far track');
+   assert.ok(Math.abs(panelRoot.position[1]-scale*(expected.height/2+VIDEO_PANEL.frameOutset)+4.2)<1e-12,'frame outer bottom sits on the sign lower rim at the far track (never below the playfield)');
    assert.equal(panelRoot.position[0],0,'centred on the sign');
    assert.equal(panelRoot.position[2],-.02,'behind the sign');
-   const expected=videoPanelLayout(w,h),[cx,cy,cw,ch]=params.uContent,[vx,vy,vw,vh]=params.uVideoRect;
+   assert.ok(Math.abs(box.width/box.height-expected.width/expected.height)<1e-12);
+   const [cx,cy,cw,ch]=params.uContent,[vx,vy,vw,vh]=params.uVideoRect;
    assert.deepEqual(params.uContent,[expected.content.x,expected.content.y,expected.content.width,expected.content.height]);
-   assert.deepEqual(params.uVideoRect,[expected.video.x,expected.video.y,expected.video.width,expected.video.height]);
-   assert.ok(Math.abs(cw/ch-16/9)<1e-12,'content opening is 16:9');
+   assert.deepEqual([vx,vy,vw,vh],[cx,cy,cw,ch],`${w}x${h}: video fills the whole opening`);
    assert.ok(Math.abs(vw/vh-w/h)<1e-9,`${w}x${h}: video keeps the source aspect ratio (no stretch)`);
-   assert.ok(vx>=cx-1e-9&&vy>=cy-1e-9&&vx+vw<=cx+cw+1e-9&&vy+vh<=cy+ch+1e-9,`${w}x${h}: video stays inside the 16:9 opening`);
-   if(fits!=='height')assert.ok(Math.abs(vw-cw)<1e-9,`${w}x${h}: wide source fills the opening width (letterbox)`);
-   if(fits!=='width')assert.ok(Math.abs(vh-ch)<1e-9,`${w}x${h}: tall source fills the opening height (pillarbox)`);
-   assert.ok(Math.abs(vx+vw/2-(cx+cw/2))<1e-9&&Math.abs(vy+vh/2-(cy+ch/2))<1e-9,`${w}x${h}: video centred in the opening`);
    assert.equal(component.ink.enabled,false);
   }
-  assert.deepEqual([params.uSize,params.uRadius,params.uContentRadius],[undefined,undefined,undefined],'static uniforms are set once at creation');
-  media.videoWidth=1920;media.videoHeight=1080;
+  const {root:panelRoot,material:{params},alphas}=component.video.panel;
   // 8d2nh: with video frame callbacks, upload once per presented frame, not once per XR frame; cancel on release.
   {
    const uploads=[],pending=new Map(),cancelled=[];let next=1;
@@ -227,7 +232,7 @@ try{
   assert.deepEqual(alphas.slice(beforeFade),[.5,.5,1,1],'kit updates every visible tick, even with paused song time');
   assert.deepEqual([params.uTime,params.uAlpha],[undefined,undefined],'kit owns animation time and fade uniforms');
  component.hide();assert.equal(component.video,null);
- assert.equal(calls.filter(([key])=>key==='destroy-panel').length,2,'each kit panel released once');
+ assert.equal(calls.filter(([key])=>key==='destroy-panel').length,kitPanels.length,'each kit panel released once (aspect changes replace it)');
  assert.equal(calls.filter(([key])=>key==='destroy-video').length,2,'each video texture released once');
  for(const label of ['3','2','1']){
   component.update(empty,0,-56,{farZ:-72,surfaceY:-2,countdown:{label,progress:(3-Number(label))/3}});
@@ -264,7 +269,7 @@ try{
   // Every phase's parts exist in the phase-0 atlas with the same draw styles (names a moved/reordered part).
   for(const theme of Object.keys(transitionPalettes))for(const kind of Object.keys(durations)){
    const first=transitionSignParts(ctx,kind,0,theme,2400),keys=first.map(part=>part.key);
-   assert.equal(new Set(keys).size,keys.length);assert.equal(keys.length,kind==='left'||kind==='right'?2:3,`${kind}: moving parts and caption`);
+   assert.equal(new Set(keys).size,keys.length);assert.equal(keys.length,3,`${kind}: moving parts and caption`);
    for(let phase=0;phase<=1;phase+=1/256){
     const parts=transitionSignParts(ctx,kind,phase,theme,2400);
     assert.deepEqual([...parts.map(part=>part.key)].sort(),[...keys].sort(),`${theme}/${kind}/${phase}`);

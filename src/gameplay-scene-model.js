@@ -728,10 +728,12 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
     };
     // A failed grab is a miss, not permission to remove an approaching cue. It
     // keeps coming, grays once judged, and passes the athlete like a missed note.
-    const liveAlpha=liveTargetAlpha(frame,{kind:"knee"},beatCenterMs);
+    // Radio live entry: preview knees, and knees preparing by the live boundary (gameplay's
+    // exclusion rule), draw translucent and can never show as a miss.
+    const liveAlpha=liveTargetAlpha(frame,{kind:"knee"},phases.prepareStartMs);
     const contact=view.contactTimeMs!==null&&now>=view.contactTimeMs?view.contactTimeMs:null;
     if(view.sequencePhase==="cancelled"||now>=phases.recoveryEndMs||(contact!==null&&now>=contact+KNEE_BONK_MS))continue;
-    const missed=contact===null&&frame.targets.some(target=>target.kind==="knee"&&target.id===eventId&&target.judgement==="miss")||contact===null&&now>beatCenterMs+timingWindow(frame).afterMs;
+    const missed=liveAlpha===1&&(contact===null&&frame.targets.some(target=>target.kind==="knee"&&target.id===eventId&&target.judgement==="miss")||contact===null&&now>beatCenterMs+timingWindow(frame).afterMs);
     const hitProgress=contact===null?0:Math.min(1,(now-contact)/KNEE_BONK_MS),motion=frame.reducedMotion?0:hitProgress;
     const fade=contact===null?1:Math.min(1,(1-hitProgress)*3);
     const passingZ=Math.max(0,timestampToWorldZ(beatCenterMs,now,unitsPerMs));

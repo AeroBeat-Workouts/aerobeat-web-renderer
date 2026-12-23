@@ -50,6 +50,34 @@ assert.equal(alphaFor("left-arrow"), 0.35, "a note before the boundary stays tra
 assert.equal(alphaFor("bomb"), 0.35, "a bomb exactly at the boundary stays translucent");
 assert.equal(alphaFor("right-orb"), 1, "a note after the boundary is live and opaque");
 
+// Knee-hand sequences (4cfzk.6.11): gameplay never judges a knee whose preparation is due by
+// go + 500 ms, even when its centre is later, so it draws translucent and never as a miss.
+const kneeSequence = (/** @type {string} */ eventId, /** @type {number} */ prepareStartMs, /** @type {number} */ contactMs) => ({
+  eventId, beatCenterMs: contactMs, endpointSide: /** @type {const} */ ("left"),
+  phases: { prepareStartMs, holdStartMs: prepareStartMs + 400, descentStartMs: contactMs - 300, contactMs, recoveryEndMs: contactMs + 800 },
+  trails: { left: [{ x: 1, y: 1 }, { x: 1, y: 0 }] },
+  view: { cuePhase: /** @type {const} */ ("descent"), sequencePhase: /** @type {const} */ ("failed"), active: true, expectedProgress: 0.5, contactTimeMs: null,
+    hands: { left: { cuePosition: { x: 1, y: 1 }, actualPosition: null, actualProgress: null } } }
+});
+const kneeFrame = { presentation: /** @type {const} */ ("boxing_collider"), nowMs: 2400, timingWindowBeforeMs: 180, timingWindowAfterMs: 180, targets: [], kneeEnabled: true,
+  kneeHandSequences: [kneeSequence("straddling", 1000, 2000), kneeSequence("after-go", 1600, 2600)] };
+const kneeObjects = (/** @type {object} */ extra, /** @type {string} */ eventId) => buildGameplaySceneModel({ ...kneeFrame, ...extra }).objects.filter((entry) => entry.targetId === eventId);
+const opaqueStraddling = kneeObjects({}, "straddling"), opaqueAfter = kneeObjects({}, "after-go");
+assert.ok(opaqueStraddling.length >= 2 && opaqueAfter.length >= 2, "both knees draw rings and knee");
+assert.ok(opaqueStraddling.some((entry) => entry.appearanceColor !== null), "without a live boundary the passed knee reads as a miss");
+const excluded = kneeObjects({ livePreview: false, liveExcludedThroughMs: 1500 }, "straddling");
+assert.ok(excluded.length >= 2);
+for (const object of excluded) {
+  assert.equal(object.alpha, 0.35, `${object.id} preparing before the boundary is translucent`);
+  assert.equal(object.transparent, true, `${object.id} renders transparent`);
+  assert.equal(object.appearanceColor, null, `${object.id} never shows as a miss`);
+}
+assert.deepEqual(kneeObjects({ livePreview: false, liveExcludedThroughMs: 1500 }, "after-go"), opaqueAfter, "a knee preparing after the boundary is unchanged");
+for (const object of kneeObjects({ livePreview: true }, "straddling")) {
+  assert.equal(object.alpha, 0.35, `${object.id} is translucent in ghost preview`);
+  assert.equal(object.appearanceColor, null, `${object.id} never shows as a miss in preview`);
+}
+
 // Validation like other frame fields.
 assert.throws(() => buildGameplaySceneModel({ ...base, livePreview: "yes" }), /live preview/u);
 assert.throws(() => buildGameplaySceneModel({ ...base, liveExcludedThroughMs: -1 }), /live exclusion/u);

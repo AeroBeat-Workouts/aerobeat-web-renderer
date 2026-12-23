@@ -108,6 +108,7 @@ function stabilizeShaderVariants(material){
   if(blend?.get&&blend.set){const get=blend.get,set=blend.set;Object.defineProperty(material,"blendType",{configurable:true,enumerable:false,get,set(value){const before=get.call(this);set.call(this,value);if(get.call(this)!==before)Reflect.set(this,"_dirtyShader",true);}});}
   shaderStableMaterials.add(material);return material;
 }
+const bandVertex=new pc.Vec3();
 const boxingCameraPresentations=Object.freeze(["boxing_collider","boxing_spatial_grid","boxing_lanes"]);
 /** @param {string|null} presentation */
 function gameplayCameraModeForPresentation(presentation){return boxingCameraPresentations.includes(presentation)?"boxing":presentation;}
@@ -1252,34 +1253,25 @@ export class AeroPlayCanvasRenderer {
     }
     const pivot=new pc.Vec3().copy(destination.pivot);
     // Projection drops resolved notes after their feedback. Remember each
-    // departing note's hit/miss time through this warning and past the cut.
+    // departing note's scheduled arrival through this warning and past the cut.
     const prior=this.departingGlass;
     // Every old-lane note has spawned by cut - spawn lead; never switch before then.
     const config=this.testPresentationConfig,leadMs=(config.normalSpawnDistanceWorldUnits+(config.skyMode==='prelude'?config.skyPreludeDurationMs*this.tuning.worldUnitsPerMs:0))/this.tuning.worldUnitsPerMs;
-    const state=prior?.cue===cue&&frame.nowMs>=prior.lastNowMs?prior:{cue,floorMs:Math.max(cue.startMs,cue.endMs-leadMs),pivot,notes:new Map(),cut:cue.endMs,yaw:destination.yawDegrees,rotation:rotation.clone().invert()};
+    const state=prior?.cue===cue?prior:{cue,floorMs:Math.max(cue.startMs,cue.endMs-leadMs),pivot,notes:new Map(),cut:cue.endMs,yaw:destination.yawDegrees,rotation:rotation.clone().invert()};
     this.departingGlass=state;
     const glass=this.laneSwitchGlass(state,frame,departing);
     return {rotation,pivot,arriving,cue,...glass,nowMs:frame.nowMs};
   }
-  /** Old/new glass lengths from the old lane's final hit or miss (laneSwitchTiming).
-   * @param {{floorMs:number,notes:Map<string,number|null>,lastNowMs?:number}} state
-   * @param {{nowMs:number,targets:readonly any[]}} frame @param {readonly any[]} [departing]
+  /** Old/new glass lengths from the old lane's final note's scheduled arrival (laneSwitchTiming).
+   * Chart time, not the hit: the switch is the same on every run.
+   * @param {{floorMs:number,notes:Map<string,number>}} state
+   * @param {{nowMs:number}} frame @param {readonly any[]} [departing]
    */
-  laneSwitchGlass(state,frame,departing=frame.targets.filter(target=>state.notes.has(target.id))){
-    const nowMs=frame.nowMs,seen=new Set();
-    for(const target of departing){
-      seen.add(target.id);
-      // Hit progress is elapsed feedback; a miss carries its commit time.
-      const commit=target.judgement==='hit'?nowMs-Number(target.feedbackProgress??0)*this.tuning.feedbackDurationMs
-        :target.judgement==='miss'?Number(target.missCommitMs):null;
-      const known=state.notes.get(target.id);
-      state.notes.set(target.id,commit===null?null:typeof known==='number'?Math.min(known,commit):commit);
-    }
-    // A pending note that leaves unjudged is over when it leaves.
-    for(const [id,commit]of state.notes)if(commit===null&&!seen.has(id))state.notes.set(id,nowMs);
-    state.lastNowMs=nowMs;
+  laneSwitchGlass(state,frame,departing=[]){
+    const nowMs=frame.nowMs;
+    for(const target of departing)state.notes.set(target.id,Number(target.intervalEndMs??target.endMs??target.beatCenterMs));
     let triggerMs=state.floorMs;
-    for(const commit of state.notes.values())triggerMs=Math.max(triggerMs,commit??Infinity);
+    for(const arrival of state.notes.values())triggerMs=Math.max(triggerMs,arrival);
     const t=laneSwitchTiming,progress=(start,duration)=>duration>0?Math.min(1,Math.max(0,(nowMs-start)/duration)):nowMs>=start?1:0;
     const withdrawStart=triggerMs+t.withdrawDelayMs,revealStart=triggerMs+t.revealDelayMs;
     return {triggerMs,oldLength:1-progress(withdrawStart,t.withdrawDurationMs),newLength:progress(revealStart,t.revealDurationMs),
@@ -1321,8 +1313,14 @@ export class AeroPlayCanvasRenderer {
     const [current,other]=outgoing?[newLength,oldLength]:[oldLength,newLength];
     // A fully withdrawn or not-yet-revealed glass is not drawn at all.
     const glass=[...(current>0?[segment(track.id,current)]:[]),...(other>0?[segment('track-preview',other)]:[])];
-    const copy=objects.slice();
-    copy.splice(index,1,...glass);
+    // The playfield grid lines retract and extend with their glass: keep only
+    // lines over the glass, and copy the current lines onto the other lane.
+    const nearZ=track.position.z+36*track.scale.z,farZ=length=>nearZ-72*track.scale.z*Math.min(1,Math.max(0,length));
+    const bands=objects.filter(o=>o.kind==='guidance_band');
+    const onGlass=length=>bands.filter(o=>length>0&&o.position.z>=farZ(length));
+    const copy=objects.filter(o=>o.kind!=='guidance_band');
+    copy.splice(copy.findIndex(o=>o.kind==='track'),1,...glass);
+    copy.push(...onGlass(current),...onGlass(other).map(o=>({...o,id:`${o.id}-preview`,onPreviewLane:true})));
     return copy;
   }
   updateSceneObjects(objects,guidance,preview=null){
@@ -1343,7 +1341,7 @@ export class AeroPlayCanvasRenderer {
       // Knee art has no primitive substitute, including explicit loader fallback.
       if(object.kneeHand&&mode!=="ready")continue;
       if(object.kind==="feedback"){const trackY=objects.find((entry)=>entry.kind==="track")?.position.y??gameplayWorldGrid.floorY-.08,drawOrder=object.renderOrder*100+drawIndex;if(object.feedback)this.feedbackTextFrame.push({object,drawOrder,trackY});if(!this.feedbackTextVisible){if(object.feedback)drawIndex++;continue;}entity=this.acquireFeedbackEntity(feedbackIndex++,object,trackY);if(entity)used.add(this.feedbackPool[feedbackIndex-1].root);if(entity)this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(entity)renderedCounts.set("world-feedback",(renderedCounts.get("world-feedback")??0)+1);continue;}if(object.kind==="aftermath"){const aftermathAsset=object.assetId??"any-note/outlined-circle-v1",index=aftermathCounts.get(aftermathAsset)??0;aftermathCounts.set(aftermathAsset,index+1);entity=mode==="ready"?this.acquireAftermathAssetEntity(aftermathAsset,index):this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;entity.enabled=true;used.add(entity);entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);this.useGameplayLayer(entity,"target");this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(mode==="ready"&&object.aftermath?.sliceSign!=null)this.applyAftermathAppearance(object,entity);else if(mode==="ready")this.applyAftermathWholeAppearance(object,entity);else this.updateMaterial(entity,object.appearanceColor??this.roleColor(object.role),object.alpha,null,false,false);renderedCounts.set(aftermathAsset,(renderedCounts.get(aftermathAsset)??0)+1);continue;}if(object.kind==="collider_square"||object.kind==="collider_volume"||object.kind==="wrist_bomb_collider"||object.kind==="tolerance_cone"){entity=this.acquireColliderOverlayEntity(object,object.kind==="wrist_bomb_collider"?(wristBombIndex++):primitiveIndex++);if(!entity)continue;entity.enabled=true;used.add(entity);entity.name=object.id;this.applyColliderOverlayAppearance(object,entity);
-      this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(object.kind==="collider_volume"&&object.shape==="cylinder")used.add(this.stageBoxingColliderWire(object));renderedCounts.set(object.kind,(renderedCounts.get(object.kind)??0)+1);continue;}if(object.kind==="guidance_band"){guidanceBands.push({object,order:object.renderOrder*100+drawIndex++});continue;}if(object.assetId){if(mode==="ready"){const index=assetCounts.get(object.assetId)??0;entity=this.acquireAssetEntity(object.assetId,index);assetCounts.set(object.assetId,index+1);}else if(mode==="fallback"){entity=this.acquirePrimitiveEntity(primitiveIndex++);fallbackCount+=1;}}else entity=this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;this.useGameplayLayer(entity,object.kind==="cell"||object.kind==="lane"||object.kind==="timing"?"grid":object.kind==="guidance_band"?"guidance":object.kind==="icon"?"target":"world");entity.enabled=true;used.add(entity);entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);
+      this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);if(object.kind==="collider_volume"&&object.shape==="cylinder")used.add(this.stageBoxingColliderWire(object));renderedCounts.set(object.kind,(renderedCounts.get(object.kind)??0)+1);continue;}if(object.kind==="guidance_band"){guidanceBands.push({object,order:object.renderOrder*100+drawIndex++,preview:object.onPreviewLane?preview:null});continue;}if(object.assetId){if(mode==="ready"){const index=assetCounts.get(object.assetId)??0;entity=this.acquireAssetEntity(object.assetId,index);assetCounts.set(object.assetId,index+1);}else if(mode==="fallback"){entity=this.acquirePrimitiveEntity(primitiveIndex++);fallbackCount+=1;}}else entity=this.acquirePrimitiveEntity(primitiveIndex++);if(!entity)continue;this.useGameplayLayer(entity,object.kind==="cell"||object.kind==="lane"||object.kind==="timing"?"grid":object.kind==="guidance_band"?"guidance":object.kind==="icon"?"target":"world");entity.enabled=true;used.add(entity);entity.name=object.id;entity.setLocalPosition(object.position.x,object.position.y,object.position.z);entity.setLocalScale(object.scale.x,object.scale.y,object.scale.z);entity.setLocalEulerAngles(0,0,object.rotationZRad*180/Math.PI);
       const ownLane=object.targetId?this.targetLanePoses?.get(object.targetId):undefined;if(ownLane)this.poseOnDestination(entity,ownLane);else if(preview&&(object.id==='track-preview'||preview.arriving.has(object.targetId)))this.poseOnDestination(entity,preview);
       this.applyDrawOrder(entity,object.renderOrder*100+drawIndex++);const appearance=object.appearanceColor??this.roleColor(object.role);if(object.assetId&&mode==="ready"){this.applyAssetAppearance(entity,object.assetId,appearance,object.alpha,object.kind==="obstacle"&&object.tintMix>0);if(object.kneeHand)this.applyKneeHandAsset(entity,object);renderedCounts.set(object.assetId,(renderedCounts.get(object.assetId)??0)+1);}else this.updateMaterial(entity,appearance,object.alpha,null,object.state==="spent",false);}
     this.applyHazardGlow(objects.find((entry)=>entry.kind==="hazard_glow")??null);
@@ -1621,7 +1619,9 @@ export class AeroPlayCanvasRenderer {
     for(const [alpha,batch] of this.guidanceBatches)if(!byAlpha.has(alpha))batch.entity.enabled=false;
     let staged=0;
     for(const [alpha,group] of byAlpha){const batch=this.acquireGuidanceBatch(alpha);if(!batch)continue;const {entity,mesh,positions,base,vertices,indexCount,capacity}=batch,count=Math.min(group.length,capacity);
-      for(let index=0;index<count;index++){const {position,scale}=group[index].object;for(let vertex=0;vertex<vertices;vertex++){const source=vertex*3,target=(index*vertices+vertex)*3;positions[target]=position.x+scale.x*base[source];positions[target+1]=position.y+scale.y*base[source+1];positions[target+2]=position.z+scale.z*base[source+2];}}
+      for(let index=0;index<count;index++){const {object:{position,scale},preview}=group[index];for(let vertex=0;vertex<vertices;vertex++){const source=vertex*3,target=(index*vertices+vertex)*3;positions[target]=position.x+scale.x*base[source];positions[target+1]=position.y+scale.y*base[source+1];positions[target+2]=position.z+scale.z*base[source+2];
+        // Grid lines on the other lane's glass take that glass's pose (poseOnDestination).
+        if(preview){const point=preview.rotation.transformVector(bandVertex.set(positions[target],positions[target+1],positions[target+2]).sub(preview.pivot)).add(preview.pivot);positions[target]=point.x;positions[target+1]=point.y;positions[target+2]=point.z;}}}
       if(!count){entity.enabled=false;continue;}mesh.setPositions(positions,3,count*vertices);mesh.update(pc.PRIMITIVE_TRIANGLES,false);mesh.primitive[0].count=count*indexCount;
       const first=group[0].object;entity.enabled=true;entity.name=`guidance-bands-${alpha}`;this.applyDrawOrder(entity,group[0].order);this.updateMaterial(entity,first.appearanceColor??this.roleColor(first.role),alpha,null,first.state==="spent",false);staged+=count;}
     return staged;

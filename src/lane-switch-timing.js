@@ -1,14 +1,14 @@
 // @ts-check
 
-/** VR lane-switch (turn) glass timing. Tune here only.
- * The trigger is the moment the old lane's final note is hit or missed
- * (its scored commit time). A note that leaves unjudged triggers when it leaves.
- * - The old glass waits `withdrawDelayMs` after the trigger, then shrinks to
- *   nothing over `withdrawDurationMs`, toward the athlete's platform end.
- * - The new glass waits `revealDelayMs` after the trigger, then grows to full
- *   length over `revealDurationMs`.
- * Bombs and walls never count. With no old-lane note left, the trigger is
- * the cut minus the spawn lead (or the warning start, if later).
+/** VR lane-switch (turn) glass and grid timing. Tune here only.
+ * The trigger is the old lane's final note's scheduled arrival at the athlete
+ * (its chart time), not the hit, so every run switches the same way.
+ * - The old glass and its grid lines wait `withdrawDelayMs` after the trigger,
+ *   then shrink to nothing over `withdrawDurationMs`, toward the athlete.
+ * - The new glass and its grid lines wait `revealDelayMs` after the trigger,
+ *   then grow to full length over `revealDurationMs`.
+ * Bombs and walls never count. The trigger is never before every old-lane
+ * note can have spawned (the cut minus the spawn lead, or the warning start).
  */
 export const laneSwitchTiming = Object.freeze({
   withdrawDelayMs: 0,

@@ -174,41 +174,53 @@ for(const hosted of [false,true]){
     const preview=previewAt(699);
     assert.deepEqual([...preview.arriving],['cut','future']);
     assert.equal(previewAt(700),null);
-    // 244mr: the old lane withdraws right after its final note is hit or
-    // missed, and the new lane appears at that same moment (laneSwitchTiming).
+    // 244mr: the old lane (glass + grid) withdraws from the old lane's final note's scheduled
+    // arrival (chart time, not the hit), and the new lane appears at that moment (laneSwitchTiming).
     const W=laneSwitchTiming.withdrawDurationMs,R=laneSwitchTiming.revealDurationMs;
-    assert.deepEqual([laneSwitchTiming.withdrawDelayMs,laneSwitchTiming.revealDelayMs],[0,0],'withdraw and reveal start at the final hit');
+    assert.deepEqual([laneSwitchTiming.withdrawDelayMs,laneSwitchTiming.revealDelayMs],[0,0],'withdraw and reveal start at the final note');
     const lengthsAt=(nowMs,trigger,outgoing=false)=>{
       const clamp=v=>Math.min(1,Math.max(0,v)),old=1-clamp((nowMs-trigger)/W),next=clamp((nowMs-trigger)/R);
       return (outgoing?[next,old]:[old,next]).filter(v=>v>0);
     };
-    const glassAt=(frame)=>{const preview=renderer.lanePreview(frame);return preview?renderer.previewTracks(model.objects,preview):model.objects.filter(o=>o.kind==='track');};
+    // Grid lines every 10 WU along the glass (z 2 → -100).
+    const bands=Array.from({length:11},(_,k)=>({kind:'guidance_band',id:`guidance-band-${k}`,position:{x:0,y:0,z:-5-10*k},scale:{x:4,y:.018,z:.055},alpha:.32}));
+    const scene={objects:[...model.objects,...bands]};
+    const staged=(frame)=>{const preview=renderer.lanePreview(frame);return preview?renderer.previewTracks(scene.objects,preview):scene.objects;};
+    const glassAt=(frame)=>staged(frame).filter(o=>o.kind==='track');
     const turnFrame=(nowMs,list)=>({nowMs,targets:[...list,targets[1]],gameplayLaneFrame:current,transitionDestinationLaneFrame:destination});
     const afterCut=(nowMs)=>({nowMs,targets:[],gameplayLaneFrame:destination});
     const check=(tracks,expected,label)=>{near(tracks.map(t=>t.scale.z*72/102),expected,label);near(tracks.map(t=>t.position.z+36*t.scale.z),expected.map(()=>2),'platform ends stay fixed');};
-    // Pending final note: the old glass stays whole and no new glass is drawn, however long the warning.
+    // Each glass keeps exactly the grid lines over it.
+    const checkGrid=(frame,label)=>{
+      const objects=staged(frame),glass=objects.filter(o=>o.kind==='track');
+      const over=t=>bands.filter(b=>b.position.z>=t.position.z-36*t.scale.z).length;
+      const mine=objects.filter(o=>o.kind==='guidance_band'&&!o.onPreviewLane).length,other=objects.filter(o=>o.onPreviewLane).length;
+      const expected=glass.map(t=>over(t));
+      assert.deepEqual([mine,other].slice(0,glass.length),expected,label);
+    };
+    // Before the final note's arrival (600) nothing changes, hit or not, however long the warning.
     renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
-    for(const nowMs of [100,250,550,560])check(glassAt(turnFrame(nowMs,[{id:'last',beatCenterMs:600}])),[1],'no new glass before the final note');
-    // Hit at 560 (seen 20 ms into its feedback): both glass animations start at the hit, then finish after the cut.
-    const hit=(nowMs)=>({id:'last',beatCenterMs:600,judgement:'hit',feedbackProgress:(nowMs-560)/renderer.tuning.feedbackDurationMs});
-    for(const nowMs of [580,600,699])check(glassAt(turnFrame(nowMs,[hit(nowMs)])),lengthsAt(nowMs,560),'withdraw and reveal from the final hit');
-    for(const nowMs of [700,800,909])check(glassAt(afterCut(nowMs)),lengthsAt(nowMs,560,true),'animations finish after the cut');
-    check(glassAt(afterCut(910)),[1],'only the new glass remains');
-    // Seeking back before the hit restores the whole old lane.
-    check(glassAt(turnFrame(550,[{id:'last',beatCenterMs:600}])),[1],'seek back restores the old lane');
-    // A miss triggers at its commit time; an interval note at its end judgement.
-    for(const last of [{beatCenterMs:600,judgement:'miss',missCommitMs:640},{intervalStartMs:440,intervalEndMs:600,beatCenterMs:520,judgement:'miss',missCommitMs:640}]){
+    for(const nowMs of [100,250,550,599])check(glassAt(turnFrame(nowMs,[{id:'last',beatCenterMs:600}])),[1],'no new glass before the final note arrives');
+    check(glassAt(turnFrame(580,[{id:'last',beatCenterMs:600,judgement:'hit',feedbackProgress:.1}])),[1],'an early hit does not start the switch');
+    // From 600: both glasses animate over 350 ms, then finish after the cut; the result does not depend on the hit time.
+    for(const hitAt of [560,640]){
       renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
-      check(glassAt(turnFrame(600,[{id:'late',...last,judgement:undefined,missCommitMs:undefined}])),[1],'pending interval keeps the old lane');
-      for(const nowMs of [640,675,699])check(glassAt(turnFrame(nowMs,[{id:'late',...last}])),lengthsAt(nowMs,640),'withdraw from the final miss');
+      const last=(nowMs)=>nowMs<hitAt?{id:'last',beatCenterMs:600}:{id:'last',beatCenterMs:600,judgement:'hit',feedbackProgress:(nowMs-hitAt)/renderer.tuning.feedbackDurationMs};
+      for(const nowMs of [550,620,680,699]){check(glassAt(turnFrame(nowMs,[last(nowMs)])),lengthsAt(nowMs,600),'withdraw and reveal from the scheduled arrival');checkGrid(turnFrame(nowMs,[last(nowMs)]),'grid follows the glass');}
+      for(const nowMs of [700,800,949]){check(glassAt(afterCut(nowMs)),lengthsAt(nowMs,600,true),'animations finish after the cut');checkGrid(afterCut(nowMs),'grid follows the glass after the cut');}
+      check(glassAt(afterCut(950)),[1],'only the new glass remains');
     }
-    // An unjudged note that leaves the projection triggers when it leaves.
+    // A miss, or a note that leaves the projection, does not change it; an interval note uses its end.
     renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
-    check(glassAt(turnFrame(600,[{id:'last',beatCenterMs:600}])),[1],'pending');
-    for(const nowMs of [650,690])check(glassAt(turnFrame(nowMs,[])),lengthsAt(nowMs,650),'unjudged note leaving triggers');
+    check(glassAt(turnFrame(560,[{id:'late',beatCenterMs:600}])),[1],'pending');
+    for(const nowMs of [610,650])check(glassAt(turnFrame(nowMs,[])),lengthsAt(nowMs,600),'leaving does not move the trigger');
+    renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
+    for(const nowMs of [560,640,690])check(glassAt(turnFrame(nowMs,[{id:'held',intervalStartMs:440,intervalEndMs:620,beatCenterMs:520,judgement:nowMs>=640?'miss':undefined,missCommitMs:nowMs>=640?640:undefined}])),lengthsAt(nowMs,620),'interval note triggers at its end');
+    // Seeking back restores the whole old lane.
+    check(glassAt(turnFrame(550,[{id:'held',intervalStartMs:440,intervalEndMs:620,beatCenterMs:520}])),[1],'seek back restores the old lane');
     // Bombs and walls are never judged: they do not hold the old glass.
     renderer.setTransitionCueTimeline([{id:'turn',kind,startMs:100,endMs:700}]);
-    for(const nowMs of [580,650,699])check(glassAt(turnFrame(nowMs,[hit(nowMs),{id:'bomb',kind:'bomb',beatCenterMs:650},{id:'wall',kind:'obstacle',intervalStartMs:500,intervalEndMs:900,beatCenterMs:500}])),lengthsAt(nowMs,560),'hazards do not delay the switch');
+    for(const nowMs of [580,650,699])check(glassAt(turnFrame(nowMs,[{id:'last',beatCenterMs:560},{id:'bomb',kind:'bomb',beatCenterMs:650},{id:'wall',kind:'obstacle',intervalStartMs:500,intervalEndMs:900,beatCenterMs:500}])),lengthsAt(nowMs,560),'hazards do not delay the switch');
     // A short spawn lead hides later old-lane notes: never switch before cut - lead.
     const fullConfig=renderer.testPresentationConfig;
     renderer.testPresentationConfig={...fullConfig,normalSpawnDistanceWorldUnits:1.2,skyMode:'off'};
@@ -267,11 +279,11 @@ for(const hosted of [false,true]){
   for(const [cut,from,to] of [[4764,-150,-180],[9764,-180,-150]]){
     const oldLane={pivot:body,yawDegrees:from},newLane={pivot:body,yawDegrees:to};
     let heading;
-    // Final old-lane note hit 200 ms before the cut, seen through its feedback.
+    // Final old-lane note arrives 200 ms before the cut.
     const hitAt=cut-200,clamp=v=>Math.min(1,Math.max(0,v));
     for(const offset of [-3763,-3589,-200,-1,0,149,149,300]){
       const nowMs=cut+offset,oldLength=1-clamp((nowMs-hitAt)/350),newLength=clamp((nowMs-hitAt)/350);
-      const final=nowMs<hitAt?{id:'final',beatCenterMs:cut-1}:{id:'final',beatCenterMs:cut-1,judgement:'hit',feedbackProgress:(nowMs-hitAt)/renderer.tuning.feedbackDurationMs};
+      const final=nowMs<hitAt?{id:'final',beatCenterMs:hitAt}:{id:'final',beatCenterMs:hitAt,judgement:'hit',feedbackProgress:(nowMs-hitAt)/renderer.tuning.feedbackDurationMs};
       const frame={nowMs,targets:offset<0?[final]:[],
         ...(offset<0?{gameplayLaneFrame:oldLane,transitionDestinationLaneFrame:newLane}:{gameplayLaneFrame:newLane})};
       renderer.applyGameplayLaneFrame(frame.gameplayLaneFrame);

@@ -123,6 +123,42 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
 /** Active theme gameplay colours (m5ix.22): left/right note (hand) colours and the playfield (track glass) colour, uppercase `#RRGGBB`. @typedef {Readonly<{noteColors:Readonly<{left:string,right:string}>,playfieldColor:string}>} AeroGameplayTheme */
 /** Theme-kit floor block used for the VR track join (metres): radius, top height and the track join at bearing 0. @typedef {Readonly<{radius:number,topHeight:number,trackJoin:Readonly<{bearing:number,width:number}>}>} AeroXrFloor */
 /** VR rig: reference-space metres → presentation WU; optional hit-plane distance (m) from the body centre along facing. @typedef {Readonly<{position:Readonly<{x:number,y:number,z:number}>,yawDegrees:number,scale:number,hitPlaneDistanceM?:number}>} AeroXrRig */
+/** Boxing gloves use the approved avatar look: lit, textured, and only the low-chroma non-metal
+ *  fabric takes the hand colour (the avatar's dyeFabric math in ghost-body-render.js). Cyan trim,
+ *  logo and dark parts keep their authored colour. The diffuse colour is a post-dye linear gain:
+ *  0.42 x (ambient ~0.75 + 2 N.L) spans ~0.32-1.16x albedo, matching the avatar's .28-1.15x
+ *  key/fill response under the 0.85 ambient + intensity-2 directional scene light. */
+const GLOVE_LIT_GAIN_SRGB=Math.pow(.42,1/2.2);
+const GLOVE_FABRIC_DIFFUSE_PS=`
+uniform vec3 material_diffuse;
+uniform vec3 uAeroGloveDye;
+void getAlbedo() {
+	dAlbedo = material_diffuse.rgb;
+	#ifdef STD_DIFFUSE_TEXTURE
+		vec3 albedoTexture = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, textureBias)).{STD_DIFFUSE_TEXTURE_CHANNEL};
+		float aeroMetal = 0.0;
+		#if defined(LIT_METALNESS) && defined(STD_METALNESS_TEXTURE)
+			aeroMetal = texture2DBias({STD_METALNESS_TEXTURE_NAME}, {STD_METALNESS_TEXTURE_UV}, textureBias).{STD_METALNESS_TEXTURE_CHANNEL};
+		#endif
+		float aeroPeak = max(albedoTexture.r, max(albedoTexture.g, albedoTexture.b));
+		float aeroChroma = (aeroPeak - min(albedoTexture.r, min(albedoTexture.g, albedoTexture.b))) / max(.0001, aeroPeak);
+		float aeroMask = smoothstep(.008, .045, aeroPeak) * (1.0 - smoothstep(.28, .55, aeroChroma)) * (1.0 - smoothstep(.18, .52, aeroMetal));
+		float aeroValue = dot(albedoTexture, vec3(.2126, .7152, .0722));
+		dAlbedo *= mix(albedoTexture, aeroValue * mix(vec3(.045), vec3(1.0), uAeroGloveDye), aeroMask);
+	#endif
+	#ifdef STD_DIFFUSE_VERTEX
+		dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
+	#endif
+}
+`;
+/** Real per-hand glove GLB; the right hand is not a mirrored left glove. @param {string} role */
+function gloveResourceIdForRole(role){return role==="right_wrist"?"boxing-glove-right/boxing-glove-right-v1":"boxing-glove/boxing-glove-v1";}
+/** @param {import('playcanvas').StandardMaterial} material */
+function installGloveFabricDye(material){
+  if(material.shaderChunks.glsl.get("diffusePS")===GLOVE_FABRIC_DIFFUSE_PS)return;
+  material.shaderChunks.glsl.set("diffusePS",GLOVE_FABRIC_DIFFUSE_PS);
+  material.shaderChunksVersion=pc.CHUNKAPI_2_8;
+}
 /** Glass emissive as a fraction of its diffuse (the authored mat/blue_glass ratio). */
 const TRACK_GLASS_EMISSIVE_GAIN=.2;
 
@@ -676,7 +712,7 @@ export class AeroPlayCanvasRenderer {
       const material=record.meshInstance.material;
       if(material!==record.material){if(record.materialOwned)record.material.destroy();record.material=material;record.materialOwned=false;}
       const materialRole=gameplayAssetMaterialRole(assetId,record.name);
-      let diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB;
+      let diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB,useLighting=false,emissiveMap=record.emissiveMap,dye=null;
       if(materialRole==="saber_blade_tint"){
         // Per-hand TINTABLE blade: diffuse = emissive = hand color (bright emissive).
         // The blade dims via opacity (alpha).
@@ -687,27 +723,30 @@ export class AeroPlayCanvasRenderer {
         diffuseR=record.diffuse.r;diffuseG=record.diffuse.g;diffuseB=record.diffuse.b;
         emissiveR=record.emissive.r;emissiveG=record.emissive.g;emissiveB=record.emissive.b;
       }else if(materialRole==="glove_body_tint"){
-        // 0.0.62 L-D (5y0q r1): per-hand TINTABLE glove fist. diffuse = hand color,
-        // emissive = 0.4x hand color (matches the primitive glove's emissive gain).
-        // Vertex-color AO (COLOR_0) multiplies in automatically, keeping the baked
-        // crevice depth under the tint. Dims via opacity (alpha) like the saber.
-        diffuseR=rgba[0];diffuseG=rgba[1];diffuseB=rgba[2];
-        emissiveR=rgba[0]*0.4;emissiveG=rgba[1]*0.4;emissiveB=rgba[2]*0.4;
+        // 6vu.1: approved avatar glove look. Lit and textured; the fabric-only dye
+        // (GLOVE_FABRIC_DIFFUSE_PS) takes the linear hand colour, trim/logo/dark stay
+        // authored. Diffuse is a neutral brightness gain, no glow. Dims via opacity.
+        diffuseR=diffuseG=diffuseB=GLOVE_LIT_GAIN_SRGB;
+        emissiveR=emissiveG=emissiveB=0;useLighting=true;emissiveMap=null;
+        dye=[Math.pow(rgba[0],2.2),Math.pow(rgba[1],2.2),Math.pow(rgba[2],2.2)];
       }else{
         // Unrecognized part: keep authored source appearance.
         diffuseR=record.diffuse.r;diffuseG=record.diffuse.g;diffuseB=record.diffuse.b;
         emissiveR=record.emissive.r;emissiveG=record.emissive.g;emissiveB=record.emissive.b;
       }
-      const state={kind:"equipment-glb",assetId,materialRole,sourceMaterial:record.sourceMaterial,diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB,opacity:alpha,blendType:pc.BLEND_NORMAL,depthWrite:true,depthTest:true,useLighting:false,cull:materialRole==="glove_body_tint"?pc.CULLFACE_NONE:record.cull,diffuseMap:record.diffuseMap,emissiveMap:record.emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};
+      const state={kind:"equipment-glb",assetId,materialRole,sourceMaterial:record.sourceMaterial,diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB,dyeR:dye?.[0]??null,dyeG:dye?.[1]??null,dyeB:dye?.[2]??null,opacity:alpha,blendType:pc.BLEND_NORMAL,depthWrite:true,depthTest:true,useLighting,cull:materialRole==="glove_body_tint"?pc.CULLFACE_NONE:record.cull,diffuseMap:record.diffuseMap,emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};
       if(materialStateIsUnchanged(material,this.materialStates.get(material),state))continue;
+      if(dye&&material instanceof pc.StandardMaterial){installGloveFabricDye(material);material.setParameter("uAeroGloveDye",new Float32Array(dye));}
       material.diffuse.set(diffuseR,diffuseG,diffuseB);material.emissive.set(emissiveR,emissiveG,emissiveB);material.opacity=state.opacity;material.blendType=state.blendType;material.depthWrite=state.depthWrite;material.depthTest=state.depthTest;material.useLighting=state.useLighting;material.cull=state.cull;material.diffuseMap=state.diffuseMap;material.emissiveMap=state.emissiveMap;material.opacityMap=state.opacityMap;material.update();
       this.materialStates.set(material,state);
     }
   }
-  /** Boxing GLB/fallback share one final wrist pose root; the +Z fist offset and right-hand mirror are child-local only. */
+  /** Boxing GLB/fallback share one final wrist pose root; the +Z fist offset is child-local only.
+   *  The right hand uses the real right-glove GLB at scale +1 (its AEROBEAT cuff text reads correctly);
+   *  only the primitive fallback still mirrors on the child. */
   stageGlove(role,pose,color,alpha){
-    const poolKey=`equipment/boxing-glove-v1:${role}`,loaderMode=this.gameplayAssetLoader.describe().state;
-    const glbEntity=loaderMode==="ready"?this.acquireEquipmentGlbEntity(poolKey,"boxing-glove/boxing-glove-v1"):null;
+    const poolKey=`equipment/boxing-glove-v1:${role}`,loaderMode=this.gameplayAssetLoader.describe().state,resourceId=gloveResourceIdForRole(role);
+    const glbEntity=loaderMode==="ready"?this.acquireEquipmentGlbEntity(poolKey,resourceId):null;
     if(!glbEntity&&loaderMode==="ready")return;
     const entries=glbEntity?(this.equipmentPools.get(poolKey)??[]):this.acquireEquipmentPrimitiveChildren(poolKey,["box","box"]);
     const root=entries[0];if(!root)return;
@@ -715,9 +754,8 @@ export class AeroPlayCanvasRenderer {
     if(glbEntity){
       glbEntity.enabled=true;glbEntity.name=`equipment-${role}-model`;
       glbEntity.setLocalPosition(0,0,gloveGeometry.offsetZ);
-      // Mirroring is a visual child operation; the pose root always has positive uniform scale.
-      glbEntity.setLocalScale(role==="right_wrist"?-1:1,1,1);glbEntity.setLocalEulerAngles(0,0,0);
-      this.applyEquipmentGlbAppearance(glbEntity,"boxing-glove/boxing-glove-v1",color,alpha);
+      glbEntity.setLocalScale(1,1,1);glbEntity.setLocalEulerAngles(0,0,0);
+      this.applyEquipmentGlbAppearance(glbEntity,resourceId,color,alpha);
     }else{
       const body=entries[1],accent=entries[2];if(!body||!accent)return;
       body.enabled=true;body.name=`equipment-${role}-body`;this.applyLocalBox(body,0,0,gloveGeometry.offsetZ,gloveGeometry.x,gloveGeometry.y,gloveGeometry.z,role==="right_wrist");
@@ -1471,11 +1509,11 @@ export class AeroPlayCanvasRenderer {
         await yieldGameplayWarmup();if(!current())return false;
         if(!this.pool.length){const primitive=this.acquirePrimitiveEntity(0);primitive.enabled=false;}
         if(!this.markerPool.length){const marker=this.acquireMarkerEntity(0);if(!marker)throw new Error("Gameplay warmup marker unavailable");marker.enabled=false;this.applyAssetAppearance(marker,"athlete-marker/sphere-v1",this.effectiveHandColor("left"),1,false);}
-        for(const [key,id] of [["flow-saber","flow-saber/flow-saber-v1"],["boxing-glove","boxing-glove/boxing-glove-v1"]]){
+        for(const [key,id,role] of [["flow-saber","flow-saber/flow-saber-v1","left_wrist"],["boxing-glove",gloveResourceIdForRole("left_wrist"),"left_wrist"],["boxing-glove",gloveResourceIdForRole("right_wrist"),"right_wrist"]]){
           await yieldGameplayWarmup();if(!current())return false;
-          const entity=this.acquireEquipmentGlbEntity(`equipment/${key}-v1:left_wrist`,id);
+          const entity=this.acquireEquipmentGlbEntity(`equipment/${key}-v1:${role}`,id);
           if(!entity)throw new Error(`Gameplay warmup equipment unavailable: ${id}`);
-          if(!entity.enabled)this.applyEquipmentGlbAppearance(entity,id,this.effectiveHandColor("left"),1);
+          if(!entity.enabled)this.applyEquipmentGlbAppearance(entity,id,this.effectiveHandColor(role==="left_wrist"?"left":"right"),1);
         }
         await yieldGameplayWarmup();if(!current())return false;
         if(!this.feedbackPool.length)this.feedbackPool.push(this.createFeedbackGlyph());

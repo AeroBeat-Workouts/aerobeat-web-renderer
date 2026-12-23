@@ -390,6 +390,8 @@ console.log("PlayCanvas world model, all presentations, atlas, timing, spent/cul
     assert.ok(marks.every((object)=>object.position.y+object.scale.y/2<floorTopY),"all ground marks remain below the opaque cap");
     if(topHeight>.002)assert.ok(marks.every((object)=>(object.position.y+object.scale.y/2-rig.position.y)/s>0),"ground-mark tops remain visible above sea/land");
     assert.ok(marks.every((object)=>object.position.z+ (object.kind==="timing"?object.scale.z/2:0)<=join.nearZ+1e-9),"ground marks stop at the substrate end");
+    // prkcl: Boxing uses Flow's grid: every beat band spans the glass's outer cyan rails (±2 model units).
+    for(const band of marks.filter((o)=>o.kind==="guidance_band")){approximate(band.scale.x,4*track.scale.x,`${mode} beat band spans the outer rails`);approximate(band.position.x,0,`${mode} beat band centred`);}
     const farZ=join.nearZ-join.depthWU;
     approximate(Math.min(...marks.filter((o)=>o.kind==="guidance_band").map((o)=>o.position.z)),farZ+1,`${mode} last mapped beat inside metric track`);
     const actors=(objects)=>objects.filter((object)=>!["track","timing","guidance_band"].includes(object.kind));

@@ -25,7 +25,10 @@ const definitions=[
   // Approved source dcad70e416c9e443221971c0fd7bb043ff272272; separate from immutable 0.0.13.
   ["knee-strike/grabber-v1","knee-grabber","grabber-v1",444468,"2e659e1dcbb7098bdd9ab64ac8c78ab23fcc9b090206a296293df61a8886b072","assets/knee-strike/dcad70e4/grabber.glb"],
   ["knee-strike/target-v1","knee-endpoint","target-v1",174444,"64f7b7e069b590a6b472e409e8ad41371ff335d4039f18b55131e009b392efcd","assets/knee-strike/dcad70e4/target.glb"],
-  ["knee-strike/trail-v1","knee-trail","trail-v1",25740,"5649696805a7a86e35f4ebaeea6a8787961aab237c7239022556ba1a00cd2fa8","assets/knee-strike/dcad70e4/trail.glb"]
+  ["knee-strike/trail-v1","knee-trail","trail-v1",25740,"5649696805a7a86e35f4ebaeea6a8787961aab237c7239022556ba1a00cd2fa8","assets/knee-strike/dcad70e4/trail.glb"],
+  // Lane-change final note ">>" and its follow-through orb (aerobeat-web-assembly-a21gi); additive, separate from immutable 0.0.13.
+  ["lane-change-arrow/double-chevron-v1","lane-change-arrow","double-chevron-v1",198812,"332d89e2bb1c3ed4635a674befe884aebd6fd9f2ec42e0c4f735580cb997aedf","assets/lane-change/v1/double-chevron-v1.glb"],
+  ["lane-change-orb/outlined-orb-v1","lane-change-orb","outlined-orb-v1",13512,"f1191cb09df83db48e14bd4944cf224349fd34863fafba334dfa4cb9c3eae334","assets/lane-change/v1/outlined-orb-v1.glb"]
 ];
 
 export const gameplayAssets=Object.freeze(definitions.map(([id,role,variant,bytes,sha256,packagePath])=>Object.freeze({
@@ -39,6 +42,8 @@ const byId=new Map(gameplayAssets.map((asset)=>[asset.id,asset]));
 const byRole=new Map(gameplayAssets.map((asset)=>[asset.role,asset]));
 const cueMaterialRoles=new Map([
   ["directional-arrow/rounded-outline-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
+  ["lane-change-arrow/double-chevron-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
+  ["lane-change-orb/outlined-orb-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
   ["any-note/outlined-circle-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
   ["guard/outlined-shield-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/green","guard_fill"]])],
   ["athlete-marker/sphere-v1",new Map([["mat/charcoal","marker_structure_charcoal"],["mat/white","marker_structure_white"],["mat/tint_base","marker_fill"]])],

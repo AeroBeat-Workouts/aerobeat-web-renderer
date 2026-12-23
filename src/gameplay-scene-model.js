@@ -54,7 +54,7 @@ function boxingLanes(config){const half=config.boxingLaneSeparationWorldUnits/2;
 export const gameplayWorldGrid = Object.freeze({ columns:/** @type {4} */(4),rows:/** @type {3} */(3),columnX:Object.freeze([-1.5,-0.5,0.5,1.5]),rowY:Object.freeze([2,1,0]),floorY:-0.72 });
 export const defaultGameplayTimingWindow = Object.freeze({ beforeMs:180,afterMs:180 });
 export const gameplaySceneRenderOrder = Object.freeze(["world_opaque","grid_timing_tiles","guidance_bands","targets","world_transparent_shadows_track_walls_feedback"]);
-const ASSET=Object.freeze({arrow:"directional-arrow/rounded-outline-v1",circle:"any-note/outlined-circle-v1",guard:"guard/outlined-shield-v1",bomb:"bomb/urchin-v1",wall:"wall/red-glass-v1",track:"track/blue-glass-v1"});
+const ASSET=Object.freeze({laneChangeArrow:"lane-change-arrow/double-chevron-v1",laneChangeOrb:"lane-change-orb/outlined-orb-v1",arrow:"directional-arrow/rounded-outline-v1",circle:"any-note/outlined-circle-v1",guard:"guard/outlined-shield-v1",bomb:"bomb/urchin-v1",wall:"wall/red-glass-v1",track:"track/blue-glass-v1"});
 /**
  * 0.0.59 B14: the world Y below which a hit corpse is fully OFF-SCREEN (beneath the track
  * surface at y = −0.80) and begins its fade-out. The canonical camera (pos (0.05, 1, 5),
@@ -284,7 +284,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   if(sorted.some((target)=>{if(target===null||typeof target!=="object")return false;const height=ownEnumerableDataAdmission(target,"heightWorldY");return height.present&&(!height.admitted||typeof height.value!=="number"||!Number.isFinite(height.value));}))throw new TypeError("Gameplay target heightWorldY must be a finite own enumerable number");
   if(sorted.some((target)=>target?.kind==="guard"&&target.family!=="guard"))throw new TypeError("Gameplay guard target family is invalid");
   const guidanceMode=frame.guidanceBandMode??experiment.guidanceBandMode;
-  const guidance=buildGuidanceBands(frame,sorted,window,guidanceMode,presentationConfig,tuning);
+  const guidance=buildGuidanceBands(frame,sorted,window,guidanceMode,presentationConfig,tuning,width);
   objects.push(...guidance.objects);
   const aftermathTargetIds=new Set((frame.aftermath??[]).map((entry)=>entry.targetId));
   for(const target of sorted){
@@ -474,7 +474,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const targetVisible=state==="hit"?elapsedMs<REMOVAL_MS:state==="miss"?elapsedMs<MISS_EXPIRY_MS:true;
   const removalScale=removal?0.92*(1-removal.progress):1;
   const assetId=assetForTarget(target);
-  const rotation=target.direction?directionRotation(target.direction):0;
+  const laneChange=laneChangeFinalOf(target);
+  const rotation=laneChange?(laneChange.turn==="left"?Math.PI:0):target.direction?directionRotation(target.direction):0;
   const pairKey=target.kind==="guard"?target.id:null;
   const nearContact=state==="miss"&&(target.tier==="good"||target.tier==="almost");
   const iconAppearanceColor=state==="miss"&&!nearContact?MISS_COLOR:appearanceColor;
@@ -486,6 +487,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const aftermathHandoff=aftermathTargetIds.has(target.id)&&(state==="miss"||(state==="hit"&&removal!==null&&removal.progress>=1));
   const icons=aftermathHandoff||ghostAlpha===0?[]:targetVisible?iconPositions.map((p,index)=>{const kindScale=(target.kind==="bomb"||target.family==="bomb"?tuning.bombScaleFactor:tuning.noteScaleFactor)*removalScale;const iconRole=pairKey!==null?(index===0?"left":"right"):role;return sceneObject(`${target.id}:${index}`,"icon",iconRole,target.id,{x:p.x,y:p.y,z},{x:kindScale,y:kindScale,z:kindScale},null,assetId,rotation,liveAlpha*ghostAlpha*(state==="hit"?Math.max(0,1-(removal?.progress??1)):1),state,null,Boolean(removal)||liveAlpha<1,null,null,z,10,pairKey,pairKey===null?null:index,removal,null,iconAppearanceColor);}):[];
   /** @type {AeroGameplaySceneObject[]} */ const feedbackObjects=[];
+  // a21gi: three shrinking follow-through orbs beside a lane-change final note, on the turn side.
+  if(laneChange&&icons.length)icons.push(...laneChangeOrbObjects(target,icons[0],laneChange,role,iconAppearanceColor));
   if(resolved&&target.kind!=="obstacle"&&target.kind!=="bomb"&&positions.length&&elapsedMs<tuning.feedbackDurationMs){
     const hit=state==="hit";
     const tier=hit?normalizeHitTier(target.tier):target.tier==="almost"?"almost":nearContact?"good":"miss";
@@ -503,7 +506,10 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
       if(side){
         const width=join.joinWidth,z=join.nearZ-4*width;
         // Drop the XR anchor by 20 cm on the 2.52 m track; motion stays relative to it.
-        const position={x:side*.78*width,y:(frame.gameplayLaneFrame?.pivot.y??0)+(1.24-.2/2.52)*width,z};
+        // A knee word sits low at its knee's row, below the head-height Score/Combo panel that
+        // would otherwise cover it (the panel draws without depth test).
+        const kneeY=target.kind==="knee"?positions[0].y+KNEE_XR_WORD_LIFT:null;
+        const position={x:side*.78*width,y:kneeY??(frame.gameplayLaneFrame?.pivot.y??0)+(1.24-.2/2.52)*width,z};
         const splitVisual=Object.freeze({...visual,apparentHeightCssPx:tierHeight*.5,faceColor:tier==='great'?'#ffd166':tierColor});
         feedbackObjects.push(sceneObject(`${target.id}:feedback:0`,"feedback",role,target.id,position,{x:1,y:1,z:1},null,null,0,alpha,state,false,true,null,null,z,40,null,null,removal,splitVisual));
       }
@@ -517,7 +523,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
 }
 
 /** Build bounded renderer-only guidance across the whole visible window from caller-owned mapped beat times or stable actionable group identity. @param {AeroGameplayFrame} frame @param {readonly AeroRenderableTarget[]} targets @param {{beforeMs:number,afterMs:number}} window @param {"off"|"song_beat_grid"|"target_arrivals"} mode @param {typeof defaultTestPresentationConfig} config @param {AeroRendererTuning} tuning */
-function buildGuidanceBands(frame,targets,window,mode,config,tuning){
+function buildGuidanceBands(frame,targets,window,mode,config,tuning,trackWidth=TRACK_WIDTH_WU){
   const supplied=frame.guidanceBeatTimestampsMs;
   if(supplied!==undefined&&(!Array.isArray(supplied)||supplied.length>MAX_GUIDANCE_BEAT_TIMESTAMPS||supplied.some((value)=>!Number.isFinite(value)||value<0||value>86_400_000)))throw new TypeError("Guidance beat timestamps are invalid");
   if(mode!=="song_beat_grid"&&supplied?.length)throw new TypeError("Guidance beat timestamps require song beat-grid mode");
@@ -558,12 +564,12 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning){
   }
   // Clip target continuations to the same XR substrate as the song grid.
   const nearLimit=frame.xrTrackJoin?.nearZ??Infinity,kept=entries.filter((entry)=>entry.z<=nearLimit&&(!frame.xrTrackJoin||entry.z>=farZ));culled+=entries.length-kept.length;
-  return Object.freeze({objects:Object.freeze(kept.map((entry,index)=>guidanceBand(frame,index,entry.z,entry.alpha))),culledCount:culled});
+  return Object.freeze({objects:Object.freeze(kept.map((entry,index)=>guidanceBand(frame,index,entry.z,entry.alpha,trackWidth))),culledCount:culled});
 }
 /** @param {AeroRenderableTarget} target */
 function isGuidanceEligible(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
-/** One reduced-alpha or full-extent band. Continuation alpha is exactly half the arrival alpha (.32 → .16). @param {AeroGameplayFrame} frame @param {number} index @param {number} z @param {number} alpha */
-function guidanceBand(frame,index,z,alpha){const lanes=frame.presentation==="boxing_lanes"?boxingLanes(defaultTestPresentationConfig):[{x:0,width:4}],left=Math.min(...lanes.map((lane)=>lane.x-lane.width/2)),right=Math.max(...lanes.map((lane)=>lane.x+lane.width/2));return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:groundMarkY(frame,.018,.009),z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
+/** One reduced-alpha or full-extent band. Continuation alpha is exactly half the arrival alpha (.32 → .16). @param {AeroGameplayFrame} frame @param {number} index @param {number} z @param {number} alpha Boxing uses Flow's grid: each band spans the glass's outer cyan rails (±2 model units × the track's sideways stretch in VR). @param {number} [trackWidth] */
+function guidanceBand(frame,index,z,alpha,trackWidth=TRACK_WIDTH_WU){const span=frame.xrTrackJoin?4*trackWidth/TRACK_WIDTH_WU:4,left=-span/2,right=span/2;return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:groundMarkY(frame,.018,.009),z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
 /**
  * 0.0.55 W3: the note icon's ACTUAL rendered world position — base grid position (X/Y) plus the
  * vertical bounce + sky-prelude offset, and the state-dependent Z (miss: continues +Z at
@@ -603,9 +609,11 @@ function isDynamicNoteFillTarget(target){return target.kind==="flow"&&target.fam
 /** @param {AeroRenderableTarget} target */
 function isBeatBounceSemanticTarget(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** @param {AeroRenderableTarget} target */
-function assetForTarget(target){if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
+function assetForTarget(target){if(laneChangeFinalOf(target))return ASSET.laneChangeArrow;if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
 /** @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
 function targetPositions(frame,target,config,reach){
+  // Early Spawn draws the next mode's notes before a Mixed cut; they keep their own mode's layout.
+  if(target.presentation!==undefined&&target.presentation!==frame.presentation){if(!isPresentation(target.presentation))throw new TypeError("Gameplay target presentation is invalid");frame={...frame,presentation:target.presentation};}
   // The caller resolves shoulder-relative height every frame, including already-visible IDs.
   // Preserve the authored X and add bounce/sky only after this final base Y is selected.
   const targetY=frame.presentation==="boxing_collider"&&["punch","guard"].includes(target.kind)&&target.heightWorldY!==undefined?target.heightWorldY:null;
@@ -767,7 +775,7 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
   return objects;
 }
 /** Knee look settings supplied by the host. Null fly-in height uses the ordinary note height. */
-const KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null});
+const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null});
 /** @param {unknown} value */
 function isValidKneePresentation(value){
   if(!isKneeHandRecord(value,["sizeScale","speedScale","flyInHeightWorldUnits"]))return false;
@@ -1366,4 +1374,17 @@ function isValidHazardContactList(value){
     const idDescriptor=Object.getOwnPropertyDescriptor(event,"eventId"),atDescriptor=Object.getOwnPropertyDescriptor(event,"atMs");
     return Boolean(idDescriptor&&"value" in idDescriptor&&typeof idDescriptor.value==="string"&&idDescriptor.value.length>=1&&idDescriptor.value.length<=128&&atDescriptor&&"value" in atDescriptor&&typeof atDescriptor.value==="number"&&Number.isFinite(atDescriptor.value)&&atDescriptor.value>=0);
   });
+}
+
+// a21gi: the assembly marks the final old-lane note(s) before a left/right lane turn with
+// laneChangeFinal:{turn}. They draw as the ">>" double-chevron arrow pointing toward the turn,
+// with three shrinking orbs trailing out on the turn side (Derrick, Dec 22 2026).
+const LANE_CHANGE_ORBS=Object.freeze({first:.58,step:.2,sizes:Object.freeze([.17,.13,.09])});
+/** @param {AeroRenderableTarget} target @returns {{turn:"left"|"right"}|null} */
+function laneChangeFinalOf(target){const m=/** @type {{laneChangeFinal?:{turn?:unknown}}} */(target)?.laneChangeFinal;return m&&(m.turn==="left"||m.turn==="right")?/** @type {{turn:"left"|"right"}} */(m):null;}
+/** @param {AeroRenderableTarget} target @param {AeroGameplaySceneObject} icon @param {{turn:"left"|"right"}} marker @param {string} role @param {string|null|undefined} color */
+function laneChangeOrbObjects(target,icon,marker,role,color){
+  const sign=marker.turn==="right"?1:-1,scale=icon.scale.x;
+  return LANE_CHANGE_ORBS.sizes.map((size,i)=>{const offset=LANE_CHANGE_ORBS.first+i*LANE_CHANGE_ORBS.step,s=size*scale;
+    return sceneObject(`${target.id}:lane-orb:${i}`,"icon",role,target.id,{x:icon.position.x+sign*offset*scale,y:icon.position.y,z:icon.position.z},{x:s,y:s,z:s},null,ASSET.laneChangeOrb,0,icon.alpha,icon.state,null,icon.transparent,null,null,icon.sortDepth,10,null,null,icon.removal,null,color);});
 }

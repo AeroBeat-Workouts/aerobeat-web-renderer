@@ -27,7 +27,7 @@ const definitions=[
   ["knee-strike/target-v1","knee-endpoint","target-v1",174444,"64f7b7e069b590a6b472e409e8ad41371ff335d4039f18b55131e009b392efcd","assets/knee-strike/dcad70e4/target.glb"],
   ["knee-strike/trail-v1","knee-trail","trail-v1",25740,"5649696805a7a86e35f4ebaeea6a8787961aab237c7239022556ba1a00cd2fa8","assets/knee-strike/dcad70e4/trail.glb"],
   // PROTOTYPE lane-change double arrow review assets (not approved): sizes/hashes filled by tools/pin-proto.mjs.
-  ["lane-change-arrow/double-head-v1","lane-change-arrow","double-head-v1",198740,"fe2835c5ceaced33941db0c4cfb795ab1455d92d28fb677b99d5b3404d62ae36","assets/lane-change/proto/double-head-v1.glb"],
+  ["lane-change-arrow/double-chevron-v1","lane-change-arrow","double-chevron-v1",198812,"332d89e2bb1c3ed4635a674befe884aebd6fd9f2ec42e0c4f735580cb997aedf","assets/lane-change/proto/double-chevron-v1.glb"],
   ["lane-change-orb/outlined-orb-v1","lane-change-orb","outlined-orb-v1",13512,"f1191cb09df83db48e14bd4944cf224349fd34863fafba334dfa4cb9c3eae334","assets/lane-change/proto/outlined-orb-v1.glb"]
 ];
 
@@ -42,7 +42,7 @@ const byId=new Map(gameplayAssets.map((asset)=>[asset.id,asset]));
 const byRole=new Map(gameplayAssets.map((asset)=>[asset.role,asset]));
 const cueMaterialRoles=new Map([
   ["directional-arrow/rounded-outline-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
-  ["lane-change-arrow/double-head-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
+  ["lane-change-arrow/double-chevron-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
   ["lane-change-orb/outlined-orb-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
   ["any-note/outlined-circle-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
   ["guard/outlined-shield-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/green","guard_fill"]])],

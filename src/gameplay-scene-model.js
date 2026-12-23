@@ -53,7 +53,7 @@ function boxingLanes(config){const half=config.boxingLaneSeparationWorldUnits/2;
 export const gameplayWorldGrid = Object.freeze({ columns:/** @type {4} */(4),rows:/** @type {3} */(3),columnX:Object.freeze([-1.5,-0.5,0.5,1.5]),rowY:Object.freeze([2,1,0]),floorY:-0.72 });
 export const defaultGameplayTimingWindow = Object.freeze({ beforeMs:180,afterMs:180 });
 export const gameplaySceneRenderOrder = Object.freeze(["world_opaque","grid_timing_tiles","guidance_bands","targets","world_transparent_shadows_track_walls_feedback"]);
-const ASSET=Object.freeze({laneChangeArrow:"lane-change-arrow/double-head-v1",laneChangeOrb:"lane-change-orb/outlined-orb-v1",arrow:"directional-arrow/rounded-outline-v1",circle:"any-note/outlined-circle-v1",guard:"guard/outlined-shield-v1",bomb:"bomb/urchin-v1",wall:"wall/red-glass-v1",track:"track/blue-glass-v1"});
+const ASSET=Object.freeze({laneChangeArrow:"lane-change-arrow/double-chevron-v1",laneChangeOrb:"lane-change-orb/outlined-orb-v1",arrow:"directional-arrow/rounded-outline-v1",circle:"any-note/outlined-circle-v1",guard:"guard/outlined-shield-v1",bomb:"bomb/urchin-v1",wall:"wall/red-glass-v1",track:"track/blue-glass-v1"});
 /**
  * 0.0.59 B14: the world Y below which a hit corpse is fully OFF-SCREEN (beneath the track
  * surface at y = −0.80) and begins its fade-out. The canonical camera (pos (0.05, 1, 5),
@@ -467,7 +467,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const removalScale=removal?0.92*(1-removal.progress):1;
   const assetId=assetForTarget(target);
   const laneChange=laneChangeFinalOf(target);
-  const rotation=laneChange?0:target.direction?directionRotation(target.direction):0;
+  const rotation=laneChange?(laneChange.turn==="left"?Math.PI:0):target.direction?directionRotation(target.direction):0;
   const pairKey=target.kind==="guard"?target.id:null;
   const nearContact=state==="miss"&&(target.tier==="good"||target.tier==="almost");
   const iconAppearanceColor=state==="miss"&&!nearContact?MISS_COLOR:appearanceColor;

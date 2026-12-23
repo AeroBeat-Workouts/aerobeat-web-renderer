@@ -498,7 +498,10 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
       if(side){
         const width=join.joinWidth,z=join.nearZ-4*width;
         // Drop the XR anchor by 20 cm on the 2.52 m track; motion stays relative to it.
-        const position={x:side*.78*width,y:(frame.gameplayLaneFrame?.pivot.y??0)+(1.24-.2/2.52)*width,z};
+        // A knee word sits low at its knee's row, below the head-height Score/Combo panel that
+        // would otherwise cover it (the panel draws without depth test).
+        const kneeY=target.kind==="knee"?positions[0].y+KNEE_XR_WORD_LIFT:null;
+        const position={x:side*.78*width,y:kneeY??(frame.gameplayLaneFrame?.pivot.y??0)+(1.24-.2/2.52)*width,z};
         const splitVisual=Object.freeze({...visual,apparentHeightCssPx:tierHeight*.5,faceColor:tier==='great'?'#ffd166':tierColor});
         feedbackObjects.push(sceneObject(`${target.id}:feedback:0`,"feedback",role,target.id,position,{x:1,y:1,z:1},null,null,0,alpha,state,false,true,null,null,z,40,null,null,removal,splitVisual));
       }
@@ -761,7 +764,7 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
   return objects;
 }
 /** Knee look settings supplied by the host. Null fly-in height uses the ordinary note height. */
-const KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null});
+const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null});
 /** @param {unknown} value */
 function isValidKneePresentation(value){
   if(!isKneeHandRecord(value,["sizeScale","speedScale","flyInHeightWorldUnits"]))return false;

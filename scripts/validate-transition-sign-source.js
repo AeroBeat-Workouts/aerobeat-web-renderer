@@ -183,10 +183,10 @@ try{
   // 8542l: the panel takes each source's aspect, so the video fills the rounded opening and no panel background shows beside it.
   for(const [w,h] of [[1920,1080],[854,480],[640,480],[1440,1080],[1114,480],[2560,1080],[1160,480],[1080,1920]]){
    media.videoWidth=w;media.videoHeight=h;
-   const created=kitPanels.length;
+   const created=kitPanels.length,changed=component.video.aspect!==w/h;
    component.update(empty,900,-56,videoPlacement);
    component.update(empty,900,-56,videoPlacement);
-   assert.equal(kitPanels.length,created+1,`${w}x${h}: one panel per aspect, not per frame`);
+   assert.equal(kitPanels.length,created+(changed?1:0),`${w}x${h}: a panel is rebuilt only when the aspect changes, never per frame`);
    const {root:panelRoot,material:{params}}=component.video.panel,expected=videoPanelLayout(w,h),box=videoPanelPlacement(expected);
    assert.deepEqual(root.position,modePosition,'video panel uses the switch anchor even without cues');
    assert.deepEqual(panelRoot.size,{width:expected.width,height:expected.height},'the kit builds the panel at the fitted size');

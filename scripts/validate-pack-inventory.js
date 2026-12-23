@@ -12,7 +12,7 @@ const historical=JSON.parse(await readFile("assets/gameplay/0.0.11/inventory.v1.
 const assetFiles=[...inventory.payload.map(({path})=>`assets/gameplay/0.0.13/${path}`),"assets/gameplay/0.0.13/inventory.v1.json","assets/gameplay/0.0.13/proof.v1.json",...predecessor.payload.map(({path})=>`assets/gameplay/0.0.12/${path}`),"assets/gameplay/0.0.12/inventory.v1.json","assets/gameplay/0.0.12/proof.v1.json",...historical.payload.map(({path})=>`assets/gameplay/0.0.11/${path}`),"assets/gameplay/0.0.11/inventory.v1.json","assets/gameplay/0.0.11/proof.v1.json"];
 const supplementalFiles=[
  {path:"assets/gameplay/approved/boxing-glove.glb",bytes:1766492,sha256:"410ef73dc175d8a05e9de8353fe352ddfa06a44bea68d303130c00fc8f7dc20f"},
- {path:"assets/gameplay/approved/flow-saber.glb",bytes:934928,sha256:"fae780e55c1f1ccad6feca9163ccc56528ef66a1599f7ca0124691ddb3e5e9e8"},
+ {path:"assets/gameplay/approved/flow-saber.glb",bytes:934920,sha256:"25be7c79215f82742493fcf05acda8ec155cc234e50fd2ce0ea1720b9a607e1f"},
  {path:"assets/knee-strike/dcad70e4/grabber.glb",bytes:444468,sha256:"2e659e1dcbb7098bdd9ab64ac8c78ab23fcc9b090206a296293df61a8886b072"},
  {path:"assets/knee-strike/dcad70e4/target.glb",bytes:174444,sha256:"64f7b7e069b590a6b472e409e8ad41371ff335d4039f18b55131e009b392efcd"},
  {path:"assets/knee-strike/dcad70e4/trail.glb",bytes:25740,sha256:"5649696805a7a86e35f4ebaeea6a8787961aab237c7239022556ba1a00cd2fa8"}

@@ -161,12 +161,17 @@ try{
  }
  component.update(prepared,4000,-56);assert.equal(root.enabled,false);assert.equal(component.active,null);
  const empty=createTransitionCueTimeline([]);
-  const plane={setLocalPosition(...p){this.position=p;},setLocalScale(...s){this.scale=s;},destroy(){}};
   const media={videoWidth:1920,videoHeight:1080,currentTime:1};
   const videoPlacement={...xr,video:media};
-  const params={},videoMaterial={setParameter(key,value){params[key]=value;},update(){},destroy(){}};
-  // Theme already painted; aspect/alpha unset so production computes the letterbox and fade.
-  component.video={plane,material:videoMaterial,panel:{destroy(){}},canvas:{},frame:-1,theme:'aqua',aspect:0,alpha:-1,media:null,presented:0,callback:null,texture:{getSource(){return this.source;},setSource(source){this.source=source;},destroy(){}}};
+  function recordedVideo(uploads=[]){
+   const root={setLocalPosition(...p){this.position=p;},setLocalScale(...s){this.scale=s;}};
+   const material={params:{},setParameter(key,value){this.params[key]=value;}};
+   const panel={root,material,alphas:[],update(alpha){this.alphas.push(alpha);},destroy(){calls.push(['destroy-panel']);}};
+   const texture={getSource(){return this.source;},setSource(source){this.source=source;uploads.push(source);},destroy(){calls.push(['destroy-video']);}};
+   return {panel,texture,frame:-1,aspect:0,media:null,presented:0,callback:null};
+  }
+  component.video=recordedVideo();
+  const {root:panelRoot,material:{params},alphas}=component.video.panel;
   const box=videoPanelPlacement();
   assert.equal(box.width,8.4,'panel keeps the old video width');
   assert.ok(Math.abs(box.height/box.width-VIDEO_PANEL.height/VIDEO_PANEL.width)<1e-12,'panel world aspect equals the common panel design aspect');
@@ -175,9 +180,11 @@ try{
    media.videoWidth=w;media.videoHeight=h;
    component.update(empty,900,-56,videoPlacement);
    assert.deepEqual(root.position,modePosition,'video panel uses the switch anchor even without cues');
-   assert.deepEqual(plane.scale,[8.4,1,box.height],'panel size is fixed; the video never resizes it');
-   assert.ok(Math.abs(plane.position[1]-plane.scale[2]/2+4.2)<1e-12,'panel bottom stays on the sign lower rim at the far track');
-   assert.equal(plane.position[0],0,'centred on the sign');
+   const scale=box.width/VIDEO_PANEL.width;
+   assert.deepEqual(panelRoot.scale,[scale,scale,scale],'fixed uniform scale from design pixels to sign units');
+   assert.ok(Math.abs(panelRoot.position[1]-panelRoot.scale[1]*VIDEO_PANEL.height/2+4.2)<1e-12,'panel bottom stays on the sign lower rim at the far track');
+   assert.equal(panelRoot.position[0],0,'centred on the sign');
+   assert.equal(panelRoot.position[2],-.02,'behind the sign');
    const expected=videoPanelLayout(w,h),[cx,cy,cw,ch]=params.uContent,[vx,vy,vw,vh]=params.uVideoRect;
    assert.deepEqual(params.uContent,[expected.content.x,expected.content.y,expected.content.width,expected.content.height]);
    assert.deepEqual(params.uVideoRect,[expected.video.x,expected.video.y,expected.video.width,expected.video.height]);
@@ -198,7 +205,7 @@ try{
     requestVideoFrameCallback(cb){pending.set(next,cb);return next++;},cancelVideoFrameCallback(id){cancelled.push(id);pending.delete(id);}};
    const present=n=>{const [[id,cb]]=pending;pending.delete(id);cb(0,{presentedFrames:n});};
    const saved=component.video;
-   component.video={plane,material:videoMaterial,panel:{destroy(){}},canvas:{},frame:-1,theme:'aqua',aspect:0,alpha:-1,media:null,presented:0,callback:null,texture:{source:null,getSource(){return this.source;},setSource(s){this.source=s;uploads.push(s);},destroy(){}}};
+   component.video=recordedVideo(uploads);
    const tick=()=>component.update(empty,900,-56,{...xr,video:vfc});
    tick();assert.equal(uploads.length,1,'first frame uploads');assert.equal(pending.size,1,'one callback pending');
    tick();tick();assert.equal(uploads.length,1,'XR frames without a new video frame do not re-upload');
@@ -207,16 +214,21 @@ try{
    const id=[...pending.keys()][0];component.releaseVideo();assert.deepEqual(cancelled,[id],'release cancels the pending callback');
    component.video=saved;
   }
+  const beforeFade=alphas.length;
   component.update(prepared,1075,-56,videoPlacement);
-  assert.equal(component.material.params.uAlpha,.5);assert.equal(component.frameMaterial.opacity,.5);assert.equal(params.uAlpha,.5);
-  assert.equal(params.uTime,1.075,'seasonal twinkle follows the song clock');
+  assert.equal(component.material.params.uAlpha,.5);assert.equal(component.frameMaterial.opacity,.5);assert.equal(alphas.at(-1),.5);
   component.update(prepared,1150,-56,videoPlacement);
-  assert.equal(component.frameMaterial.opacity,1);assert.equal(plane.enabled,false);
+  assert.equal(component.frameMaterial.opacity,1);assert.equal(panelRoot.enabled,false);
   component.update(empty,1225,-56,videoPlacement);
-  assert.equal(plane.enabled,true);assert.equal(params.uAlpha,.5);
+  assert.equal(panelRoot.enabled,true);assert.equal(alphas.at(-1),.5);
   component.update(empty,1300,-56,videoPlacement);
-  assert.equal(params.uAlpha,1);
+  assert.equal(alphas.at(-1),1);
+  component.update(empty,1300,-56,videoPlacement);
+  assert.deepEqual(alphas.slice(beforeFade),[.5,.5,1,1],'kit updates every visible tick, even with paused song time');
+  assert.deepEqual([params.uTime,params.uAlpha],[undefined,undefined],'kit owns animation time and fade uniforms');
  component.hide();assert.equal(component.video,null);
+ assert.equal(calls.filter(([key])=>key==='destroy-panel').length,2,'each kit panel released once');
+ assert.equal(calls.filter(([key])=>key==='destroy-video').length,2,'each video texture released once');
  for(const label of ['3','2','1']){
   component.update(empty,0,-56,{farZ:-72,surfaceY:-2,countdown:{label,progress:(3-Number(label))/3}});
   assert.equal(root.enabled,true);assert.equal(root.position[2],-72);

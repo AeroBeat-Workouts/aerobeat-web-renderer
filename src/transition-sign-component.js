@@ -1,10 +1,9 @@
 // @ts-check
 import * as pc from 'playcanvas';
 import { paintTransitionSign, transitionSignFrameGeometry } from '@aerobeat/web-ui/transition-signs';
-import { VIDEO_PANEL, VIDEO_PANEL_FS, paintVideoPanel, videoPanelLayout, videoPanelStyle } from '@aerobeat/web-ui/video-panel';
+import { VIDEO_PANEL, createVideoPanel, videoPanelLayout } from '@aerobeat/web-ui/video-panel';
 import { sampleTransitionCue } from './transition-cue-model.js';
 
-const VIDEO_PANEL_VS='attribute vec3 a_position;attribute vec2 a_uv0;uniform mat4 matrix_model;uniform mat4 matrix_viewProjection;varying vec2 vUv0;void main(){vUv0=a_uv0;gl_Position=matrix_viewProjection*(matrix_model*vec4(a_position,1.0));}';
 /** Sign-local panel box: the old video width, bottom edge on the sign's bottom (on the far track). */
 export function videoPanelPlacement(){
  const height=8.4*VIDEO_PANEL.height/VIDEO_PANEL.width;
@@ -134,7 +133,7 @@ export class TransitionSignComponent{
   this.frameMaterial=new pc.StandardMaterial();this.frameMaterial.name='aero-transition-sign-themed-frame';this.frameMaterial.useLighting=false;this.frameMaterial.diffuse.set(0,0,0);this.frameMaterial.emissive.set(1,1,1);this.frameMaterial.emissiveVertexColor=true;this.frameMaterial.cull=pc.CULLFACE_NONE;this.frameMaterial.update();
   this.frame=new pc.Entity('aero-transition-sign-frame',app);this.root.addChild(this.frame);
   this.lastSignMs=-Infinity;
-  /** @type {{plane:pc.Entity,texture:pc.Texture,panel:pc.Texture,canvas:HTMLCanvasElement,material:pc.ShaderMaterial,frame:number,theme:string,aspect:number,alpha:number,media:HTMLVideoElement|null,presented:number,callback:number|null}|null} */this.video=null;
+  /** @type {{texture:pc.Texture,panel:ReturnType<typeof createVideoPanel>,frame:number,aspect:number,media:HTMLVideoElement|null,presented:number,callback:number|null}|null} */this.video=null;
   /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
  /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
@@ -148,7 +147,7 @@ export class TransitionSignComponent{
   if(!sample&&!media){this.hide();return;}
   const signAlpha=sample&&media?Math.min(1,sample.elapsedMs/150):1;
   if(sample)this.lastSignMs=nowMs;
-  if(media)this.updateVideo(media,sample?1-signAlpha:Math.min(1,Math.max(0,nowMs-this.lastSignMs)/150),timeline.theme,nowMs);
+  if(media)this.updateVideo(media,sample?1-signAlpha:Math.min(1,Math.max(0,nowMs-this.lastSignMs)/150));
   else this.releaseVideo();
   this.frame.enabled=this.ink.enabled=!!sample;
   if(sample&&this.alpha!==signAlpha){this.fade(signAlpha);this.material.setParameter('uAlpha',signAlpha);this.alpha=signAlpha;}
@@ -248,31 +247,17 @@ export class TransitionSignComponent{
   this.material.setParameter('uAtlas',texture);this.material.setParameter('uSize',size);
   this.material.setParameter('uMatrix[0]',matrix);this.material.setParameter('uOffset[0]',offset);this.material.setParameter('uRect[0]',rect);
  }
- /** The song video plays inside the theme's common panel: one draw, rounded content mask, aspect kept.
-  * @param {HTMLVideoElement} media @param {number} alpha @param {string} [theme] @param {number} [nowMs] */
- updateVideo(media,alpha,theme='aqua',nowMs=0){
-  if(!alpha){if(this.video)this.video.plane.enabled=false;return;}
+ /** The active kit owns the video frame and its animation, independently of the sign theme.
+  * @param {HTMLVideoElement} media @param {number} alpha */
+ updateVideo(media,alpha){
+  if(!alpha){if(this.video)this.video.panel.root.enabled=false;return;}
   if(!this.video){
    const device=this.app.graphicsDevice;
    const texture=new pc.Texture(device,{name:'aero-song-video',mipmaps:false,minFilter:pc.FILTER_LINEAR,magFilter:pc.FILTER_LINEAR,addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});
-   const canvas=document.createElement('canvas');canvas.width=VIDEO_PANEL.width*2;canvas.height=VIDEO_PANEL.height*2;
-   const panel=new pc.Texture(device,{name:'aero-song-video-panel',width:canvas.width,height:canvas.height,format:pc.PIXELFORMAT_RGBA8,mipmaps:true,minFilter:pc.FILTER_LINEAR_MIPMAP_LINEAR,magFilter:pc.FILTER_LINEAR,addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});
-   const material=new pc.ShaderMaterial({uniqueName:'aero-song-video-panel',attributes:{a_position:pc.SEMANTIC_POSITION,a_uv0:pc.SEMANTIC_TEXCOORD0},vertexGLSL:VIDEO_PANEL_VS,fragmentGLSL:VIDEO_PANEL_FS});
-   material.name='aero-song-video-panel';material.blendType=pc.BLEND_PREMULTIPLIED;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;
-   material.setParameter('uPanel',panel);material.setParameter('uVideo',texture);
-   material.setParameter('uSize',[VIDEO_PANEL.width,VIDEO_PANEL.height]);material.setParameter('uRadius',VIDEO_PANEL.radius);material.setParameter('uContentRadius',VIDEO_PANEL.contentRadius);
-   material.update();
-   const plane=new pc.Entity('aero-song-video',this.app);
-   plane.addComponent('render',{type:'plane',material,layers:[this.layer],castShadows:false,receiveShadows:false});
-   plane.setLocalEulerAngles(90,0,0);this.root.addChild(plane);
-   this.video={plane,texture,panel,canvas,material,frame:-1,theme:'',aspect:0,alpha:-1,media:null,presented:0,callback:null};
+   const panel=createVideoPanel(this.app,this.root,this.layer,texture);
+   this.video={texture,panel,frame:-1,aspect:0,media:null,presented:0,callback:null};
   }
-  const video=this.video,{plane,texture,material}=video;
-  if(video.theme!==theme){
-   const context=video.canvas.getContext('2d');if(!context)throw new Error('Video panel Canvas2D unavailable');
-   paintVideoPanel(context,theme,2);video.panel.setSource(video.canvas);
-   material.setParameter('uMode',videoPanelStyle(theme).mode);video.theme=theme;
-  }
+  const video=this.video,{panel,texture}=video,{root,material}=panel;
   // One fit rule (web-ui videoPanelLayout): the source keeps its aspect inside the fixed 16:9 opening; wide letterboxes, 4:3 and portrait pillarbox.
   const aspect=media.videoWidth/media.videoHeight;
   if(aspect!==video.aspect){
@@ -280,10 +265,9 @@ export class TransitionSignComponent{
    material.setParameter('uContent',[content.x,content.y,content.width,content.height]);
    material.setParameter('uVideoRect',[rect.x,rect.y,rect.width,rect.height]);video.aspect=aspect;
   }
-  const box=videoPanelPlacement();
-  plane.enabled=true;plane.setLocalScale(box.width,1,box.height);plane.setLocalPosition(0,box.y,box.z);
-  if(video.alpha!==alpha){material.setParameter('uAlpha',alpha);video.alpha=alpha;}
-  material.setParameter('uTime',nowMs/1000);
+  const box=videoPanelPlacement(),scale=box.width/VIDEO_PANEL.width;
+  root.enabled=true;root.setLocalScale(scale,scale,scale);root.setLocalPosition(0,box.y,box.z);
+  panel.update(alpha);
   // A detached <video> refreshes its paintable frame only about every 250 ms unless a video frame callback is pending.
   // In an XR session Chromium runs these callbacks from the XR frame loop, so each decoded frame is shown and uploaded once.
   if(video.media!==media){
@@ -303,7 +287,7 @@ export class TransitionSignComponent{
  releaseVideo(){
   if(!this.video)return;
   if(this.video.callback!==null)this.video.media?.cancelVideoFrameCallback?.(this.video.callback);
-  this.video.plane.destroy();this.video.texture.destroy();this.video.panel.destroy();this.video.material.destroy();this.video=null;
+  this.video.panel.destroy();this.video.texture.destroy();this.video=null;
  }
  hide(){this.root.enabled=false;this.active=null;this.lastSignMs=-Infinity;this.releaseVideo();}
  dispose(){if(this.disposed)return;this.disposed=true;this.releaseVideo();this.root.destroy();this.mesh?.destroy();this.texture.destroy();for(const atlas of this.atlases.values())atlas.texture.destroy();this.atlases.clear();this.material.destroy();this.frameMaterial.destroy();this.active=null;}

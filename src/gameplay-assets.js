@@ -16,7 +16,7 @@ const definitions=[
   ["bomb/urchin-v1","bomb","urchin-v1",8364,"63d61feff050c284f2e3a228d345ea794c25bab48ab56cd4801d554c923def85"],
   ["boxing-glove/boxing-glove-v1","boxing-glove","boxing-glove-v1",1766492,"410ef73dc175d8a05e9de8353fe352ddfa06a44bea68d303130c00fc8f7dc20f","assets/gameplay/approved/boxing-glove.glb"],
   ["directional-arrow/rounded-outline-v1","directional-arrow","rounded-outline-v1",152916,"75435bc79c0278da5488ab05d1a97ac409cdab390e10483748c30a5aa67ad7e4"],
-  ["flow-saber/flow-saber-v1","flow-saber","flow-saber-v1",934928,"fae780e55c1f1ccad6feca9163ccc56528ef66a1599f7ca0124691ddb3e5e9e8","assets/gameplay/approved/flow-saber.glb"],
+  ["flow-saber/flow-saber-v1","flow-saber","flow-saber-v1",934920,"25be7c79215f82742493fcf05acda8ec155cc234e50fd2ce0ea1720b9a607e1f","assets/gameplay/approved/flow-saber.glb"],
   ["guard/outlined-shield-v1","guard","outlined-shield-v1",93944,"5c456ed0d6db8fbc500b7d9815ac72a2f5e40ae86ee582f01b80b40e4c03e09e"],
   ["knee-pad/segmented-lightwrap-v1","knee-pad","segmented-lightwrap-v1",113352,"2dc4a861acb672d177654123bcb06a9b7155ac5a9cedc4fe860fa24e644a1326"],
   ["knee-target/hover-shell-strike-v1","knee-target","hover-shell-strike-v1",75152,"ab9237a84cb01a4965a0aa7b929c4300652548b043655ec2998b9772e0c6fbb6"],

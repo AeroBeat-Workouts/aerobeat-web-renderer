@@ -36,8 +36,11 @@ for(const scale of[1,2]){
   approxVec(vec(root.getPosition()),[0,1,.45],"judge anchor projects to presentation world once at the root");
   approxVec(vec(root.getLocalScale()),[scale,scale,scale],"root owns positive uniform scale");
   approxVec(vec(hilt.getLocalPosition()),[.09,0,0],"hilt local midpoint");approxVec(vec(blade.getLocalPosition()),[.465,0,0],"blade local midpoint");approxVec(vec(glow.getLocalPosition()),[.48,0,0],"glow local midpoint");
-  approxVec(vec(hilt.getLocalScale()),[.06,.18,.06],"PlayCanvas cylinder dimensions are [diameter,length,diameter]");
-  approxVec(vec(blade.getLocalScale()),[.048,.57,.048],"blade local dimensions");approxVec(vec(glow.getLocalScale()),[.09,.60,.09],"glow local dimensions");
+  approxVec(vec(hilt.getLocalScale()),[.0412,.18,.0412],"PlayCanvas cylinder dimensions are [diameter,length,diameter]");
+  approxVec(vec(blade.getLocalScale()),[.021,.57,.021],"blade local dimensions");approxVec(vec(glow.getLocalScale()),[.0394,.60,.0394],"glow local dimensions");
+  renderer.xr=/** @type {never} */({presenting:true});renderer.stageGameplayEquipment([record],null,true);
+  approxVec(vec(blade.getLocalScale()),[.021,.57,.021],"VR saber keeps the flat blade size");approxVec(vec(hilt.getLocalScale()),[.0412,.18,.0412],"VR saber keeps the flat handle size");approxVec(vec(glow.getLocalScale()),[.0394,.60,.0394],"VR saber keeps the flat halo size");
+  renderer.xr=null;renderer.stageGameplayEquipment([record],null,true);
   const bladeWorld=blade.getPosition(),glowWorld=glow.getPosition();
   approx(bladeWorld.x,.465*scale,"blade midpoint inherits root scale");approx(glowWorld.x,.48*scale,"glow midpoint inherits root scale");
   renderer.stageGameplayEquipment([record],null,true);

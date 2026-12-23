@@ -280,7 +280,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   if(sorted.some((target)=>{if(target===null||typeof target!=="object")return false;const height=ownEnumerableDataAdmission(target,"heightWorldY");return height.present&&(!height.admitted||typeof height.value!=="number"||!Number.isFinite(height.value));}))throw new TypeError("Gameplay target heightWorldY must be a finite own enumerable number");
   if(sorted.some((target)=>target?.kind==="guard"&&target.family!=="guard"))throw new TypeError("Gameplay guard target family is invalid");
   const guidanceMode=frame.guidanceBandMode??experiment.guidanceBandMode;
-  const guidance=buildGuidanceBands(frame,sorted,window,guidanceMode,presentationConfig,tuning);
+  const guidance=buildGuidanceBands(frame,sorted,window,guidanceMode,presentationConfig,tuning,width);
   objects.push(...guidance.objects);
   const aftermathTargetIds=new Set((frame.aftermath??[]).map((entry)=>entry.targetId));
   for(const target of sorted){
@@ -515,7 +515,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
 }
 
 /** Build bounded renderer-only guidance across the whole visible window from caller-owned mapped beat times or stable actionable group identity. @param {AeroGameplayFrame} frame @param {readonly AeroRenderableTarget[]} targets @param {{beforeMs:number,afterMs:number}} window @param {"off"|"song_beat_grid"|"target_arrivals"} mode @param {typeof defaultTestPresentationConfig} config @param {AeroRendererTuning} tuning */
-function buildGuidanceBands(frame,targets,window,mode,config,tuning){
+function buildGuidanceBands(frame,targets,window,mode,config,tuning,trackWidth=TRACK_WIDTH_WU){
   const supplied=frame.guidanceBeatTimestampsMs;
   if(supplied!==undefined&&(!Array.isArray(supplied)||supplied.length>MAX_GUIDANCE_BEAT_TIMESTAMPS||supplied.some((value)=>!Number.isFinite(value)||value<0||value>86_400_000)))throw new TypeError("Guidance beat timestamps are invalid");
   if(mode!=="song_beat_grid"&&supplied?.length)throw new TypeError("Guidance beat timestamps require song beat-grid mode");
@@ -556,12 +556,12 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning){
   }
   // Clip target continuations to the same XR substrate as the song grid.
   const nearLimit=frame.xrTrackJoin?.nearZ??Infinity,kept=entries.filter((entry)=>entry.z<=nearLimit&&(!frame.xrTrackJoin||entry.z>=farZ));culled+=entries.length-kept.length;
-  return Object.freeze({objects:Object.freeze(kept.map((entry,index)=>guidanceBand(frame,index,entry.z,entry.alpha))),culledCount:culled});
+  return Object.freeze({objects:Object.freeze(kept.map((entry,index)=>guidanceBand(frame,index,entry.z,entry.alpha,trackWidth))),culledCount:culled});
 }
 /** @param {AeroRenderableTarget} target */
 function isGuidanceEligible(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
-/** One reduced-alpha or full-extent band. Continuation alpha is exactly half the arrival alpha (.32 → .16). @param {AeroGameplayFrame} frame @param {number} index @param {number} z @param {number} alpha */
-function guidanceBand(frame,index,z,alpha){const lanes=frame.presentation==="boxing_lanes"?boxingLanes(defaultTestPresentationConfig):[{x:0,width:4}],left=Math.min(...lanes.map((lane)=>lane.x-lane.width/2)),right=Math.max(...lanes.map((lane)=>lane.x+lane.width/2));return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:groundMarkY(frame,.018,.009),z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
+/** One reduced-alpha or full-extent band. Continuation alpha is exactly half the arrival alpha (.32 → .16). @param {AeroGameplayFrame} frame @param {number} index @param {number} z @param {number} alpha Boxing uses Flow's grid: each band spans the glass's outer cyan rails (±2 model units × the track's sideways stretch in VR). @param {number} [trackWidth] */
+function guidanceBand(frame,index,z,alpha,trackWidth=TRACK_WIDTH_WU){const span=frame.xrTrackJoin?4*trackWidth/TRACK_WIDTH_WU:4,left=-span/2,right=span/2;return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:groundMarkY(frame,.018,.009),z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
 /**
  * 0.0.55 W3: the note icon's ACTUAL rendered world position — base grid position (X/Y) plus the
  * vertical bounce + sky-prelude offset, and the state-dependent Z (miss: continues +Z at

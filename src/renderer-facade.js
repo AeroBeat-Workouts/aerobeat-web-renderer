@@ -25,7 +25,7 @@ const cursorRoles=Object.freeze(["nose","left_wrist","right_wrist"]);
 const equipmentRoles=Object.freeze(["left_wrist","right_wrist"]);
 const equipmentModes=Object.freeze(["flow","boxing"]);
 const gameplayCameraModes=Object.freeze(["flow","boxing"]);
-const nativeTargetShadowAssets=new Set(["directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-target/hover-shell-strike-v1"]);
+const nativeTargetShadowAssets=new Set(["lane-change-arrow/double-chevron-v1","directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-target/hover-shell-strike-v1"]);
 /** `?shadows=1` on the page URL turns native shadows on (off by default; debug flag, no UI). @returns {boolean} */
 function shadowsRequestedByUrl(){try{return new URLSearchParams(globalThis.location?.search??"").get("shadows")==="1";}catch{return false;}}
 const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1"]);

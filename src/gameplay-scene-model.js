@@ -54,7 +54,7 @@ function boxingLanes(config){const half=config.boxingLaneSeparationWorldUnits/2;
 export const gameplayWorldGrid = Object.freeze({ columns:/** @type {4} */(4),rows:/** @type {3} */(3),columnX:Object.freeze([-1.5,-0.5,0.5,1.5]),rowY:Object.freeze([2,1,0]),floorY:-0.72 });
 export const defaultGameplayTimingWindow = Object.freeze({ beforeMs:180,afterMs:180 });
 export const gameplaySceneRenderOrder = Object.freeze(["world_opaque","grid_timing_tiles","guidance_bands","targets","world_transparent_shadows_track_walls_feedback"]);
-const ASSET=Object.freeze({arrow:"directional-arrow/rounded-outline-v1",circle:"any-note/outlined-circle-v1",guard:"guard/outlined-shield-v1",bomb:"bomb/urchin-v1",wall:"wall/red-glass-v1",track:"track/blue-glass-v1"});
+const ASSET=Object.freeze({laneChangeArrow:"lane-change-arrow/double-chevron-v1",laneChangeOrb:"lane-change-orb/outlined-orb-v1",arrow:"directional-arrow/rounded-outline-v1",circle:"any-note/outlined-circle-v1",guard:"guard/outlined-shield-v1",bomb:"bomb/urchin-v1",wall:"wall/red-glass-v1",track:"track/blue-glass-v1"});
 /**
  * 0.0.59 B14: the world Y below which a hit corpse is fully OFF-SCREEN (beneath the track
  * surface at y = −0.80) and begins its fade-out. The canonical camera (pos (0.05, 1, 5),
@@ -469,7 +469,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const targetVisible=state==="hit"?elapsedMs<REMOVAL_MS:state==="miss"?elapsedMs<MISS_EXPIRY_MS:true;
   const removalScale=removal?0.92*(1-removal.progress):1;
   const assetId=assetForTarget(target);
-  const rotation=target.direction?directionRotation(target.direction):0;
+  const laneChange=laneChangeFinalOf(target);
+  const rotation=laneChange?(laneChange.turn==="left"?Math.PI:0):target.direction?directionRotation(target.direction):0;
   const pairKey=target.kind==="guard"?target.id:null;
   const nearContact=state==="miss"&&(target.tier==="good"||target.tier==="almost");
   const iconAppearanceColor=state==="miss"&&!nearContact?MISS_COLOR:appearanceColor;
@@ -481,6 +482,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const aftermathHandoff=aftermathTargetIds.has(target.id)&&(state==="miss"||(state==="hit"&&removal!==null&&removal.progress>=1));
   const icons=aftermathHandoff||ghostAlpha===0?[]:targetVisible?iconPositions.map((p,index)=>{const kindScale=(target.kind==="bomb"||target.family==="bomb"?tuning.bombScaleFactor:tuning.noteScaleFactor)*removalScale;const iconRole=pairKey!==null?(index===0?"left":"right"):role;return sceneObject(`${target.id}:${index}`,"icon",iconRole,target.id,{x:p.x,y:p.y,z},{x:kindScale,y:kindScale,z:kindScale},null,assetId,rotation,ghostAlpha*(state==="hit"?Math.max(0,1-(removal?.progress??1)):1),state,null,Boolean(removal),null,null,z,10,pairKey,pairKey===null?null:index,removal,null,iconAppearanceColor);}):[];
   /** @type {AeroGameplaySceneObject[]} */ const feedbackObjects=[];
+  // a21gi: three shrinking follow-through orbs beside a lane-change final note, on the turn side.
+  if(laneChange&&icons.length)icons.push(...laneChangeOrbObjects(target,icons[0],laneChange,role,iconAppearanceColor));
   if(resolved&&target.kind!=="obstacle"&&target.kind!=="bomb"&&positions.length&&elapsedMs<tuning.feedbackDurationMs){
     const hit=state==="hit";
     const tier=hit?normalizeHitTier(target.tier):target.tier==="almost"?"almost":nearContact?"good":"miss";
@@ -601,7 +604,7 @@ function isDynamicNoteFillTarget(target){return target.kind==="flow"&&target.fam
 /** @param {AeroRenderableTarget} target */
 function isBeatBounceSemanticTarget(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** @param {AeroRenderableTarget} target */
-function assetForTarget(target){if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
+function assetForTarget(target){if(laneChangeFinalOf(target))return ASSET.laneChangeArrow;if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
 /** @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
 function targetPositions(frame,target,config,reach){
   // Early Spawn draws the next mode's notes before a Mixed cut; they keep their own mode's layout.
@@ -1355,4 +1358,17 @@ function isValidHazardContactList(value){
     const idDescriptor=Object.getOwnPropertyDescriptor(event,"eventId"),atDescriptor=Object.getOwnPropertyDescriptor(event,"atMs");
     return Boolean(idDescriptor&&"value" in idDescriptor&&typeof idDescriptor.value==="string"&&idDescriptor.value.length>=1&&idDescriptor.value.length<=128&&atDescriptor&&"value" in atDescriptor&&typeof atDescriptor.value==="number"&&Number.isFinite(atDescriptor.value)&&atDescriptor.value>=0);
   });
+}
+
+// a21gi: the assembly marks the final old-lane note(s) before a left/right lane turn with
+// laneChangeFinal:{turn}. They draw as the ">>" double-chevron arrow pointing toward the turn,
+// with three shrinking orbs trailing out on the turn side (Derrick, Dec 22 2026).
+const LANE_CHANGE_ORBS=Object.freeze({first:.58,step:.2,sizes:Object.freeze([.17,.13,.09])});
+/** @param {AeroRenderableTarget} target @returns {{turn:"left"|"right"}|null} */
+function laneChangeFinalOf(target){const m=/** @type {{laneChangeFinal?:{turn?:unknown}}} */(target)?.laneChangeFinal;return m&&(m.turn==="left"||m.turn==="right")?/** @type {{turn:"left"|"right"}} */(m):null;}
+/** @param {AeroRenderableTarget} target @param {AeroGameplaySceneObject} icon @param {{turn:"left"|"right"}} marker @param {string} role @param {string|null|undefined} color */
+function laneChangeOrbObjects(target,icon,marker,role,color){
+  const sign=marker.turn==="right"?1:-1,scale=icon.scale.x;
+  return LANE_CHANGE_ORBS.sizes.map((size,i)=>{const offset=LANE_CHANGE_ORBS.first+i*LANE_CHANGE_ORBS.step,s=size*scale;
+    return sceneObject(`${target.id}:lane-orb:${i}`,"icon",role,target.id,{x:icon.position.x+sign*offset*scale,y:icon.position.y,z:icon.position.z},{x:s,y:s,z:s},null,ASSET.laneChangeOrb,0,icon.alpha,icon.state,null,icon.transparent,null,null,icon.sortDepth,10,null,null,icon.removal,null,color);});
 }

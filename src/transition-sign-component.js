@@ -4,10 +4,13 @@ import { paintTransitionSign, transitionSignFrameGeometry } from '@aerobeat/web-
 import { VIDEO_PANEL, createVideoPanel, videoPanelLayout } from '@aerobeat/web-ui/video-panel';
 import { sampleTransitionCue } from './transition-cue-model.js';
 
-/** Sign-local panel box: the old video width, bottom edge on the sign's bottom (on the far track). */
-export function videoPanelPlacement(){
- const height=8.4*VIDEO_PANEL.height/VIDEO_PANEL.width;
- return {width:8.4,height,y:height/2-4.2,z:-.02};
+/** Sign-local panel box. One fixed design-pixel scale (the old 16:9 panel is 8.4 wide); the panel takes the video's
+ * aspect (8542l), so a wide video is shorter. The kit frame's outer bottom edge, not the panel's, sits on the sign's
+ * bottom on the far track, so no frame is drawn below the playfield surface.
+ * @param {{width:number,height:number}} [size] Panel size in design pixels (videoPanelLayout). */
+export function videoPanelPlacement(size=VIDEO_PANEL){
+ const scale=8.4/VIDEO_PANEL.width,width=size.width*scale,height=size.height*scale;
+ return {width,height,scale,y:height/2+VIDEO_PANEL.frameOutset*scale-4.2,z:-.02};
 }
 
 /** Thin engine adapter; shared geometry already contains final-tint LINEAR colours. @param {pc.GraphicsDevice} device @param {'aqua'|'winter'|'newyear'} theme */
@@ -133,7 +136,7 @@ export class TransitionSignComponent{
   this.frameMaterial=new pc.StandardMaterial();this.frameMaterial.name='aero-transition-sign-themed-frame';this.frameMaterial.useLighting=false;this.frameMaterial.diffuse.set(0,0,0);this.frameMaterial.emissive.set(1,1,1);this.frameMaterial.emissiveVertexColor=true;this.frameMaterial.cull=pc.CULLFACE_NONE;this.frameMaterial.update();
   this.frame=new pc.Entity('aero-transition-sign-frame',app);this.root.addChild(this.frame);
   this.lastSignMs=-Infinity;
-  /** @type {{texture:pc.Texture,panel:ReturnType<typeof createVideoPanel>,frame:number,aspect:number,media:HTMLVideoElement|null,presented:number,callback:number|null}|null} */this.video=null;
+  /** @type {{texture:pc.Texture,panel:ReturnType<typeof createVideoPanel>|null,frame:number,aspect:number,layout:ReturnType<typeof videoPanelLayout>,media:HTMLVideoElement|null,presented:number,callback:number|null}|null} */this.video=null;
   /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
  /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
@@ -250,23 +253,27 @@ export class TransitionSignComponent{
  /** The active kit owns the video frame and its animation, independently of the sign theme.
   * @param {HTMLVideoElement} media @param {number} alpha */
  updateVideo(media,alpha){
-  if(!alpha){if(this.video)this.video.panel.root.enabled=false;return;}
+  if(!alpha){if(this.video?.panel)this.video.panel.root.enabled=false;return;}
   if(!this.video){
    const device=this.app.graphicsDevice;
    const texture=new pc.Texture(device,{name:'aero-song-video',mipmaps:false,minFilter:pc.FILTER_LINEAR,magFilter:pc.FILTER_LINEAR,addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_CLAMP_TO_EDGE});
-   const panel=createVideoPanel(this.app,this.root,this.layer,texture);
-   this.video={texture,panel,frame:-1,aspect:0,media:null,presented:0,callback:null};
+   this.video={texture,panel:null,frame:-1,aspect:0,layout:videoPanelLayout(0,0),media:null,presented:0,callback:null};
   }
-  const video=this.video,{panel,texture}=video,{root,material}=panel;
-  // One fit rule (web-ui videoPanelLayout): the source keeps its aspect inside the fixed 16:9 opening; wide letterboxes, 4:3 and portrait pillarbox.
+  const video=this.video,{texture}=video;
+  // One fit rule (web-ui videoPanelLayout): the panel takes the source's aspect, so the video fills its rounded opening.
+  // The kit builds the panel's frame at a fixed size, so a new aspect rebuilds the panel (once, when metadata arrives).
   const aspect=media.videoWidth/media.videoHeight;
-  if(aspect!==video.aspect){
-   const {content,video:rect}=videoPanelLayout(media.videoWidth,media.videoHeight);
-   material.setParameter('uContent',[content.x,content.y,content.width,content.height]);
-   material.setParameter('uVideoRect',[rect.x,rect.y,rect.width,rect.height]);video.aspect=aspect;
+  if(!video.panel||(aspect!==video.aspect&&media.videoWidth>0&&media.videoHeight>0)){
+   const layout=videoPanelLayout(media.videoWidth,media.videoHeight);
+   video.panel?.destroy();
+   video.panel=createVideoPanel(this.app,this.root,this.layer,texture,layout);
+   const {content,video:rect}=layout;
+   video.panel.material.setParameter('uContent',[content.x,content.y,content.width,content.height]);
+   video.panel.material.setParameter('uVideoRect',[rect.x,rect.y,rect.width,rect.height]);video.aspect=aspect;video.layout=layout;
   }
-  const box=videoPanelPlacement(),scale=box.width/VIDEO_PANEL.width;
-  root.enabled=true;root.setLocalScale(scale,scale,scale);root.setLocalPosition(0,box.y,box.z);
+  const {panel}=video,{root}=panel;
+  const box=videoPanelPlacement(video.layout);
+  root.enabled=true;root.setLocalScale(box.scale,box.scale,box.scale);root.setLocalPosition(0,box.y,box.z);
   panel.update(alpha);
   // A detached <video> refreshes its paintable frame only about every 250 ms unless a video frame callback is pending.
   // In an XR session Chromium runs these callbacks from the XR frame loop, so each decoded frame is shown and uploaded once.
@@ -287,7 +294,7 @@ export class TransitionSignComponent{
  releaseVideo(){
   if(!this.video)return;
   if(this.video.callback!==null)this.video.media?.cancelVideoFrameCallback?.(this.video.callback);
-  this.video.panel.destroy();this.video.texture.destroy();this.video=null;
+  this.video.panel?.destroy();this.video.texture.destroy();this.video=null;
  }
  hide(){this.root.enabled=false;this.active=null;this.lastSignMs=-Infinity;this.releaseVideo();}
  dispose(){if(this.disposed)return;this.disposed=true;this.releaseVideo();this.root.destroy();this.mesh?.destroy();this.texture.destroy();for(const atlas of this.atlases.values())atlas.texture.destroy();this.atlases.clear();this.material.destroy();this.frameMaterial.destroy();this.active=null;}

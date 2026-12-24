@@ -155,8 +155,7 @@ export function xrGloveMetresPerModelUnit(){let k=1.65;try{const v=Number(new UR
 const XR_GRIP_TO_GLOVE=Object.freeze({left:Object.freeze([-.35355339,.35355339,.61237244,.61237244]),right:Object.freeze([-.35355339,-.35355339,-.61237244,.61237244])});
 /** Glove-model point (Y, Z) that sits on the grip origin, the centroid of the curled fingers: inside the fist, behind the knuckles. */
 const XR_GLOVE_FIST_CENTRE=Object.freeze({y:-.01,z:-.05});
-/** Assembly anchor offset along grip -Z (src/xr-equipment-source.js xrGloveForwardOffsetM); undone visually for controllers. */
-const XR_GLOVE_ANCHOR_OFFSET_M=.06;
+
 // The GLB reuses the base texture for emission. Select cyan by its green + blue
 // excess over red, not just brightness: white shell and dark webbing stay neutral.
 // PlayCanvas evaluates getAlbedo before getEmission, so both share one sample.
@@ -858,9 +857,10 @@ export class AeroPlayCanvasRenderer {
       const k=this.xrGloveVisualScale(pose),right=role==="right_wrist",grip=k!==1&&this.xrControllerHeld(right?"right":"left");
       glbEntity.setLocalScale(right?-k:k,k,k);
       if(grip){
-        // Fist around the Touch grip: rotate grip axes to glove axes and put the fist centre on the grip origin.
-        const q=XR_GRIP_TO_GLOVE[right?"right":"left"],c=XR_GLOVE_FIST_CENTRE,back=XR_GLOVE_ANCHOR_OFFSET_M*this.xrRigState.scale/pose.scale;
-        glbEntity.setLocalRotation(q[0],q[1],q[2],q[3]);glbEntity.setLocalPosition((right?-1:1)*k*c.y,-k*c.z,back);
+        // Fist around the Touch grip: rotate grip axes to glove axes and put the fist centre on the grip origin
+        // (assembly anchors held controllers on the grip itself, no knuckle offset).
+        const q=XR_GRIP_TO_GLOVE[right?"right":"left"],c=XR_GLOVE_FIST_CENTRE;
+        glbEntity.setLocalRotation(q[0],q[1],q[2],q[3]);glbEntity.setLocalPosition((right?-1:1)*k*c.y,-k*c.z,0);
       }else{glbEntity.setLocalPosition(0,0,gloveGeometry.offsetZ);glbEntity.setLocalEulerAngles(0,0,0);}
       this.applyEquipmentGlbAppearance(glbEntity,resourceId,color,alpha);
     }else{

@@ -1120,12 +1120,10 @@ export class AeroPlayCanvasRenderer {
     const restore={position:camera.getLocalPosition().clone(),euler:camera.getLocalEulerAngles().clone(),fov:camera.camera.fov};
     const flat={scale,rigY,lane:/** @type {ReturnType<typeof flatLaneGeometry>|null} */(null),anchor:{x:anchor.x,y:anchor.y,z:anchor.z},restore,offUpdate:()=>{}};
     const onUpdate=()=>{if(this.hosted?.flat!==flat)return;const canvas=/** @type {HTMLCanvasElement} */(app.graphicsDevice?.canvas);if(canvas?.clientWidth&&canvas.clientHeight){this.widthCssPx=canvas.clientWidth;this.heightCssPx=canvas.clientHeight;}try{options.onFrame({timestampMs:globalThis.performance?.now?.()??Date.now()});}catch(error){console.error("hosted frame failed:",error);}};
-    app.on("update",onUpdate);flat.offUpdate=()=>app.off("update",onUpdate);hosted.flat=flat;this.placeHostedFlat();
+    app.on("update",onUpdate);flat.offUpdate=()=>app.off("update",onUpdate);hosted.flat=flat;placeHostedFlat(root,flat);
     this.resetProductionCameraParallax();
     return this.describe();
   }
-  /** Scale the flat world about the camera, so notes keep their place on screen at any scale. */
-  placeHostedFlat(){const flat=this.hosted?.flat,root=this.hostedWorldRoot;if(!flat||!root)return;const {scale,anchor}=flat;root.setLocalPosition(-anchor.x*scale,-anchor.y*scale,-anchor.z*scale);root.setLocalEulerAngles(0,0,0);root.setLocalScale(scale,scale,scale);}
   /** Give the flat hosted lane VR's real size: its metres per cell and contact distance set the scale, lane length and sign place.
    * @param {{cellMetres:number,hitPlaneDistanceM:number}} lane */
   setHostedFlatLane(lane){
@@ -1135,7 +1133,7 @@ export class AeroPlayCanvasRenderer {
     if(flat.lane&&flat.scale===cellMetres&&flat.hitPlaneDistanceM===hitPlaneDistanceM)return;
     // The glass stays 4 cm above the host's ground at any scale.
     flat.lane=flatLaneGeometry(cellMetres,hitPlaneDistanceM,flat.anchor.y-(flat.rigY-.04)/cellMetres);
-    flat.scale=cellMetres;flat.hitPlaneDistanceM=hitPlaneDistanceM;this.placeHostedFlat();
+    flat.scale=cellMetres;flat.hitPlaneDistanceM=hitPlaneDistanceM;if(this.hostedWorldRoot)placeHostedFlat(this.hostedWorldRoot,flat);
   }
   /** Contact plane to the far lane end in world units, for the lane now showing (VR or flat hosted), else null. */
   currentLaneFarWorldUnits(){const join=this.currentXrTrackJoin();return join?join.depthWU-join.nearZ:this.xr?.presenting?null:this.hosted?.flat?.lane?.farWU??null;}
@@ -2501,6 +2499,9 @@ function equipmentShadowDirectionsForFrame(equipment,presentation){
 }
 function adaptResolvedEquipmentRecord(value){return isResolvedEquipmentPose(value)?value:null;}
 function plainData(value){return value!==null&&typeof value==="object"&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype&&Object.values(Object.getOwnPropertyDescriptors(value)).every((entry)=>"value"in entry);}
+/** Scale the flat world about the camera, so notes keep their place on screen at any scale.
+ * @param {import("playcanvas").Entity} root @param {{scale:number,anchor:{x:number,y:number,z:number}}} flat */
+function placeHostedFlat(root,{scale,anchor}){root.setLocalPosition(-anchor.x*scale,-anchor.y*scale,-anchor.z*scale);root.setLocalEulerAngles(0,0,0);root.setLocalScale(scale,scale,scale);}
 /** The internal scene-model frame field for a VR track join, or undefined. @param {ReturnType<typeof xrTrackJoinGeometry>} join */
 function xrTrackJoinFrame(join){return join?Object.freeze({nearZ:join.nearZ,edgeZ:join.edgeZ,floorTopY:join.floorTopY,trackY:join.trackY,joinWidth:join.joinWidthWU,depthWU:join.depthWU}):undefined;}
 function finiteNonNegative(value){return Number.isFinite(value)?Math.max(0,value):0;}

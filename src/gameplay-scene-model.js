@@ -448,7 +448,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
     return{objects:[wall],feedback:[]};
   }
   const positions=targetPositions(frame,target,presentationConfig,reach);
-  const ghostEligible=target.kind==="flow"||target.kind==="punch"||target.kind==="guard";
+  // The ">>" lane-change final note is the turn warning itself: Ghost never fades it, its icon or its orbs.
+  const ghostEligible=(target.kind==="flow"||target.kind==="punch"||target.kind==="guard")&&!laneChangeFinalOf(target);
   const normalSpawnMs=noteSpawnTiming(target,tuning,presentationConfig).normalSpawnMs;
   const ghostAlpha=frame.ghostNotes===true&&ghostEligible?ghostNotesAlpha(frame.nowMs,Math.max(normalSpawnMs,target.bounceStartMs??normalSpawnMs),target.beatCenterMs):1;
   if(target.bounceStartMs!==undefined&&(!Number.isFinite(target.bounceStartMs)||target.bounceStartMs<0||target.bounceStartMs>target.beatCenterMs))throw new TypeError("Gameplay target bounce start is invalid");
@@ -708,6 +709,9 @@ function kneeHandPresentationPoint(point){
   if(!Object.values(position).every(Number.isFinite))throw new TypeError("Knee hand presentation point is nonfinite");
   return position;
 }
+/** How long before its arrival a note first shows (sky prelude included), from the same spawn gate the scene uses.
+ * @param {Pick<AeroRenderableTarget,"beatCenterMs"|"normalSpawnMs"|"skyPreludeStartMs">} target @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config */
+export function noteSpawnLeadMs(target,tuning,config){return target.beatCenterMs-noteSpawnTiming(target,tuning,config).spawnMs;}
 /** Ordinary notes and knee actors share one caller-time spawn gate. No phase/progress-derived clock.
  * @param {Pick<AeroRenderableTarget,"beatCenterMs"|"normalSpawnMs"|"skyPreludeStartMs">} target @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config */
 function noteSpawnTiming(target,tuning,config){

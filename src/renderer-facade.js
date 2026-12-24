@@ -10,7 +10,7 @@ import { defaultGameplayCameraPose, gameplayCameraPoseArtifactFilename, gameplay
 import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimentConfig } from "./gameplay-visual-experiment-config.js";
 import { PlayCanvasEnvironmentAssetOwner } from "./environment-asset-owner.js";
 import { PlayCanvasGameplayAssetPreloader } from "./gameplay-asset-loader.js";
-import { gameplayAssetMaterialRole } from "./gameplay-assets.js";
+import { gameplayAssetMaterialRole, tintGloveTrim } from "./gameplay-assets.js";
 import { normalizeIconAtlasData } from "./icon-atlas.js";
 import { createTransitionCueTimeline, sampleTransitionCue } from "./transition-cue-model.js";
 import { TransitionSignComponent } from "./transition-sign-component.js";
@@ -123,13 +123,31 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
 /** Active theme gameplay colours (m5ix.22): left/right note (hand) colours and the playfield (track glass) colour, uppercase `#RRGGBB`. @typedef {Readonly<{noteColors:Readonly<{left:string,right:string}>,playfieldColor:string}>} AeroGameplayTheme */
 /** Theme-kit floor block used for the VR track join (metres): radius, top height and the track join at bearing 0. @typedef {Readonly<{radius:number,topHeight:number,trackJoin:Readonly<{bearing:number,width:number}>}>} AeroXrFloor */
 /** VR rig: reference-space metres → presentation WU; optional hit-plane distance (m) from the body centre along facing. @typedef {Readonly<{position:Readonly<{x:number,y:number,z:number}>,yawDegrees:number,scale:number,hitPlaneDistanceM?:number}>} AeroXrRig */
-/** Boxing gloves use the approved avatar look: lit, textured, and only the low-chroma non-metal
- *  fabric takes the hand colour (the avatar's dyeFabric math in ghost-body-render.js). Cyan trim,
- *  logo and dark parts keep their authored colour. The diffuse colour is a post-dye linear gain:
+/** Boxing gloves use the approved avatar lighting. Diffuse is a post-dye linear gain:
  *  0.42 x (ambient ~0.75 + 2 N.L) spans ~0.32-1.16x albedo, matching the avatar's .28-1.15x
  *  key/fill response under the 0.85 ambient + intensity-2 directional scene light. */
 const GLOVE_LIT_GAIN_SRGB=Math.pow(.42,1/2.2);
-const GLOVE_FABRIC_DIFFUSE_PS=`
+// The GLB reuses the base texture for emission. Select cyan by its green + blue
+// excess over red, not just brightness: white shell and dark webbing stay neutral.
+// PlayCanvas evaluates getAlbedo before getEmission, so both share one sample.
+const GLOVE_DIFFUSE_PS=tintGloveTrim?`
+uniform vec3 material_diffuse;
+uniform vec3 uAeroGloveDye;
+vec3 aeroTrimGlow;
+void getAlbedo() {
+	dAlbedo = material_diffuse.rgb;
+	aeroTrimGlow = vec3(0.0);
+	#ifdef STD_DIFFUSE_TEXTURE
+		vec3 base = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, textureBias)).{STD_DIFFUSE_TEXTURE_CHANNEL};
+		float peak = max(base.g, base.b);
+		float cyan = (min(base.g, base.b) - base.r) / max(.01, peak);
+		float trim = smoothstep(.18, .40, cyan);
+		vec3 glass = peak * uAeroGloveDye;
+		dAlbedo *= mix(base, glass, trim);
+		aeroTrimGlow = glass * trim;
+	#endif
+}
+`:`
 uniform vec3 material_diffuse;
 uniform vec3 uAeroGloveDye;
 void getAlbedo() {
@@ -166,9 +184,11 @@ function mirrorDecal(material){
   material.update();
 }
 /** @param {import('playcanvas').StandardMaterial} material */
-function installGloveFabricDye(material){
-  if(material.shaderChunks.glsl.get("diffusePS")===GLOVE_FABRIC_DIFFUSE_PS)return;
-  material.shaderChunks.glsl.set("diffusePS",GLOVE_FABRIC_DIFFUSE_PS);
+function installGloveDye(material){
+  const chunks=material.shaderChunks.glsl;
+  if(chunks.get("diffusePS")===GLOVE_DIFFUSE_PS)return;
+  chunks.set("diffusePS",GLOVE_DIFFUSE_PS);
+  if(tintGloveTrim)chunks.set("emissivePS","void getEmission() { dEmission = aeroTrimGlow; }");
   material.shaderChunksVersion=pc.CHUNKAPI_2_8;
 }
 /** Glass emissive as a fraction of its diffuse (the authored mat/blue_glass ratio). */
@@ -712,7 +732,7 @@ export class AeroPlayCanvasRenderer {
     }
     return entity;
   }
-  /** Tint the emissive blade or lit glove fabric, never the grip, strap or labels. */
+  /** Tint the blade or masked glove surface, never the grip or labels. */
   applyEquipmentGlbAppearance(entity,assetId,colorToken,alpha){
     const rgba=colorTokenToRgba(colorToken,[1,1,1,1]);
     for(const record of this.assetMaterials.get(entity)??[]){
@@ -730,9 +750,7 @@ export class AeroPlayCanvasRenderer {
         diffuseR=record.diffuse.r;diffuseG=record.diffuse.g;diffuseB=record.diffuse.b;
         emissiveR=record.emissive.r;emissiveG=record.emissive.g;emissiveB=record.emissive.b;
       }else if(materialRole==="glove_body_tint"){
-        // 6vu.1: approved avatar glove look. Lit and textured; the fabric-only dye
-        // (GLOVE_FABRIC_DIFFUSE_PS) takes the linear hand colour, trim/logo/dark stay
-        // authored. Diffuse is a neutral brightness gain, no glow. Dims via opacity.
+        // The custom chunks mask both dye and glow. Stock GLB emission would light the whole shell.
         diffuseR=diffuseG=diffuseB=GLOVE_LIT_GAIN_SRGB;
         emissiveR=emissiveG=emissiveB=0;useLighting=true;emissiveMap=null;
         dye=[Math.pow(rgba[0],2.2),Math.pow(rgba[1],2.2),Math.pow(rgba[2],2.2)];
@@ -743,7 +761,7 @@ export class AeroPlayCanvasRenderer {
       }
       const state={kind:"equipment-glb",assetId,materialRole,sourceMaterial:record.sourceMaterial,diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB,dyeR:dye?.[0]??null,dyeG:dye?.[1]??null,dyeB:dye?.[2]??null,opacity:alpha,blendType:pc.BLEND_NORMAL,depthWrite:true,depthTest:true,useLighting,cull:materialRole==="glove_body_tint"?pc.CULLFACE_NONE:record.cull,diffuseMap:record.diffuseMap,emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};
       if(materialStateIsUnchanged(material,this.materialStates.get(material),state))continue;
-      if(dye&&material instanceof pc.StandardMaterial){installGloveFabricDye(material);material.setParameter("uAeroGloveDye",new Float32Array(dye));}
+      if(dye&&material instanceof pc.StandardMaterial){installGloveDye(material);material.setParameter("uAeroGloveDye",new Float32Array(dye));}
       material.diffuse.set(diffuseR,diffuseG,diffuseB);material.emissive.set(emissiveR,emissiveG,emissiveB);material.opacity=state.opacity;material.blendType=state.blendType;material.depthWrite=state.depthWrite;material.depthTest=state.depthTest;material.useLighting=state.useLighting;material.cull=state.cull;material.diffuseMap=state.diffuseMap;material.emissiveMap=state.emissiveMap;material.opacityMap=state.opacityMap;material.update();
       this.materialStates.set(material,state);
     }

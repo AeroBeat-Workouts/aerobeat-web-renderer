@@ -55,7 +55,7 @@ export function bindGarmentToBase(base,garment){
     points:{...garment.points,joints:joints.slice()}};
 }
 
-/** Bind a rigid prop to the base palette slot of its named joint (weight 1).
+/** Map a fitted prop's skin to the base palette, or give rigid gear one joint.
  * Its vertices are already in the base's rest/mesh space.
  * @param {GhostSurface} base @param {import('./ghost-prop-import.js').GhostProp} prop @returns {GhostBoundProp} */
 export function bindPropToBase(base,prop){
@@ -73,7 +73,7 @@ export function bindPropToBase(base,prop){
 }
 /** Compose an outfit: at most one garment per slot. Budgets are reported, not
  * enforced, because high review meshes legitimately exceed the low tier.
- * Worn props (at most one per joint and mode) ride their joint rigidly.
+ * At most one worn prop per primary joint and mode, including weighted pads.
  * @param {GhostSurface} base @param {GhostSurface[]} garments
  * @param {import('./ghost-prop-import.js').GhostProp[]} [props]
  * @param {string|null} [bodyId] reviewed body identity for an approved budget exception;

@@ -40,6 +40,8 @@ export const gameplayAssets=Object.freeze(definitions.map(([id,role,variant,byte
 export const gameplayAssetIds=Object.freeze(gameplayAssets.map(({id})=>id));
 const byId=new Map(gameplayAssets.map((asset)=>[asset.id,asset]));
 const byRole=new Map(gameplayAssets.map((asset)=>[asset.role,asset]));
+// Set false to dye the fabric instead of the glass. Decals are separate materials.
+export const tintGloveTrim=true;
 const cueMaterialRoles=new Map([
   ["directional-arrow/rounded-outline-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
   ["lane-change-arrow/double-chevron-v1",new Map([["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])],
@@ -49,7 +51,6 @@ const cueMaterialRoles=new Map([
   ["athlete-marker/sphere-v1",new Map([["mat/charcoal","marker_structure_charcoal"],["mat/white","marker_structure_white"],["mat/tint_base","marker_fill"]])],
   // The blade carries the hand colour. The hilt, webbing and labels stay authored.
   ["flow-saber/flow-saber-v1",new Map([["mat/saber_blade","saber_blade_tint"],["mat/saber_hilt","saber_hilt_dark"]])],
-  // Only the lit glove fabric takes the hand colour. Decals stay authored.
   ["boxing-glove/boxing-glove-v1",new Map([["mat/glove_body","glove_body_tint"]])],
   ["knee-pad/segmented-lightwrap-v1",new Map([["mat/glove_match_tint","knee_pad_tint"]])],
   ["knee-strike/grabber-v1",new Map([["mat/left/note_fill","note_fill"],["mat/right/note_fill","note_fill"]])],

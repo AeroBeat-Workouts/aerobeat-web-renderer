@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import * as pc from "playcanvas";
 import { createEquipmentConfigIdentity, equipmentEulerDegreesToQuaternion, gloveObbGeometry, saberCapsuleGeometry } from "@aerobeat/web-contracts/equipment-pose-contracts";
 import { createAeroPlayCanvasRenderer } from "../src/index.js";
+import { tintGloveTrim } from "../src/gameplay-assets.js";
 
 const configIdentity=createEquipmentConfigIdentity({schema:"aerobeat/equipment_config_identity",version:1,algorithm:"sha256",value:"1".repeat(64)});
 const pose=(role,mode,anchor,scale,orientation)=>({role,mode,anchor,scale,orientation,geometryIdentity:mode==="flow"?saberCapsuleGeometry.identity:gloveObbGeometry.identity,configIdentity});
@@ -169,7 +170,7 @@ for(const [assetId,names] of [
   ])assert.equal(renderer.stageGameplayEquipment([invalid],null,true).equipmentCount,0,"strict pose adapter rejects aliases or invalid authority");
 }
 
-// 6vu.1: the glove GLB material is lit and textured; only the fabric takes the hand colour (avatar dyeFabric), dimming still uses opacity.
+// Only cyan glass takes the hand colour and emits light. Dimming still uses opacity.
 {
   const renderer=createAeroPlayCanvasRenderer(),texture={id:7},material=new pc.StandardMaterial();material.name="mat/glove_body";material.diffuseMap=texture;material.emissiveMap=texture;
   const entity=new pc.Entity("glove-glb"),meshInstance={material};entity.findComponents=()=>[{meshInstances:[meshInstance]}];
@@ -177,7 +178,18 @@ for(const [assetId,names] of [
   renderer.applyEquipmentGlbAppearance(entity,"boxing-glove/boxing-glove-v1","#39c96b",1);
   assert.equal(glove.useLighting,true,"glove is lit");assert.equal(glove.diffuseMap,texture,"glove keeps its authored texture");assert.equal(glove.emissiveMap,null,"no texture glow");
   assert.deepEqual([glove.emissive.r,glove.emissive.g,glove.emissive.b],[0,0,0]);assert.ok(glove.diffuse.r===glove.diffuse.g&&glove.diffuse.g===glove.diffuse.b,"diffuse is a neutral gain, not a whole-glove tint");
-  const chunk=glove.shaderChunks.glsl.get("diffusePS");assert.match(chunk,/uAeroGloveDye/);assert.match(chunk,/smoothstep\(\.28, \.55, aeroChroma\)/,"fabric-only chroma mask");assert.match(chunk,/smoothstep\(\.18, \.52, aeroMetal\)/,"metal keeps its colour");assert.match(chunk,/mix\(vec3\(\.045\), vec3\(1\.0\), uAeroGloveDye\)/,"dyeFabric value x mix(.045,1,dye)");
+  const chunk=glove.shaderChunks.glsl.get("diffusePS");
+  assert.match(chunk,/uAeroGloveDye/);
+  if(tintGloveTrim){
+    assert.match(chunk,/min\(base.g, base.b\) - base.r/,"select cyan rather than white");
+    assert.match(chunk,/mix\(base, glass, trim\)/,"leave the shell authored");
+    assert.match(chunk,/aeroTrimGlow = glass \* trim/,"share the trim mask with emission");
+    assert.match(glove.shaderChunks.glsl.get("emissivePS"),/dEmission = aeroTrimGlow/);
+  }else{
+    assert.match(chunk,/smoothstep\(\.28, \.55, aeroChroma\)/,"fabric-only chroma mask");
+    assert.match(chunk,/smoothstep\(\.18, \.52, aeroMetal\)/,"metal keeps its colour");
+    assert.match(chunk,/mix\(vec3\(\.045\), vec3\(1\.0\), uAeroGloveDye\)/,"dyeFabric value x mix(.045,1,dye)");
+  }
   const dye=Array.from(glove.parameters.uAeroGloveDye.data);approx(dye[0],Math.pow(0x39/255,2.2),"linear hand dye r");approx(dye[1],Math.pow(0xc9/255,2.2),"linear hand dye g");approx(dye[2],Math.pow(0x6b/255,2.2),"linear hand dye b");
   renderer.applyEquipmentGlbAppearance(entity,"boxing-glove/boxing-glove-v1","#39c96b",.4);assert.equal(glove.opacity,.4,"dimming through opacity still works");assert.equal(glove.useLighting,true);
 }

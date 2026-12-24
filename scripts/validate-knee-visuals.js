@@ -155,6 +155,8 @@ for(const side of ["left","right"]){
 const star=find(impact,"left","endpoint"),bonk=find(pop,"left","endpoint");
 assert.equal(star.position.z,0);assert.ok(bonk.position.y>star.position.y&&bonk.scale.y<star.scale.y&&bonk.scale.x>star.scale.x);
 assert.ok(find(fall,"left","endpoint").position.y<star.position.y);
+assert.equal(star.kneeTiltXRad,Math.PI/4,"star faces down toward the incoming knee at contact");
+assert.ok(bonk.kneeTiltXRad<star.kneeTiltXRad&&find(fall,"left","endpoint").kneeTiltXRad<bonk.kneeTiltXRad,"the bonk knocks the star face back up");
 for(const o of at(4450,hit,{reducedMotion:true})){
   const initial=impact.find(i=>i.id===o.id);assert.deepEqual(o.position,initial.position);assert.deepEqual(o.scale,initial.scale);
   assert.equal(o.kneeTiltXRad,initial.kneeTiltXRad);assert.equal(o.appearanceColor,initial.appearanceColor);assert.ok(o.alpha<1);

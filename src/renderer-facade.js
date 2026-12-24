@@ -26,6 +26,8 @@ const equipmentRoles=Object.freeze(["left_wrist","right_wrist"]);
 const equipmentModes=Object.freeze(["flow","boxing"]);
 const gameplayCameraModes=Object.freeze(["flow","boxing"]);
 const nativeTargetShadowAssets=new Set(["lane-change-arrow/double-chevron-v1","directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-target/hover-shell-strike-v1"]);
+/** `?xrfov=0..1` on the page URL overrides the VR gameplay fixed foveation level (default 1; debug flag for Quest GPU trials, no UI). @returns {number|null} */
+function foveationRequestedByUrl(){try{const v=new URLSearchParams(globalThis.location?.search??"").get("xrfov");if(v===null||v.trim()==="")return null;const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=1?n:null;}catch{return null;}}
 /** `?shadows=1` on the page URL turns native shadows on (off by default; debug flag, no UI). @returns {boolean} */
 function shadowsRequestedByUrl(){try{return new URLSearchParams(globalThis.location?.search??"").get("shadows")==="1";}catch{return false;}}
 const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1","any-note/outlined-circle-v1"]);
@@ -903,7 +905,7 @@ export class AeroPlayCanvasRenderer {
    * Restored on exit, so flat rendering is unchanged.
    * @param {boolean} on
    */
-  applyXrPerformance(on){const xr=this.app?.xr,light=this.xr?.hosted?null:this.shadowLightEntity?.light;try{if(on&&xr){if(xr.fixedFoveation!==null&&xr.fixedFoveation!==undefined)xr.fixedFoveation=1;const rates=xr.supportedFrameRates;if(rates?.includes(90))xr.updateTargetFrameRate(90);else if(rates?.includes(72))xr.updateTargetFrameRate(72);}}catch{}if(light){if(on){this.xrShadowsWere=light.castShadows;light.castShadows=false;}else if(this.xrShadowsWere!==undefined){light.castShadows=this.xrShadowsWere;this.xrShadowsWere=undefined;}}if(!this.xr?.hosted)this.warmPooledPrograms();}
+  applyXrPerformance(on){const xr=this.app?.xr,light=this.xr?.hosted?null:this.shadowLightEntity?.light;try{if(on&&xr){if(xr.fixedFoveation!==null&&xr.fixedFoveation!==undefined)xr.fixedFoveation=foveationRequestedByUrl()??1;const rates=xr.supportedFrameRates;if(rates?.includes(90))xr.updateTargetFrameRate(90);else if(rates?.includes(72))xr.updateTargetFrameRate(72);}}catch{}if(light){if(on){this.xrShadowsWere=light.castShadows;light.castShadows=false;}else if(this.xrShadowsWere!==undefined){light.castShadows=this.xrShadowsWere;this.xrShadowsWere=undefined;}}if(!this.xr?.hosted)this.warmPooledPrograms();}
   /**
    * Move the VR rig (reference-space metres to presentation world units). Optional `hitPlaneDistanceM` (metres from the
    * body centre to the hit plane along facing, finite >= 0) enables the VR track join onto the theme floor (setXrFloor).

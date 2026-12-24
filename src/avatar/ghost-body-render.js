@@ -166,7 +166,7 @@ export class GhostBodyRender {
     // Garments: one extra draw each, same material/program and the SAME palette
     // uniform; only their own maps/factors are per-instance parameters.
     this.layerInstances=(layered?.layers??[]).map((_,i)=>new pc.MeshInstance(this.meshes[2+i],this.material));
-    // Worn equipment: rigid one-joint skins on the same palette, one draw each.
+    // Rigid gear and weighted knee pads share the same palette, one draw each.
     // glTF alphaMode BLEND props (e.g. a translucent saber blade around an opaque
     // core, indexed opaque-first) use one blended clone of the same program.
     this.blendMaterial=props.some(p=>p.material.alphaMode==='BLEND')?this.material.clone():null;
@@ -221,12 +221,21 @@ export class GhostBodyRender {
   get drawCount(){return 1+(this.instance.mesh===this.meshes[1]?0:this.layerInstances.length);}
   /** Worn-equipment draws for the current mode/style (additional to drawCount). */
   get propDrawCount(){return this.propInstances.filter(i=>i.visible).length;}
-  /** Props show for their mode(s) in the triangle styles; dot particles keep one draw.
-   * With no live mode, only mode-independent props show. */
+  /** Keep equipped triangles visible even on a dot body, in preview and playback. */
   applyPropVisibility(){
     const points=this.instance.mesh===this.meshes[1];
     const mode=this.propMode??this.handMode;
-    (this.layered?.props??[]).forEach((p,i)=>{this.propInstances[i].visible=!points&&(mode?p.modes.includes(mode):p.modes.length===2);});
+    (this.layered?.props??[]).forEach((p,i)=>{
+      const part=this.propInstances[i];
+      part.visible=mode?p.modes.includes(mode):p.modes.length===2;
+      if(points){
+        part.setParameter('uTextured',1);
+        part.setParameter('uParticles',0);
+      }else{
+        part.deleteParameter('uTextured');
+        part.deleteParameter('uParticles');
+      }
+    });
   }
   /** Live gameplay mode for equipment visibility, independent of the authored hand shape.
    * @param {'flow'|'boxing'|null} mode */

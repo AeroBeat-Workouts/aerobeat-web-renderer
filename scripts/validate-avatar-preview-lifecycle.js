@@ -58,6 +58,37 @@ assert.equal(record.renders, hidden, 'Hidden pages never render');
 document.hidden = false;
 assert.equal(redraws, record.renders, 'Every render hands one snapshot to the host');
 
+// Playback must not depend on the editor tick to keep gear on a particle body.
+const { GhostActor, loadGhostOutfit } = await import('../src/avatar/ghost-actor.js');
+for (const style of ['A', 'B']) {
+  const { base, layers, gear } = await loadGhostOutfit({ style, pads: true }, 'boxing');
+  const actor = new GhostActor();
+  actor.setLayeredBody(base, layers, gear);
+  actor.create(record.app, record.app.root);
+  const { body, layered, surface } = actor;
+  for (const side of ['Left', 'Right']) {
+    const pad = layered.props.find(p => p.joint === `${side}Leg`);
+    const bones = new Set();
+    pad.weights.forEach((weight, i) => { if (weight > 0) bones.add(surface.standardRig.names[pad.joints[i]]); });
+    assert.deepEqual(bones, new Set([`${side}UpLeg`, `${side}Leg`]), `${style} ${side} pad follows thigh and shin`);
+  }
+  body.setPropMode('boxing');
+  actor.setStyle('particles');
+  assert.equal(body.propDrawCount, 4, 'Both gloves and pads stay visible on dots');
+  for (const part of body.propInstances) {
+    assert.equal(part.getParameter('uTextured').data, 1);
+    assert.equal(part.getParameter('uParticles').data, 0);
+  }
+  body.setPropMode('flow');
+  assert.deepEqual(layered.props.filter((_, i) => body.propInstances[i].visible).map(p => p.joint).sort(), ['LeftLeg', 'RightLeg']);
+  actor.setStyle('textured');
+  for (const part of body.propInstances) {
+    assert.equal(part.getParameter('uParticles'), undefined);
+    assert.equal(part.getParameter('uTextured'), undefined);
+  }
+  actor.destroy();
+}
+
 // Close releases the app, the context and the canvas; a second close is harmless.
 preview.destroy(); preview.destroy();
 assert.equal(record.destroyed, 1); assert.equal(record.lost.count, 1, 'WEBGL_lose_context runs on close');

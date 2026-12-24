@@ -10,7 +10,7 @@ import { defaultGameplayCameraPose, gameplayCameraPoseArtifactFilename, gameplay
 import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimentConfig } from "./gameplay-visual-experiment-config.js";
 import { PlayCanvasEnvironmentAssetOwner } from "./environment-asset-owner.js";
 import { PlayCanvasGameplayAssetPreloader } from "./gameplay-asset-loader.js";
-import { gameplayAssetMaterialRole } from "./gameplay-assets.js";
+import { gameplayAssetMaterialRole, tintGloveTrim } from "./gameplay-assets.js";
 import { normalizeIconAtlasData } from "./icon-atlas.js";
 import { createTransitionCueTimeline, sampleTransitionCue } from "./transition-cue-model.js";
 import { TransitionSignComponent } from "./transition-sign-component.js";
@@ -111,6 +111,10 @@ function stabilizeShaderVariants(material){
   shaderStableMaterials.add(material);return material;
 }
 const bandVertex=new pc.Vec3();
+/** Approved Flow saber (avatar prop, uniformly fitted to 0.75 reach): handle 41 x 56 mm,
+ *  blade 21 mm across. Same in flat and VR. The halo keeps its old 1.875x blade ratio.
+ *  The scored collider radius is separate and unchanged. */
+const saberModel=Object.freeze({hiltRadius:0.0206,bladeRadius:0.0105,haloRadius:0.0197});
 /** Pooled entities never gain or lose render components after their first staging, so the tree walk runs once.
  * @type {WeakMap<object,any[]>} */
 const renderComponentCache=new WeakMap();
@@ -133,6 +137,76 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
 /** Active theme gameplay colours (m5ix.22): left/right note (hand) colours and the playfield (track glass) colour, uppercase `#RRGGBB`. @typedef {Readonly<{noteColors:Readonly<{left:string,right:string}>,playfieldColor:string}>} AeroGameplayTheme */
 /** Theme-kit floor block used for the VR track join (metres): radius, top height and the track join at bearing 0. @typedef {Readonly<{radius:number,topHeight:number,trackJoin:Readonly<{bearing:number,width:number}>}>} AeroXrFloor */
 /** VR rig: reference-space metres → presentation WU; optional hit-plane distance (m) from the body centre along facing. @typedef {Readonly<{position:Readonly<{x:number,y:number,z:number}>,yawDegrees:number,scale:number,hitPlaneDistanceM?:number}>} AeroXrRig */
+/** Boxing gloves use the approved avatar lighting. Diffuse is a post-dye linear gain:
+ *  0.42 x (ambient ~0.75 + 2 N.L) spans ~0.32-1.16x albedo, matching the avatar's .28-1.15x
+ *  key/fill response under the 0.85 ambient + intensity-2 directional scene light. */
+const GLOVE_LIT_GAIN_SRGB=Math.pow(.42,1/2.2);
+/** VR glove visual scale per (rig.scale / pose.scale); 0.495 gives 1.65x at default calibration (6vu.1, FINDINGS glove-scale). */
+const XR_GLOVE_VISUAL_SCALE=.495;
+// The GLB reuses the base texture for emission. Select cyan by its green + blue
+// excess over red, not just brightness: white shell and dark webbing stay neutral.
+// PlayCanvas evaluates getAlbedo before getEmission, so both share one sample.
+const GLOVE_DIFFUSE_PS=tintGloveTrim?`
+uniform vec3 material_diffuse;
+uniform vec3 uAeroGloveDye;
+vec3 aeroTrimGlow;
+void getAlbedo() {
+	dAlbedo = material_diffuse.rgb;
+	aeroTrimGlow = vec3(0.0);
+	#ifdef STD_DIFFUSE_TEXTURE
+		vec3 base = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, textureBias)).{STD_DIFFUSE_TEXTURE_CHANNEL};
+		float peak = max(base.g, base.b);
+		float cyan = (min(base.g, base.b) - base.r) / max(.01, peak);
+		float trim = smoothstep(.18, .40, cyan);
+		vec3 glass = peak * uAeroGloveDye;
+		dAlbedo *= mix(base, glass, trim);
+		aeroTrimGlow = glass * trim;
+	#endif
+}
+`:`
+uniform vec3 material_diffuse;
+uniform vec3 uAeroGloveDye;
+void getAlbedo() {
+	dAlbedo = material_diffuse.rgb;
+	#ifdef STD_DIFFUSE_TEXTURE
+		vec3 albedoTexture = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, textureBias)).{STD_DIFFUSE_TEXTURE_CHANNEL};
+		float aeroMetal = 0.0;
+		#if defined(LIT_METALNESS) && defined(STD_METALNESS_TEXTURE)
+			aeroMetal = texture2DBias({STD_METALNESS_TEXTURE_NAME}, {STD_METALNESS_TEXTURE_UV}, textureBias).{STD_METALNESS_TEXTURE_CHANNEL};
+		#endif
+		float aeroPeak = max(albedoTexture.r, max(albedoTexture.g, albedoTexture.b));
+		float aeroChroma = (aeroPeak - min(albedoTexture.r, min(albedoTexture.g, albedoTexture.b))) / max(.0001, aeroPeak);
+		float aeroMask = smoothstep(.008, .045, aeroPeak) * (1.0 - smoothstep(.28, .55, aeroChroma)) * (1.0 - smoothstep(.18, .52, aeroMetal));
+		float aeroValue = dot(albedoTexture, vec3(.2126, .7152, .0722));
+		dAlbedo *= mix(albedoTexture, aeroValue * mix(vec3(.045), vec3(1.0), uAeroGloveDye), aeroMask);
+	#endif
+	#ifdef STD_DIFFUSE_VERTEX
+		dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
+	#endif
+}
+`;
+const gloveResourceId="boxing-glove/boxing-glove-v1";
+/** Correct the label, its cutout and its glow together on the instance clone.
+ * PlayCanvas already flips face winding using the node's worldScaleSign.
+ * @param {import('playcanvas').StandardMaterial} material */
+function mirrorDecal(material){
+  // The saber wordmark runs along the grip; its transverse axis is V.
+  const vertical=material.name==="decal/aerobeat";
+  for(const map of ["diffuseMap","opacityMap","emissiveMap"]){
+    if(!material[map])continue;
+    material[`${map}Tiling`].set(vertical?1:-1,vertical?-1:1);
+    material[`${map}Offset`].set(vertical?0:1,vertical?1:0);
+  }
+  material.update();
+}
+/** @param {import('playcanvas').StandardMaterial} material */
+function installGloveDye(material){
+  const chunks=material.shaderChunks.glsl;
+  if(chunks.get("diffusePS")===GLOVE_DIFFUSE_PS)return;
+  chunks.set("diffusePS",GLOVE_DIFFUSE_PS);
+  if(tintGloveTrim)chunks.set("emissivePS","void getEmission() { dEmission = aeroTrimGlow; }");
+  material.shaderChunksVersion=pc.CHUNKAPI_2_8;
+}
 /** Glass emissive as a fraction of its diffuse (the authored mat/blue_glass ratio). */
 const TRACK_GLASS_EMISSIVE_GAIN=.2;
 
@@ -624,13 +698,13 @@ export class AeroPlayCanvasRenderer {
     root.setLocalRotation(pose.orientation.x,pose.orientation.y,pose.orientation.z,pose.orientation.w);
     if(glbEntity){
       glbEntity.enabled=true;this.equipmentUsed?.add(glbEntity);glbEntity.name=`equipment-${role}-model`;
-      glbEntity.setLocalPosition(0,0,0);glbEntity.setLocalScale(this.xr?.presenting?0.5:1,this.xr?.presenting?0.5:1,1);
+      glbEntity.setLocalPosition(0,0,0);glbEntity.setLocalScale(role==="right_wrist"?-1:1,1,1);
       glbEntity.setLocalEulerAngles(0,-90,0);
       this.applyEquipmentGlbAppearance(glbEntity,"flow-saber/flow-saber-v1",color,alpha);
     }else{
       const hilt=entries[1],blade=entries[2];if(!hilt||!blade)return;
-      hilt.enabled=true;this.equipmentUsed?.add(hilt);hilt.name=`equipment-${role}-hilt`;this.applyLocalCylinder(hilt,0.09,0.18,this.xr?.presenting?0.015:0.03);
-      blade.enabled=true;this.equipmentUsed?.add(blade);blade.name=`equipment-${role}-core`;this.applyLocalCylinder(blade,0.465,0.57,this.xr?.presenting?0.012:0.024);
+      hilt.enabled=true;this.equipmentUsed?.add(hilt);hilt.name=`equipment-${role}-hilt`;this.applyLocalCylinder(hilt,0.09,0.18,saberModel.hiltRadius);
+      blade.enabled=true;this.equipmentUsed?.add(blade);blade.name=`equipment-${role}-core`;this.applyLocalCylinder(blade,0.465,0.57,saberModel.bladeRadius);
       this.updateEquipmentMaterial(hilt,"#2a3038",alpha,0.5,"equipment/flow-saber-v1");
       this.updateEquipmentMaterial(blade,color,alpha,1,"equipment/flow-saber-v1-core");
     }
@@ -658,7 +732,7 @@ export class AeroPlayCanvasRenderer {
       for(const component of glow.findComponents("render"))for(const meshInstance of component.meshInstances){meshInstance.material=material;meshInstance.castShadow=false;}
       if(previous&&this.ownedMaterials.delete(previous))previous.destroy();this.ownedMaterials.add(material);this.entityMaterials.set(glow,material);
     }
-    glow.enabled=true;this.equipmentUsed?.add(glow);this.applyLocalCylinder(glow,0.48,0.60,this.xr?.presenting?0.0225:0.045);
+    glow.enabled=true;this.equipmentUsed?.add(glow);this.applyLocalCylinder(glow,0.48,0.60,saberModel.haloRadius);
     const rgba=colorTokenToRgba(color,[1,1,1,1]),material=this.entityMaterials.get(glow);if(!material)return glow;
     material.setParameter("u_haloColor",new Float32Array([rgba[0],rgba[1],rgba[2]]));material.setParameter("u_haloGain",Math.min(1,Math.max(0,alpha))*.42);material.update();
     return glow;
@@ -674,16 +748,11 @@ export class AeroPlayCanvasRenderer {
       const resource=this.gameplayAssetLoader.resourceFor(resourceId);
       if(!resource?.instantiateRenderEntity)return null;
       entity=resource.instantiateRenderEntity({castShadows:true,receiveShadows:false});
-      entity.enabled=false;this.cloneAssetMaterials(entity);entries[0].addChild(entity);entries.push(entity);this.equipmentGlbEntities.set(assetId,entity);
+      entity.enabled=false;this.cloneAssetMaterials(entity,assetId.endsWith(":right_wrist"));entries[0].addChild(entity);entries.push(entity);this.equipmentGlbEntities.set(assetId,entity);
     }
     return entity;
   }
-  /** 0.0.62 L-C (r2lb): apply per-hand appearance to a GLB-backed equipment entity.
-   *   mat/saber_core → per-hand tint (diffuse + emissive = hand color, gain 1.0).
-   *   mat/saber_shell → dark authored color (no per-hand tint; reads as a crisp dark
-   *   blade edge over both Aero and Camera backgrounds).
-   *   Both slots: OPAQUE normal blend, depthWrite ON, depthTest ON, useLighting=false.
-   *   Dimmed (alpha < 1) → opacity = alpha (the saber MUST visibly dim). */
+  /** Tint the blade or masked glove surface, never the grip or labels. */
   applyEquipmentGlbAppearance(entity,assetId,colorToken,alpha){
     let rgba=null;
     for(const record of this.assetMaterials.get(entity)??[]){
@@ -693,7 +762,7 @@ export class AeroPlayCanvasRenderer {
       if(applied?.state&&applied.colorToken===colorToken&&applied.alpha===alpha&&applied.assetId===assetId&&this.materialStates.get(material)===applied.state&&materialMatches(material,applied.state))continue;
       rgba??=colorTokenToRgba(colorToken,[1,1,1,1]);
       const materialRole=gameplayAssetMaterialRole(assetId,record.name);
-      let diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB;
+      let diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB,useLighting=false,emissiveMap=record.emissiveMap,dye=null;
       if(materialRole==="saber_blade_tint"){
         // Per-hand TINTABLE blade: diffuse = emissive = hand color (bright emissive).
         // The blade dims via opacity (alpha).
@@ -704,30 +773,40 @@ export class AeroPlayCanvasRenderer {
         diffuseR=record.diffuse.r;diffuseG=record.diffuse.g;diffuseB=record.diffuse.b;
         emissiveR=record.emissive.r;emissiveG=record.emissive.g;emissiveB=record.emissive.b;
       }else if(materialRole==="glove_body_tint"){
-        // 0.0.62 L-D (5y0q r1): per-hand TINTABLE glove fist. diffuse = hand color,
-        // emissive = 0.4x hand color (matches the primitive glove's emissive gain).
-        // Vertex-color AO (COLOR_0) multiplies in automatically, keeping the baked
-        // crevice depth under the tint. Dims via opacity (alpha) like the saber.
-        diffuseR=rgba[0];diffuseG=rgba[1];diffuseB=rgba[2];
-        emissiveR=rgba[0]*0.4;emissiveG=rgba[1]*0.4;emissiveB=rgba[2]*0.4;
+        // The custom chunks mask both dye and glow. Stock GLB emission would light the whole shell.
+        diffuseR=diffuseG=diffuseB=GLOVE_LIT_GAIN_SRGB;
+        emissiveR=emissiveG=emissiveB=0;useLighting=true;emissiveMap=null;
+        dye=[Math.pow(rgba[0],2.2),Math.pow(rgba[1],2.2),Math.pow(rgba[2],2.2)];
       }else{
         // Unrecognized part: keep authored source appearance.
         diffuseR=record.diffuse.r;diffuseG=record.diffuse.g;diffuseB=record.diffuse.b;
         emissiveR=record.emissive.r;emissiveG=record.emissive.g;emissiveB=record.emissive.b;
       }
-      const state={kind:"equipment-glb",assetId,materialRole,sourceMaterial:record.sourceMaterial,diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB,opacity:alpha,blendType:pc.BLEND_NORMAL,depthWrite:true,depthTest:true,useLighting:false,cull:materialRole==="glove_body_tint"?pc.CULLFACE_NONE:record.cull,diffuseMap:record.diffuseMap,emissiveMap:record.emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};
+      const state={kind:"equipment-glb",assetId,materialRole,sourceMaterial:record.sourceMaterial,diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB,dyeR:dye?.[0]??null,dyeG:dye?.[1]??null,dyeB:dye?.[2]??null,opacity:alpha,blendType:pc.BLEND_NORMAL,depthWrite:true,depthTest:true,useLighting,cull:materialRole==="glove_body_tint"?pc.CULLFACE_NONE:record.cull,diffuseMap:record.diffuseMap,emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};
       const previous=this.materialStates.get(material),inputs={state:previous,colorToken,alpha,assetId};
       record.applied=inputs;
       if(materialStateIsUnchanged(material,previous,state))continue;
       inputs.state=state;
+      if(dye&&material instanceof pc.StandardMaterial){installGloveDye(material);material.setParameter("uAeroGloveDye",new Float32Array(dye));}
       material.diffuse.set(diffuseR,diffuseG,diffuseB);material.emissive.set(emissiveR,emissiveG,emissiveB);material.opacity=state.opacity;material.blendType=state.blendType;material.depthWrite=state.depthWrite;material.depthTest=state.depthTest;material.useLighting=state.useLighting;material.cull=state.cull;material.diffuseMap=state.diffuseMap;material.emissiveMap=state.emissiveMap;material.opacityMap=state.opacityMap;material.update();
       this.materialStates.set(material,state);
     }
   }
-  /** Boxing GLB/fallback share one final wrist pose root; the +Z fist offset and right-hand mirror are child-local only. */
+  /**
+   * Visual-only glove size in immersive VR (6vu.1). At default calibration the glove model is ~0.17 m long in the
+   * headset; a real boxing glove is ~0.28 m. Scale only the ready GLB child so it reads ~0.28 x 0.185 x 0.138 m at
+   * any calibration. Colliders, pose, offset and flat/AR views are unchanged (k=1 outside immersive VR).
+   */
+  xrGloveVisualScale(pose){
+    const rig=this.xrRigState;
+    if(!this.xr?.presenting||this.xr.effectiveMode!=="vr"||!rig||!(rig.scale>0)||!(pose?.scale>0))return 1;
+    const k=XR_GLOVE_VISUAL_SCALE*rig.scale/pose.scale;
+    return Number.isFinite(k)&&k>0?k:1;
+  }
+  /** Keep the wrist pose positive; offset and right-hand reflection are child-local. */
   stageGlove(role,pose,color,alpha){
-    const poolKey=`equipment/boxing-glove-v1:${role}`,loaderMode=this.gameplayAssetLoader.describe().state;
-    const glbEntity=loaderMode==="ready"?this.acquireEquipmentGlbEntity(poolKey,"boxing-glove/boxing-glove-v1"):null;
+    const poolKey=`equipment/boxing-glove-v1:${role}`,loaderMode=this.gameplayAssetLoader.describe().state,resourceId=gloveResourceId;
+    const glbEntity=loaderMode==="ready"?this.acquireEquipmentGlbEntity(poolKey,resourceId):null;
     if(!glbEntity&&loaderMode==="ready")return;
     const entries=glbEntity?(this.equipmentPools.get(poolKey)??[]):this.acquireEquipmentPrimitiveChildren(poolKey,["box","box"]);
     const root=entries[0];if(!root)return;
@@ -735,9 +814,9 @@ export class AeroPlayCanvasRenderer {
     if(glbEntity){
       glbEntity.enabled=true;this.equipmentUsed?.add(glbEntity);glbEntity.name=`equipment-${role}-model`;
       glbEntity.setLocalPosition(0,0,gloveGeometry.offsetZ);
-      // Mirroring is a visual child operation; the pose root always has positive uniform scale.
-      glbEntity.setLocalScale(role==="right_wrist"?-1:1,1,1);glbEntity.setLocalEulerAngles(0,0,0);
-      this.applyEquipmentGlbAppearance(glbEntity,"boxing-glove/boxing-glove-v1",color,alpha);
+      const k=this.xrGloveVisualScale(pose);
+      glbEntity.setLocalScale(role==="right_wrist"?-k:k,k,k);glbEntity.setLocalEulerAngles(0,0,0);
+      this.applyEquipmentGlbAppearance(glbEntity,resourceId,color,alpha);
     }else{
       const body=entries[1],accent=entries[2];if(!body||!accent)return;
       body.enabled=true;this.equipmentUsed?.add(body);body.name=`equipment-${role}-body`;this.applyLocalBox(body,0,0,gloveGeometry.offsetZ,gloveGeometry.x,gloveGeometry.y,gloveGeometry.z,role==="right_wrist");
@@ -1491,11 +1570,11 @@ export class AeroPlayCanvasRenderer {
         await yieldGameplayWarmup();if(!current())return false;
         if(!this.pool.length){const primitive=this.acquirePrimitiveEntity(0);primitive.enabled=false;}
         if(!this.markerPool.length){const marker=this.acquireMarkerEntity(0);if(!marker)throw new Error("Gameplay warmup marker unavailable");marker.enabled=false;this.applyAssetAppearance(marker,"athlete-marker/sphere-v1",this.effectiveHandColor("left"),1,false);}
-        for(const [key,id] of [["flow-saber","flow-saber/flow-saber-v1"],["boxing-glove","boxing-glove/boxing-glove-v1"]]){
+        for(const [key,id,role] of [["flow-saber","flow-saber/flow-saber-v1","left_wrist"],["flow-saber","flow-saber/flow-saber-v1","right_wrist"],["boxing-glove",gloveResourceId,"left_wrist"],["boxing-glove",gloveResourceId,"right_wrist"]]){
           await yieldGameplayWarmup();if(!current())return false;
-          const entity=this.acquireEquipmentGlbEntity(`equipment/${key}-v1:left_wrist`,id);
+          const entity=this.acquireEquipmentGlbEntity(`equipment/${key}-v1:${role}`,id);
           if(!entity)throw new Error(`Gameplay warmup equipment unavailable: ${id}`);
-          if(!entity.enabled)this.applyEquipmentGlbAppearance(entity,id,this.effectiveHandColor("left"),1);
+          if(!entity.enabled)this.applyEquipmentGlbAppearance(entity,id,this.effectiveHandColor(role==="left_wrist"?"left":"right"),1);
         }
         await yieldGameplayWarmup();if(!current())return false;
         if(!this.feedbackPool.length)this.feedbackPool.push(this.createFeedbackGlyph());
@@ -2049,7 +2128,9 @@ export class AeroPlayCanvasRenderer {
       }
     }
   }
-  cloneAssetMaterials(entity){const records=[];for(const component of entity.findComponents?.("render")??[]){for(const meshInstance of component.meshInstances??[]){const source=meshInstance.material,material=stabilizeShaderVariants(source.clone());meshInstance.material=material;records.push({meshInstance,materialUid:++this.materialUidCounter,sourceMaterial:source,material,materialOwned:true,name:String(source.name??""),diffuse:source.diffuse?.clone?.()??new pc.Color(1,1,1),emissive:source.emissive?.clone?.()??new pc.Color(0,0,0),opacity:Number(source.opacity??1),blendType:source.blendType,depthWrite:source.depthWrite!==false,useLighting:source.useLighting,cull:source.cull,diffuseMap:source.diffuseMap,emissiveMap:source.emissiveMap,opacityMap:source.opacityMap,diffuseMapChannel:source.diffuseMapChannel,emissiveMapChannel:source.emissiveMapChannel,opacityMapChannel:source.opacityMapChannel});}}this.assetMaterials.set(entity,records);}
+  cloneAssetMaterials(entity,mirrored=false){const records=[];for(const component of entity.findComponents?.("render")??[]){for(const meshInstance of component.meshInstances??[]){const source=meshInstance.material,material=stabilizeShaderVariants(source.clone());
+      if(mirrored&&source.name?.startsWith("decal/"))mirrorDecal(material);
+      meshInstance.material=material;records.push({meshInstance,materialUid:++this.materialUidCounter,sourceMaterial:source,material,materialOwned:true,name:String(source.name??""),diffuse:source.diffuse?.clone?.()??new pc.Color(1,1,1),emissive:source.emissive?.clone?.()??new pc.Color(0,0,0),opacity:Number(source.opacity??1),blendType:source.blendType,depthWrite:source.depthWrite!==false,useLighting:source.useLighting,cull:source.cull,diffuseMap:source.diffuseMap,emissiveMap:source.emissiveMap,opacityMap:source.opacityMap,diffuseMapChannel:source.diffuseMapChannel,emissiveMapChannel:source.emissiveMapChannel,opacityMapChannel:source.opacityMapChannel});}}this.assetMaterials.set(entity,records);}
   applyAssetAppearance(entity,assetId,colorToken,alpha,forceTint){this.restoreSliceMaterials(entity);const playfieldColor=this.gameplayTheme?.playfieldColor;let rgba=null;for(const record of this.assetMaterials.get(entity)??[]){const material=record.meshInstance.material;if(material!==record.material){if(record.materialOwned)record.material.destroy();record.material=material;record.materialOwned=false;}const applied=record.applied;if(applied?.state&&applied.colorToken===colorToken&&applied.alpha===alpha&&applied.forceTint===forceTint&&applied.playfieldColor===playfieldColor&&applied.assetId===assetId&&this.materialStates.get(material)===applied.state&&materialMatches(material,applied.state))continue;rgba??=colorTokenToRgba(colorToken,[1,1,1,1]);const materialRole=gameplayAssetMaterialRole(assetId,record.name),marker=assetId==="athlete-marker/sphere-v1",tint=materialRole==="note_fill"||materialRole==="marker_fill"||materialRole==="guard_fill"||materialRole==="knee_pad_tint"||forceTint&&assetId.startsWith("wall/");let diffuseR=record.diffuse.r,diffuseG=record.diffuse.g,diffuseB=record.diffuse.b,emissiveR=record.emissive.r,emissiveG=record.emissive.g,emissiveB=record.emissive.b;const playfield=materialRole==="track_glass"?this.gameplayTheme?.playfieldColor:undefined;if(playfield){const glass=colorTokenToRgba(playfield,[1,1,1,1]);diffuseR=glass[0];diffuseG=glass[1];diffuseB=glass[2];emissiveR=glass[0]*TRACK_GLASS_EMISSIVE_GAIN;emissiveG=glass[1]*TRACK_GLASS_EMISSIVE_GAIN;emissiveB=glass[2]*TRACK_GLASS_EMISSIVE_GAIN;}if(marker){if(materialRole==="marker_structure_charcoal"){diffuseR=.025;diffuseG=.032;diffuseB=.045;emissiveR=.025;emissiveG=.032;emissiveB=.045;}else if(materialRole==="marker_structure_white"){diffuseR=.88;diffuseG=.92;diffuseB=.98;emissiveR=.88;emissiveG=.92;emissiveB=.98;}else if(tint){diffuseR=rgba[0];diffuseG=rgba[1];diffuseB=rgba[2];emissiveR=diffuseR;emissiveG=diffuseG;emissiveB=diffuseB;}}else if(tint){diffuseR=rgba[0];diffuseG=rgba[1];diffuseB=rgba[2];emissiveR=rgba[0]*.32;emissiveG=rgba[1]*.32;emissiveB=rgba[2]*.32;}const state={kind:"asset",assetId,materialRole,sourceMaterial:record.sourceMaterial,diffuseR,diffuseG,diffuseB,emissiveR,emissiveG,emissiveB,opacity:record.opacity*alpha*rgba[3],blendType:alpha<1?pc.BLEND_NORMAL:record.blendType,depthWrite:alpha<1?false:record.depthWrite,depthTest:true,useLighting:marker||assetId.startsWith("knee-strike/")?false:record.useLighting,cull:record.cull,diffuseMap:record.diffuseMap,emissiveMap:record.emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};const previous=this.materialStates.get(material),inputs={state:previous,colorToken,alpha,forceTint,playfieldColor,assetId};record.applied=inputs;if(materialStateIsUnchanged(material,previous,state))continue;material.diffuse.set(diffuseR,diffuseG,diffuseB);material.emissive.set(emissiveR,emissiveG,emissiveB);material.opacity=state.opacity;material.blendType=state.blendType;material.depthWrite=state.depthWrite;material.depthTest=state.depthTest;material.useLighting=state.useLighting;material.cull=state.cull;material.diffuseMap=state.diffuseMap;material.emissiveMap=state.emissiveMap;material.opacityMap=state.opacityMap;material.diffuseMapChannel=state.diffuseMapChannel;material.emissiveMapChannel=state.emissiveMapChannel;material.opacityMapChannel=state.opacityMapChannel;material.update();this.materialStates.set(material,state);inputs.state=state;}}
   acquireMarkerEntity(index){if(this.markerPoolMode!=="ready"){this.destroyMarkerPool();this.markerPoolMode="ready";}while(this.markerPool.length<=index){const resource=this.gameplayAssetLoader.resourceFor("athlete-marker/sphere-v1");if(!resource?.instantiateRenderEntity)return null;const entity=resource.instantiateRenderEntity({castShadows:false,receiveShadows:false});this.cloneAssetMaterials(entity);this.gameplayRoot.addChild(entity);this.markerPool.push(entity);}return this.markerPool[index];}
   acquireFallbackMarker(index){if(this.markerPoolMode!=="fallback"){this.destroyMarkerPool();this.markerPoolMode="fallback";}while(this.markerPool.length<=index)this.markerPool.push(this.makeEntity(`fallback-marker-${this.markerPool.length}`,"sphere"));return this.markerPool[index];}

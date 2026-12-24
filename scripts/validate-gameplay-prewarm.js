@@ -81,8 +81,9 @@ async function observe(f,operation,onBoundary=()=>{}){
     assert.ok(samples.some(sample=>sample.acquisitions>0&&sample.acquisitions<11),'real timer must interleave pool acquisition, not just microtasks');
     assert.ok(samples.some(sample=>sample.draws>0&&sample.draws<f.draws.length),'real timer must interleave offscreen draw passes');
     assert.equal(f.renderer.gameplayPoolPrewarmGeneration,1);
-    assert.equal(f.acquisitions.length,15,'nine live, three aftermath, marker and two equipment assets acquired');
-    for(const id of ['track/blue-glass-v1','athlete-marker/sphere-v1','flow-saber/flow-saber-v1','boxing-glove/boxing-glove-v1'])assert.ok(f.acquisitions.includes(id),`${id}: missing native gameplay variant participant`);
+    assert.equal(f.acquisitions.length,17,'nine live, three aftermath, marker and both hands for each equipment model acquired');
+    for(const id of ['flow-saber/flow-saber-v1','boxing-glove/boxing-glove-v1'])assert.equal(f.acquisitions.filter(asset=>asset===id).length,2,`${id}: both UV variants warmed`);
+    for(const id of ['track/blue-glass-v1','athlete-marker/sphere-v1'])assert.ok(f.acquisitions.includes(id),`${id}: missing native gameplay variant participant`);
     assert.ok([...f.renderer.equipmentPoseRoots.values()].every(root=>!root.enabled),'equipment roots remain invisible');
     assert.deepEqual([...f.renderer.feedbackTextures.keys()],['Great','Good','Almost','Miss']);
     for(const entity of f.entities){
@@ -94,7 +95,7 @@ async function observe(f,operation,onBoundary=()=>{}){
     assert.ok(f.draws.some(draw=>draw.feedback),'feedback quad warmed');
     const procedural=f.draws.filter(draw=>draw.submitted.some(mesh=>mesh.node===f.renderer.pool[0])).length;
     assert.equal(procedural,9,'ordinary procedural mesh uses the same nine normal state passes');
-    assert.equal(f.draws.length-procedural,144,'retain every original asset/feedback state pass');
+    assert.equal(f.draws.length-procedural,162,'nine state passes for each of 17 asset instances plus feedback');
     const count=f.draws.length;await f.renderer.prewarmGameplayPools();assert.equal(f.draws.length,count,'same completed generation not warmed again');
     console.log(`PASS pool acquisition/task interleave, ${f.draws.length} isolated passes, idle restoration and generation reuse`);
   }finally{f.cleanup();}

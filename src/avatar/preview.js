@@ -1,6 +1,6 @@
 // @ts-check
 import * as pc from 'playcanvas';
-import { GhostActor } from './ghost-actor.js';
+import { GhostActor, loadGhostOutfit } from './ghost-actor.js';
 
 // Authored clips are 30 fps; keep the menu's 15 fps render budget.
 const IDLE_FRAMES_PER_MS = 0.015;
@@ -26,10 +26,10 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
   cam.addComponent('camera', { projection: pc.PROJECTION_ORTHOGRAPHIC, orthoHeight: 2.18, clearColor: new pc.Color(0,0,0,0), nearClip: 0.01, farClip: 100 });
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let actor = null, frames = null, appearance, generation = 0, angle = 0, start = 0, last = -1, dirty = true, destroyed = false, signature;
-  async function load(path) {
+  async function loadClip(path) {
     const response = await fetch(new URL(`../../assets/avatar/${path}`, import.meta.url));
     if (!response.ok) throw Error(`Avatar ${path}: ${response.status}`);
-    return path.endsWith('.json') ? response.json() : new Uint8Array(await response.arrayBuffer());
+    return response.json();
   }
   async function update(value, mode) {
     if (destroyed) return;
@@ -39,15 +39,9 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
     signature = key;
     const token = ++generation;
     const style = value.style === 'A' ? 'male' : 'female';
-    const art = name => load(`ghost-${style}-${name}.glb`);
-    const garments = ['shirt','shorts'];
-    if (value.shoes) garments.push('shoes');
-    const props = value.helmet ? ['headgear'] : [];
-    for (const side of ['left','right']) {
-      props.push(`${side}-${mode === 'flow' ? 'saber' : 'glove'}`);
-      if (value.pads) props.push(`${side}-pad`);
-    }
-    const [base, layers, gear, clip] = await Promise.all([art(value.helmet ? 'boxing-meshy-001' : 'meshy-001'), Promise.all(garments.map(g => art(`${g}-meshy-001`))), Promise.all(props.map(art)), load(`motion-${style}-${mode}.json`)]);
+    const [{ base, layers, gear, props }, clip] = await Promise.all([
+      loadGhostOutfit(value, mode), loadClip(`motion-${style}-${mode}.json`)
+    ]);
     if (token !== generation) return;
     actor?.destroy(); actor = null;
     const next = new GhostActor();
@@ -91,18 +85,7 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
     for (const part of actor.body.instances) {
       if (part.renderStyle !== topology) part.renderStyle = topology;
     }
-    // Retain stance equipment without applying the point shader to triangles.
-    const body = actor.body, layered = actor.layered;
-    body.propInstances.forEach((part, index) => {
-      if (style === 'particles') {
-        part.visible = layered.props[index].modes.includes(actor.mode);
-        part.setParameter('uTextured', 1);
-        part.setParameter('uParticles', 0);
-      } else {
-        part.deleteParameter('uTextured');
-        part.deleteParameter('uParticles');
-      }
-    });
+    const body = actor.body;
     const rgb = appearance.color.slice(1).match(/../g).map(v => parseInt(v,16)/255);
     for (const part of body.instances) part.setParameter('uAvatarRgb', rgb);
     cam.setPosition(center.x+10*Math.sin(angle), center.y, center.z-10*Math.cos(angle)); cam.lookAt(center);

@@ -20,22 +20,31 @@ const kneeAssets=[
  {id:"knee-strike/target-v1",role:"knee-endpoint",name:"target",bytes:174444,sha256:"64f7b7e069b590a6b472e409e8ad41371ff335d4039f18b55131e009b392efcd",nodes:7,meshes:4},
  {id:"knee-strike/trail-v1",role:"knee-trail",name:"trail",bytes:25740,sha256:"5649696805a7a86e35f4ebaeea6a8787961aab237c7239022556ba1a00cd2fa8",nodes:45,meshes:2}
 ];
-const equipmentRoles=["boxing-glove","flow-saber"];
+const equipment=[
+ {role:"boxing-glove",name:"boxing-glove-v1",bytes:1274912,sha256:"465ce5e421bbc587f8377c1404255fa35c3cbb501a60c8ddeaa684a9649745e2",
+  materials:{"mat/glove_body":"glove_body_tint","decal/knuckle":null,"decal/cuff":null}},
+ {role:"flow-saber",name:"flow-saber-v1",bytes:1145700,sha256:"812a2b845059b346024b9be782a5098acf3b19c48984b3c5878599c04d2446c9",
+  materials:{"mat/saber_hilt":"saber_hilt_dark","mat/saber_blade":"saber_blade_tint","mat/saber_webbing":null,"decal/aerobeat":null,"decal/pulse":null}},
+ {role:"knee-pad",name:"segmented-lightwrap-v1",bytes:2784224,sha256:"46021c60e164a5212b933982b6fa5d65afd6de9d57f7648eefe6ac3227787cf1",
+  materials:{"pad/pearl-knit":null,"decal/pulse":null}}
+];
 const releaseGlbs=releaseInventory.payload.filter(({path})=>path.endsWith(".glb"));
 assert.equal(releaseGlbs.length,11);
 assert.equal(createHash("sha256").update(await readFile(path.join(releaseRoot,"inventory.v1.json"))).digest("hex"),gameplayAssetInventorySha256);
 const legacyAssets=gameplayAssets.filter(({packagePath})=>!packagePath);
-assert.equal(legacyAssets.length,9);
-assert.deepEqual(legacyAssets.map(({path,bytes,sha256})=>({path,bytes,sha256})),releaseGlbs.filter(({path})=>!equipmentRoles.some(role=>path===`${role}/${role}-v1.glb`)));
-for(const role of equipmentRoles){
+assert.equal(legacyAssets.length,8);
+assert.deepEqual(legacyAssets.map(({path,bytes,sha256})=>({path,bytes,sha256})),releaseGlbs.filter(({path})=>!equipment.some(({role,name})=>path===`${role}/${name}.glb`)));
+for(const {role,name,bytes:expectedBytes,sha256} of equipment){
  const asset=gameplayAssetForRole(role),packagePath=`assets/gameplay/approved/${role}.glb`;
- assert.equal(asset.id,`${role}/${role}-v1`);assert.equal(gameplayAssetSet.roles[role],`${role}-v1`);
+ assert.equal(asset.id,`${role}/${name}`);assert.equal(gameplayAssetSet.roles[role],name);
+ assert.equal(asset.bytes,expectedBytes);assert.equal(asset.sha256,sha256);
  assert.equal(asset.packagePath,packagePath);assert.equal(resolveGameplayAssetUrl(asset.id),pathToFileURL(path.join(root,packagePath)).href);
  const original=releaseGlbs.find(({path})=>path===`${asset.id}.glb`);
  const bytes=await readFile(path.join(releaseRoot,original.path));
  assert.equal(bytes.byteLength,original.bytes);assert.equal(createHash("sha256").update(bytes).digest("hex"),original.sha256);
  assert.notEqual(asset.sha256,original.sha256);
 }
+assert.throws(()=>gameplayAssetForRole("boxing-glove-right"),/Unknown gameplay asset role/);
 // a21gi: lane-change ">>" final note and its follow-through orb ship beside 0.0.13, tinted like notes.
 for(const [id,role,name,bytes,sha256] of [["lane-change-arrow/double-chevron-v1","lane-change-arrow","double-chevron-v1",198812,"332d89e2bb1c3ed4635a674befe884aebd6fd9f2ec42e0c4f735580cb997aedf"],["lane-change-orb/outlined-orb-v1","lane-change-orb","outlined-orb-v1",13512,"f1191cb09df83db48e14bd4944cf224349fd34863fafba334dfa4cb9c3eae334"]]){const asset=gameplayAssetForRole(role);assert.equal(asset.id,id);assert.equal(asset.bytes,bytes);assert.equal(asset.sha256,sha256);assert.equal(asset.packagePath,`assets/lane-change/v1/${name}.glb`);for(const [material,materialRole] of [["mat/charcoal","outline_charcoal"],["mat/white","outline_white"],["mat/tint_base","note_fill"]])assert.equal(gameplayAssetMaterialRole(id,material),materialRole);}
 for(const expected of kneeAssets){const asset=gameplayAssetForRole(expected.role);assert.equal(asset.id,expected.id);assert.equal(asset.bytes,expected.bytes);assert.equal(asset.sha256,expected.sha256);assert.equal(asset.packagePath,`assets/knee-strike/dcad70e4/${expected.name}.glb`);assert.equal(gameplayAssetSet.roles[expected.role],`${expected.name}-v1`);}
@@ -57,10 +66,16 @@ const makeHarness=(options={})=>{const assets={added:[],removed:[],add(asset){th
 {
  const a=makeHarness(),b=makeHarness();await Promise.all([a.loader.preload(a.app),b.loader.preload(b.app)]);a.loader.handleContextLost();assert.equal(a.loader.describe().state,"fallback");assert.equal(a.assets.removed.length,16);assert.equal(b.loader.describe().state,"ready");assert.equal(b.assets.removed.length,0);await a.loader.preload(a.app);assert.equal(a.loader.describe().state,"ready");assert.equal(a.loader.describe().generation,3);
 }
-assert.equal(gameplayAssetForRole("knee-target").sha256,"ab9237a84cb01a4965a0aa7b929c4300652548b043655ec2998b9772e0c6fbb6");assert.equal(gameplayAssetForRole("knee-pad").sha256,"2dc4a861acb672d177654123bcb06a9b7155ac5a9cedc4fe860fa24e644a1326");
+assert.equal(gameplayAssetForRole("knee-target").sha256,"ab9237a84cb01a4965a0aa7b929c4300652548b043655ec2998b9772e0c6fbb6");
+assert.equal(releaseGlbs.find(({path})=>path==="knee-pad/segmented-lightwrap-v1.glb").sha256,"2dc4a861acb672d177654123bcb06a9b7155ac5a9cedc4fe860fa24e644a1326");
 for(const asset of gameplayAssets){
  const bytes=await readFile(fileURLToPath(resolveGameplayAssetUrl(asset.id,baseUrl))),jsonLength=bytes.readUInt32LE(12),gltf=JSON.parse(bytes.subarray(20,20+jsonLength).toString("utf8")),explicitNormals=["athlete-marker","directional-arrow","any-note","guard","wall","flow-saber","boxing-glove","knee-pad","knee-target","knee-grabber","knee-endpoint","knee-trail","lane-change-arrow","lane-change-orb"].includes(asset.role);
  assert.equal(bytes.byteLength,asset.bytes);assert.equal(createHash("sha256").update(bytes).digest("hex"),asset.sha256);
+ const shared=equipment.find(({role})=>role===asset.role);
+ if(shared){
+  assert.deepEqual(gltf.materials.map(({name})=>name),Object.keys(shared.materials));
+  for(const [name,role] of Object.entries(shared.materials))assert.equal(gameplayAssetMaterialRole(asset.id,name),role,`${asset.id}: ${name}`);
+ }
  const knee=kneeAssets.find(({id})=>id===asset.id);
  if(knee){
   assert.equal(gltf.nodes.length,knee.nodes);assert.equal(gltf.meshes.length,knee.meshes);assert.equal(gltf.nodes[0].name,`knee-review/${knee.name}`);

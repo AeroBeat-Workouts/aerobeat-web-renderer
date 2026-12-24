@@ -41,6 +41,32 @@ export function normalizeGhostFrame(value){
   return Object.freeze({...(frame.rig?{rig:Object.freeze({...frame.rig})}:{}),...(frame.stance?{stance:frame.stance}:{}),mode:frame.mode,head:Object.freeze({...frame.head,...(frame.head.orientation?{orientation:Object.freeze({...frame.head.orientation})}:{})}),opacity:frame.opacity,equipmentPoses:Object.freeze(frame.equipmentPoses.map(p=>Object.freeze({...p,anchor:Object.freeze({...p.anchor}),orientation:Object.freeze({...p.orientation}),configIdentity:Object.freeze({...p.configIdentity})})))});
 }
 
+/** Load fitted gear without loading an editor clip. The pad GLBs include each
+ * body's bind pose and thigh/shin weights; they are not rigid wrist props.
+ * @param {{style:string, helmet?:boolean, shoes?:boolean, pads?:boolean}} appearance
+ * @param {'flow'|'boxing'} mode */
+export async function loadGhostOutfit(appearance,mode){
+  const style=appearance.style==='A'?'male':'female';
+  const art=async name=>{
+    const path=`ghost-${style}-${name}.glb`;
+    const response=await fetch(new URL(`../../assets/avatar/${path}`,import.meta.url));
+    if(!response.ok)throw Error(`Avatar ${path}: ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  const garments=['shirt','shorts'];
+  if(appearance.shoes)garments.push('shoes');
+  const props=appearance.helmet?['headgear']:[];
+  for(const side of ['left','right']){
+    props.push(`${side}-${mode==='flow'?'saber':'glove'}`);
+    if(appearance.pads)props.push(`${side}-pad`);
+  }
+  const [base,layers,gear]=await Promise.all([
+    art(appearance.helmet?'boxing-meshy-001':'meshy-001'),
+    Promise.all(garments.map(g=>art(`${g}-meshy-001`))),Promise.all(props.map(art))
+  ]);
+  return {base,layers,gear,props};
+}
+
 /** One render-only actor. All dimensions are presentation/judge WU, not metres.
  * One shared skinned body draw plus retained held tools; no maps, shadows or postprocessing.
  * Head and hands alone are supplied motion. Torso/feet/elbows are cosmetic inference.
@@ -221,8 +247,8 @@ export class GhostActor {
   /** Private comparison only; never changes recorded motion or equipment. @param {'shader'|'particles'|'mesh'|'textured'} style */
   setStyle(style){if(!["shader","particles","mesh","textured"].includes(style))throw new TypeError("ghost_style_invalid");this.style=style;this.body?.setStyle(style);}
   /** Private layered outfit: textured standard-v1 base plus up to three garment
-   * GLBs bound by joint name onto its skeleton, plus optional rigid worn
-   * equipment (`aerobeatProp`) riding Hand/Head/Leg joints. Parsing completes
+   * GLBs bound by joint name onto its skeleton, plus optional rigid gear
+   * and weighted knee pads (`aerobeatProp`). Parsing completes
    * before the actor changes; null restores the default generated body.
    * @param {ArrayBuffer|Uint8Array|null} baseBytes @param {(ArrayBuffer|Uint8Array)[]} [garmentBytes] @param {(ArrayBuffer|Uint8Array)[]} [propBytes] */
   setLayeredBody(baseBytes,garmentBytes=[],propBytes=[]){

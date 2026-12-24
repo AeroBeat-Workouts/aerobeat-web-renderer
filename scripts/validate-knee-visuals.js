@@ -73,7 +73,7 @@ for(const endpointSide of ["left","right","left","right","right","left"]){
   const stars=parts.filter(o=>o.assetId==="knee-strike/target-v1");
   assert.equal(stars.length,1);assert.equal(stars[0].kneeHand,endpointSide);
   assert.deepEqual(stars[0].position,{x:endpointSide==="left"?-.5:.5,y:0,z:timestampToWorldZ(4000,3500)});
-  assert.equal(stars[0].kneeTiltXRad,-Math.PI/4);
+  assert.equal(stars[0].kneeTiltXRad,Math.PI/4);
 }
 for(const presentation of ["flow","boxing_collider"]){
   for(const skyMode of ["off","prelude"]){
@@ -251,8 +251,9 @@ for(const [asset,part] of [["grabber","cue"],["target","endpoint"]]){
     const face=native.findByName(`${side}/${asset==="target"?"starburst":"ring"}`);
     const normal=face.getWorldTransform().transformVector(new Vec3(0,0,1)).normalize();
     assert.ok(Math.abs(normal.x)<1e-6);assert.ok(Math.abs(normal.y+Math.sin(tilt))<1e-6);
-    assert.ok(Math.abs(normal.z-Math.cos(tilt))<1e-6,"star face tips UP and toward athlete +Z");
+    assert.ok(Math.abs(normal.z-Math.cos(tilt))<1e-6,"star face tips toward athlete +Z by the tilt");
     if(asset==="target"){
+      if(parts===held)assert.ok(normal.y<-.7&&normal.z>.7,"star faces down and toward the athlete, where the rising knee comes from");
       assert.equal(json.nodes.find(n=>n.name===`${side}/starburst`).extras.points,12);
       assert.ok(Math.abs(face.getLocalRotation().z-Math.sin(Math.PI/8))<1e-7,"authored in-plane45° remains separate");
     }

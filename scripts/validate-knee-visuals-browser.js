@@ -100,15 +100,17 @@ try{
       assert.deepEqual(counts,expected,label);assert.equal(actors.length,counts.reduce((a,b)=>a+b,0),label);
       assert.ok(actors.every(a=>a.depthTest),`${label}: normal depth testing`);
       if(name.startsWith("ghost"))assert.deepEqual(hazards.sort(),["bomb/urchin-v1","wall/red-glass-v1"],label);
-      if(name!=="expired")assert.ok(changed>100,`${label}: only ${changed} changed framebuffer pixels`);
+      if(name!=="expired"&&name!=="cancelled")assert.ok(changed>100,`${label}: only ${changed} changed framebuffer pixels`);
       return (asset,side="left")=>actors.find(a=>a.asset===asset&&a.side===side);
     }
-    const ready=await check("ready",3000,[2,1,0]);
+    const ready=await check("ready",3000,[2,1,1]);
     assert.equal(ready("grabber").y,2);assert.equal(ready("grabber","right").z,0);
     const descent=await check("descent",3700,[2,1,1]);
     assert.equal(descent("grabber").y,1.25);assert.deepEqual(descent("grabber").rgb,[255,0,0]);
     assert.ok(descent("target").z<0&&Math.abs(descent("target").tilt-45)<.001);
-    for(const name of ["failed","cancelled","miss"]){
+    // A cancelled strike is removed outright (1f569e8); failed and missed strikes keep passing.
+    await check("cancelled",3900,[0,0,0]);
+    for(const name of ["failed","miss"]){
       const miss=await check(name,name==="miss"?4100:3900,[2,1,1]);
       assert.deepEqual(miss("grabber").rgb,[255,0,0]);assert.equal(miss("target").sy,descent("target").sy);
     }
@@ -119,6 +121,7 @@ try{
       assert.ok(fall("grabber",side).y<impact("grabber",side).y&&fall("grabber",side).opacity<impact("grabber",side).opacity);
     }
     assert.equal(impact("target").z,0);assert.ok(pop("target").y>0&&pop("target").sy<impact("target").sy);
+    assert.ok(Math.abs(impact("target").tilt-45)<.001&&pop("target").tilt<impact("target").tilt,"star faces down at contact; the bonk knocks it back up");
     assert.ok(fall("target").y<0);await check("expired",4550,[0,0,0]);
     await check("ghost",3700,[0,0,0]);await check("ghostHit",4025,[0,0,0]);
     const rewind=await check("rewind",3700,[2,1,1]);

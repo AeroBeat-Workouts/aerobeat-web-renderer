@@ -37,6 +37,7 @@ void main(){
  gl_FragColor=vec4(color,cover*uAlpha);
 }`;
 const INK_STATE=/** @type {const} */(['lineJoin','lineCap','strokeStyle','fillStyle','lineWidth','font','textAlign','textBaseline']);
+/** The gameplay theme's note and equipment colours. @typedef {Readonly<{left:string,right:string}>} HandColors */
 /** @typedef {[number,number,number,number,number,number]} Affine Canvas order a,b,c,d,e,f. */
 /** @param {Affine} m @param {Affine} n @returns {Affine} */
 const multiply=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
@@ -45,8 +46,9 @@ const invert=(m)=>{const d=m[0]*m[3]-m[1]*m[2];return[m[3]/d,-m[1]/d,-m[2]/d,m[0
 
 /** Run the shared art without rasterizing: its draw calls, grouped by transform, are the sign's rigid parts in draw
  * order. `key` names a part across phases, so a part keeps its picture when its pose or draw order changes.
- * @param {CanvasRenderingContext2D} measure @param {string} kind @param {number} phase @param {'aqua'|'winter'|'newyear'} theme @param {number} boxingMs */
-export function transitionSignParts(measure,kind,phase,theme,boxingMs){
+ * @param {CanvasRenderingContext2D} measure @param {string} kind @param {number} phase @param {'aqua'|'winter'|'newyear'} theme @param {number} boxingMs
+ * @param {HandColors|null} [hands] */
+export function transitionSignParts(measure,kind,phase,theme,boxingMs,hands=null){
  /** @type {Affine} */let matrix=[128,0,0,-128,INK_SIZE/2,INK_SIZE/2];
  /** @type {{matrix:Affine,state:Record<string,unknown>}[]} */const stack=[];
  /** @type {{matrix:Affine,key:string,ops:{name:'fill'|'stroke'|'fillText'|'strokeText',args:unknown[],state:Record<string,unknown>}[]}[]} */const parts=[];
@@ -68,7 +70,7 @@ export function transitionSignParts(measure,kind,phase,theme,boxingMs){
   measureText(/** @type {string} */text){measure.font=recorder.font;return measure.measureText(text);},
   fill(/** @type {unknown[]} */...args){draw('fill',args);},stroke(/** @type {unknown[]} */...args){draw('stroke',args);},
   fillText(/** @type {unknown[]} */...args){draw('fillText',args);},strokeText(/** @type {unknown[]} */...args){draw('strokeText',args);}};
- paintTransitionSign(/** @type {CanvasRenderingContext2D} */(/** @type {unknown} */(recorder)),kind,phase,theme,boxingMs);
+ paintTransitionSign(/** @type {CanvasRenderingContext2D} */(/** @type {unknown} */(recorder)),kind,phase,theme,boxingMs,true,0,'',hands);
  return parts;
 }
 
@@ -79,12 +81,12 @@ function drawPart(context,part,x,y){
 }
 
 /** Measure every part at phase 0 (its largest size), pack their boxes and paint them into one atlas canvas.
- * @param {string} kind @param {'aqua'|'winter'|'newyear'} theme @param {number} boxingMs */
-function paintAtlas(kind,theme,boxingMs){
+ * @param {string} kind @param {'aqua'|'winter'|'newyear'} theme @param {number} boxingMs @param {HandColors|null} hands */
+function paintAtlas(kind,theme,boxingMs,hands){
  // A read-back canvas only measures; the atlas itself is painted on a default canvas, rasterized as before.
  const scratch=document.createElement('canvas');scratch.width=scratch.height=INK_SIZE;
  const context=scratch.getContext('2d',{willReadFrequently:true});if(!context)throw new Error('Transition sign Canvas2D unavailable');
- const crops=transitionSignParts(context,kind,0,theme,boxingMs).map(part=>{
+ const crops=transitionSignParts(context,kind,0,theme,boxingMs,hands).map(part=>{
   context.setTransform(1,0,0,1,0,0);context.clearRect(0,0,INK_SIZE,INK_SIZE);drawPart(context,part,0,0);
   const {data}=context.getImageData(0,0,INK_SIZE,INK_SIZE);
   let left=INK_SIZE,top=INK_SIZE,right=0,bottom=0;
@@ -137,7 +139,15 @@ export class TransitionSignComponent{
   this.frame=new pc.Entity('aero-transition-sign-frame',app);this.root.addChild(this.frame);
   this.lastSignMs=-Infinity;
   /** @type {{texture:pc.Texture,panel:ReturnType<typeof createVideoPanel>|null,frame:number,aspect:number,layout:ReturnType<typeof videoPanelLayout>,media:HTMLVideoElement|null,presented:number,callback:number|null}|null} */this.video=null;
-  /** @type {pc.Mesh|null} */this.mesh=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
+  /** @type {pc.Mesh|null} */this.mesh=null;/** @type {HandColors|null} */this.hands=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
+ }
+ /** Colour the sabers and gloves like the notes; null keeps the sign palette. Parts are told apart by colour, so
+  * equal hands also keep it. @param {HandColors|null} hands */
+ setHandColors(hands){
+  const next=hands&&hands.left!==hands.right?hands:null;
+  if(this.hands?.left===next?.left&&this.hands?.right===next?.right)return;
+  this.hands=next;this.drawnKey='';
+  for(const [key,atlas] of this.atlases)if(key.endsWith('/flow')||key.endsWith('/boxing')){atlas.texture.destroy();this.atlases.delete(key);}
  }
  /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
   * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null,destinationLane?:SignLane|null,countdown?:{label:string,progress:number}|null,video?:HTMLVideoElement|null}|null} [xrPlacement] */
@@ -176,7 +186,7 @@ export class TransitionSignComponent{
    this.poseInk(this.texture,[INK_SIZE,INK_SIZE],[{matrix:[1,0,0,1,0,0],rect:[0,0,INK_SIZE,INK_SIZE]}]);
   }else{
    const atlas=this.atlas(timeline,sample.cue.kind);
-   this.poseInk(atlas.texture,atlas.size,transitionSignParts(this.context,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing).map(part=>{
+   this.poseInk(atlas.texture,atlas.size,transitionSignParts(this.context,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing,this.hands).map(part=>{
     const crop=atlas.parts.get(part.key);if(!crop)throw new Error(`Transition sign part unknown: ${part.key}`);
     // Ink pixel -> the pixel painted at phase 0 -> its place in the atlas.
     const matrix=multiply(crop.matrix,invert(part.matrix));matrix[4]+=crop.x-crop.left;matrix[5]+=crop.y-crop.top;
@@ -236,7 +246,7 @@ export class TransitionSignComponent{
   const key=`${timeline.theme}/${kind}`;let atlas=this.atlases.get(key);
   if(atlas)return atlas;
   // Phase 0 does not depend on the boxing duration, so one atlas serves every timeline.
-  const {canvas,parts}=paintAtlas(kind,timeline.theme,timeline.durations.boxing),texture=this.inkTexture(`aero-transition-sign-${key}`,canvas.width,canvas.height);
+  const {canvas,parts}=paintAtlas(kind,timeline.theme,timeline.durations.boxing,this.hands),texture=this.inkTexture(`aero-transition-sign-${key}`,canvas.width,canvas.height);
   texture.setSource(canvas);
   atlas={theme:timeline.theme,texture,size:[canvas.width,canvas.height],parts};this.atlases.set(key,atlas);this.drawnKey='';
   return atlas;

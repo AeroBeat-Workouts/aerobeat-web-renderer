@@ -149,8 +149,10 @@ const XR_GLOVE_VISUAL_SCALE=xrGloveMetresPerModelUnit();
 export function xrGloveMetresPerModelUnit(){let k=1.65;try{const v=Number(new URLSearchParams(globalThis.location?.search??"").get("gloveScale"));if(v>=1&&v<=2.5)k=v;}catch{}return .3*k;}
 /** Controller grip -> glove (223). WebXR gripSpace: -Z runs along the handle toward the thumb, +X/-X out of the back of the
  *  right/left hand, +Y back along the arm. The glove model has its knuckles at -Z and the back of the hand at +Y, so knuckles
- *  go to grip -Y (the punch) and the back of the hand to the hand's back. Right uses the mirrored model (local X scale -1). */
-const XR_GRIP_TO_GLOVE=Object.freeze({left:Object.freeze([-.5,.5,.5,.5]),right:Object.freeze([-.5,-.5,-.5,.5])});
+ *  go along the forearm: grip -Y tilted 30 deg toward grip -Z (a fist holds the Touch handle ~30 deg forward of the arm;
+ *  assembly scripts/vr-boxing-kinematics.js gripOrientation). The back of the glove follows the back of the hand.
+ *  = axisAngle(grip X, +30 deg) x {left [-.5,.5,.5,.5], right [-.5,-.5,-.5,.5]}. Right uses the mirrored model (local X scale -1). */
+const XR_GRIP_TO_GLOVE=Object.freeze({left:Object.freeze([-.35355339,.35355339,.61237244,.61237244]),right:Object.freeze([-.35355339,-.35355339,-.61237244,.61237244])});
 /** Glove-model point (Y, Z) that sits on the grip origin, the centroid of the curled fingers: inside the fist, behind the knuckles. */
 const XR_GLOVE_FIST_CENTRE=Object.freeze({y:-.01,z:-.05});
 /** Assembly anchor offset along grip -Z (src/xr-equipment-source.js xrGloveForwardOffsetM); undone visually for controllers. */

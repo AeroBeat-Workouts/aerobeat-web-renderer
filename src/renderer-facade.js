@@ -858,7 +858,9 @@ export class AeroPlayCanvasRenderer {
         // Fist around the Touch grip: rotate grip axes to glove axes and put the fist centre on the grip origin
         // (assembly anchors held controllers on the grip itself, no knuckle offset).
         const q=XR_GRIP_TO_GLOVE[right?"right":"left"],c=XR_GLOVE_FIST_CENTRE;
-        glbEntity.setLocalRotation(q[0],q[1],q[2],q[3]);glbEntity.setLocalPosition((right?-1:1)*k*c.y,-k*c.z,0);
+        // The fist centre (model Y/Z, X 0) lands on the anchor: position = -(rotation x scaled centre).
+        const centre=new pc.Quat(q[0],q[1],q[2],q[3]).transformVector(new pc.Vec3(0,k*c.y,k*c.z),new pc.Vec3());
+        glbEntity.setLocalRotation(q[0],q[1],q[2],q[3]);glbEntity.setLocalPosition(-centre.x,-centre.y,-centre.z);
       }else{glbEntity.setLocalPosition(0,0,gloveGeometry.offsetZ);glbEntity.setLocalEulerAngles(0,0,0);}
       this.applyEquipmentGlbAppearance(glbEntity,resourceId,color,alpha);
     }else{

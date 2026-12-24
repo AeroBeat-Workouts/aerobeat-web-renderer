@@ -81,11 +81,16 @@ for(const scale of[1,2]){
 
 {
   const renderer=isolatedRenderer("ready");
-  renderer.stageGameplayEquipment([pose("left_wrist","flow",{x:1.5,y:1,z:.45},1,identity)],null,true);
-  const [root,model,glow]=renderer.equipmentPools.get("equipment/flow-saber-v1:left_wrist");
-  assert.equal(model.parent,root);assert.equal(glow.parent,root,"GLB and shared glow must inherit the same root");
-  const axis=model.getLocalRotation().transformVector(new pc.Vec3(0,0,-1));
-  approx(axis.x,1,"shipped GLB local -Z is corrected to pose-local +X");approx(axis.y,0,"GLB axis correction y");approx(axis.z,0,"GLB axis correction z");
+  const roles=["left_wrist","right_wrist"];
+  renderer.stageGameplayEquipment(roles.map(role=>pose(role,"flow",{x:1.5,y:1,z:.45},1,identity)),null,true);
+  for(const role of roles){
+    const [root,model,glow]=renderer.equipmentPools.get(`equipment/flow-saber-v1:${role}`);
+    assert.equal(model.parent,root);assert.equal(glow.parent,root,"GLB and shared glow must inherit the same root");
+    approxVec(vec(root.getLocalScale()),[1,1,1],"positive saber root");
+    approxVec(vec(model.getLocalScale()),[role==="right_wrist"?-1:1,1,1],"saber reflection is child-local");
+    const tip=model.getLocalTransform().transformPoint(new pc.Vec3(0,0,-.75));
+    approxVec(vec(tip),[.75,0,0],"X reflection preserves corrected saber reach");
+  }
 }
 
 {
@@ -98,9 +103,47 @@ for(const scale of[1,2]){
   const left=renderer.equipmentPools.get("equipment/boxing-glove-v1:left_wrist"),right=renderer.equipmentPools.get("equipment/boxing-glove-v1:right_wrist");
   approxVec(vec(left[0].getLocalScale()),[.75,.75,.75],"left boxing scale");approxVec(vec(right[0].getLocalScale()),[.75,.75,.75],"right boxing scale");
   assert.ok(left[0].getLocalScale().x>0&&right[0].getLocalScale().x>0,"pose roots never mirror with negative scale");
-  approxVec(vec(left[1].getLocalScale()),[1,1,1],"left glove child scale");approxVec(vec(right[1].getLocalScale()),[1,1,1],"right glove uses the real right GLB at positive scale, never a mirrored left glove");
-  assert.deepEqual(requested,["boxing-glove/boxing-glove-v1","boxing-glove-right/boxing-glove-right-v1"],"each hand instantiates its own glove asset");
+  approxVec(vec(left[1].getLocalScale()),[1,1,1],"left glove child scale");approxVec(vec(right[1].getLocalScale()),[-1,1,1],"only the right glove child reflects across X");
+  assert.deepEqual(requested,["boxing-glove/boxing-glove-v1","boxing-glove/boxing-glove-v1"],"both hands instantiate the same glove asset");
+  approxVec(vec(right[1].getLocalPosition()),[0,0,.05],"mirrored glove retains the wrist offset");
   approxVec(vec(left[1].getLocalPosition()),[0,0,.05],"glove child offset");
+}
+
+// Exercise the real material clone and appearance paths with a shared texture source.
+for(const [assetId,names] of [
+  ["boxing-glove/boxing-glove-v1",["mat/glove_body","decal/knuckle","decal/cuff"]],
+  ["flow-saber/flow-saber-v1",["mat/saber_blade","mat/saber_hilt","mat/saber_webbing","decal/pulse","decal/aerobeat"]],
+  ["knee-pad/segmented-lightwrap-v1",["pad/pearl-knit","decal/pulse"]]
+]){
+  const renderer=createAeroPlayCanvasRenderer(),maps=["diffuseMap","opacityMap","emissiveMap"];
+  const sources=names.map(name=>{const material=new pc.StandardMaterial();material.name=name;for(const map of maps)material[map]={};return material;});
+  for(const reflected of [false,true]){
+    const meshInstances=sources.map(material=>({material})),entity={findComponents:()=>[{meshInstances}]};
+    renderer.cloneAssetMaterials(entity,reflected);
+    for(const color of ["#0000ff","#00ff00"]){
+      if(assetId.startsWith("knee-pad/"))renderer.applyAssetAppearance(entity,assetId,color,1,false);
+      else renderer.applyEquipmentGlbAppearance(entity,assetId,color,1);
+    }
+    for(const [i,{material}] of meshInstances.entries()){
+      const name=names[i],flip=reflected&&name.startsWith("decal/"),v=flip&&name==="decal/aerobeat",u=flip&&!v;
+      assert.notEqual(material,sources[i]);
+      for(const map of maps){
+        const tiling=material[`${map}Tiling`],offset=material[`${map}Offset`];
+        assert.deepEqual([tiling.x,tiling.y,offset.x,offset.y],[u?-1:1,v?-1:1,u?1:0,v?1:0],`${name} ${map}`);
+        assert.ok(sources[i][`${map}Tiling`].equals(pc.Vec2.ONE)&&sources[i][`${map}Offset`].equals(pc.Vec2.ZERO));
+      }
+      if(name==="mat/glove_body"){
+        assert.equal(material.useLighting,true);assert.equal(material.emissiveMap,null);
+        assert.deepEqual([...material.getParameter("uAeroGloveDye").data],[0,1,0]);
+      }else if(name==="mat/saber_blade"){
+        assert.equal(material.diffuse.toString(),"#00ff00");assert.equal(material.emissive.toString(),"#00ff00");
+      }else if(name==="pad/pearl-knit"){
+        assert.equal(material.diffuse.toString(),"#00ff00");assert.equal(material.emissiveMapChannel,"bbb");
+      }else{
+        assert.ok(material.diffuse.equals(sources[i].diffuse)&&material.emissive.equals(sources[i].emissive),`${name} must stay authored`);
+      }
+    }
+  }
 }
 
 {
@@ -135,12 +178,12 @@ for(const scale of[1,2]){
   const renderer=createAeroPlayCanvasRenderer(),texture={id:7},material=new pc.StandardMaterial();material.name="mat/glove_body";material.diffuseMap=texture;material.emissiveMap=texture;
   const entity=new pc.Entity("glove-glb"),meshInstance={material};entity.findComponents=()=>[{meshInstances:[meshInstance]}];
   renderer.cloneAssetMaterials(entity);const glove=meshInstance.material;assert.notEqual(glove,material);
-  renderer.applyEquipmentGlbAppearance(entity,"boxing-glove-right/boxing-glove-right-v1","#39c96b",1);
+  renderer.applyEquipmentGlbAppearance(entity,"boxing-glove/boxing-glove-v1","#39c96b",1);
   assert.equal(glove.useLighting,true,"glove is lit");assert.equal(glove.diffuseMap,texture,"glove keeps its authored texture");assert.equal(glove.emissiveMap,null,"no texture glow");
   assert.deepEqual([glove.emissive.r,glove.emissive.g,glove.emissive.b],[0,0,0]);assert.ok(glove.diffuse.r===glove.diffuse.g&&glove.diffuse.g===glove.diffuse.b,"diffuse is a neutral gain, not a whole-glove tint");
   const chunk=glove.shaderChunks.glsl.get("diffusePS");assert.match(chunk,/uAeroGloveDye/);assert.match(chunk,/smoothstep\(\.28, \.55, aeroChroma\)/,"fabric-only chroma mask");assert.match(chunk,/smoothstep\(\.18, \.52, aeroMetal\)/,"metal keeps its colour");assert.match(chunk,/mix\(vec3\(\.045\), vec3\(1\.0\), uAeroGloveDye\)/,"dyeFabric value x mix(.045,1,dye)");
   const dye=Array.from(glove.parameters.uAeroGloveDye.data);approx(dye[0],Math.pow(0x39/255,2.2),"linear hand dye r");approx(dye[1],Math.pow(0xc9/255,2.2),"linear hand dye g");approx(dye[2],Math.pow(0x6b/255,2.2),"linear hand dye b");
-  renderer.applyEquipmentGlbAppearance(entity,"boxing-glove-right/boxing-glove-right-v1","#39c96b",.4);assert.equal(glove.opacity,.4,"dimming through opacity still works");assert.equal(glove.useLighting,true);
+  renderer.applyEquipmentGlbAppearance(entity,"boxing-glove/boxing-glove-v1","#39c96b",.4);assert.equal(glove.opacity,.4,"dimming through opacity still works");assert.equal(glove.useLighting,true);
 }
 
 console.log("Resolved equipment pose-root validation passed.");

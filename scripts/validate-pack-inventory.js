@@ -11,9 +11,9 @@ const predecessor=JSON.parse(await readFile("assets/gameplay/0.0.12/inventory.v1
 const historical=JSON.parse(await readFile("assets/gameplay/0.0.11/inventory.v1.json","utf8"));
 const assetFiles=[...inventory.payload.map(({path})=>`assets/gameplay/0.0.13/${path}`),"assets/gameplay/0.0.13/inventory.v1.json","assets/gameplay/0.0.13/proof.v1.json",...predecessor.payload.map(({path})=>`assets/gameplay/0.0.12/${path}`),"assets/gameplay/0.0.12/inventory.v1.json","assets/gameplay/0.0.12/proof.v1.json",...historical.payload.map(({path})=>`assets/gameplay/0.0.11/${path}`),"assets/gameplay/0.0.11/inventory.v1.json","assets/gameplay/0.0.11/proof.v1.json"];
 const supplementalFiles=[
- {path:"assets/gameplay/approved/boxing-glove.glb",bytes:1766492,sha256:"410ef73dc175d8a05e9de8353fe352ddfa06a44bea68d303130c00fc8f7dc20f"},
- {path:"assets/gameplay/approved/boxing-glove-right.glb",bytes:1768316,sha256:"70be16345dc2ef6fe52992ca8da07008f25bb27e895cf184d79ab4c663efa436"},
- {path:"assets/gameplay/approved/flow-saber.glb",bytes:934920,sha256:"25be7c79215f82742493fcf05acda8ec155cc234e50fd2ce0ea1720b9a607e1f"},
+ {path:"assets/gameplay/approved/boxing-glove.glb",bytes:1274912,sha256:"465ce5e421bbc587f8377c1404255fa35c3cbb501a60c8ddeaa684a9649745e2"},
+ {path:"assets/gameplay/approved/flow-saber.glb",bytes:1145700,sha256:"812a2b845059b346024b9be782a5098acf3b19c48984b3c5878599c04d2446c9"},
+ {path:"assets/gameplay/approved/knee-pad.glb",bytes:2784224,sha256:"46021c60e164a5212b933982b6fa5d65afd6de9d57f7648eefe6ac3227787cf1"},
  {path:"assets/knee-strike/dcad70e4/grabber.glb",bytes:444468,sha256:"2e659e1dcbb7098bdd9ab64ac8c78ab23fcc9b090206a296293df61a8886b072"},
  {path:"assets/knee-strike/dcad70e4/target.glb",bytes:174444,sha256:"64f7b7e069b590a6b472e409e8ad41371ff335d4039f18b55131e009b392efcd"},
  {path:"assets/knee-strike/dcad70e4/trail.glb",bytes:25740,sha256:"5649696805a7a86e35f4ebaeea6a8787961aab237c7239022556ba1a00cd2fa8"}

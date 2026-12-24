@@ -470,7 +470,7 @@ export class AeroPlayCanvasRenderer {
    * @param {{noteColors:{left:string,right:string},playfieldColor:string}|null} theme Exact keys, `#RRGGBB` in any case.
    * @returns {ReturnType<AeroPlayCanvasRenderer["describe"]>}
    */
-  setGameplayTheme(theme){const normalized=theme===null?null:normalizeGameplayTheme(theme);if(!this.destroyed)this.gameplayTheme=normalized;return this.describe();}
+  setGameplayTheme(theme){const normalized=theme===null?null:normalizeGameplayTheme(theme);if(!this.destroyed){this.gameplayTheme=normalized;this.prepareTransitionSign();}return this.describe();}
   /**
    * The theme floor for the VR track join (m5ix.22): the theme-kit `floor` block in metres. Extra keys are ignored.
    * While XR is presenting with a rig `hitPlaneDistanceM`, the track runs down a ramp onto this floor's north edge.
@@ -574,7 +574,7 @@ export class AeroPlayCanvasRenderer {
    * gameplay warm-up (attach, hosted attach, context restore). */
   prepareTransitionSign(){
     if(!this.app?.graphicsDevice||this.destroyed||this.contextLost||!this.transitionCueTimeline.cues.length||typeof document==='undefined')return;
-    try{const sign=this.ensureTransitionSign();if(sign.prepare(this.transitionCueTimeline))sign.warmPrograms();}
+    try{const sign=this.ensureTransitionSign();sign.setHandColors(this.gameplayTheme?.noteColors??null);if(sign.prepare(this.transitionCueTimeline))sign.warmPrograms();}
     catch(error){console.warn("transition sign preparation failed:",String(error));}
   }
   ensureTransitionSign(){return this.transitionSign??=new TransitionSignComponent(/** @type {import("playcanvas").AppBase} */(this.app),this.gameplayRoot,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD);}

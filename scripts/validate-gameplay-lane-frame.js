@@ -292,6 +292,26 @@ for(const hosted of [false,true]){
     renderer.lanePreview({nowMs:500,targets:[note('seen',2000)],gameplayLaneFrame:oldLane});
     for(const nowMs of [1000,4000,7000])assert.equal(reveal(nowMs,[]),0,`real spawn lead, not the Test setting, bounds the switch (${nowMs} ms)`);
     assert.ok(reveal(7300,[])>0,'switch from cut - real spawn lead');
+    // A >> note up to 6 s before the warning (the assembly looks back that far) has left the frame
+    // when the warning starts: it is remembered and still triggers the switch.
+    renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:5000,endMs:cut}]);
+    const early=[note('early-final',4000,{laneChangeFinal:{turn:'right'}})];
+    for(const nowMs of [2200,3000,4000])renderer.lanePreview({nowMs,targets:early,gameplayLaneFrame:oldLane});
+    assert.equal(reveal(5000,[]),0);assert.equal(reveal(5175,[]),.5,'a >> note before the warning switches at the warning start');
+    // Guards and knees are never the >> note; one after it must not flip the glass back.
+    renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:1000,endMs:cut}]);
+    const mix=[note('punch-final',6000,{kind:'punch',laneChangeFinal:{turn:'right'}}),note('guard',8500,{kind:'guard'}),note('knee',8000,{kind:'knee'})];
+    last=0;
+    for(let nowMs=1000;nowMs<cut;nowMs+=50){
+      const length=reveal(nowMs,mix.filter(t=>nowMs>=t.skyPreludeStartMs&&nowMs<=t.beatCenterMs+100));
+      assert.ok(length>=last,`a guard or knee after the >> note does not flip the glass back (${nowMs} ms)`);
+      last=length;
+    }
+    assert.equal(last,1,'switch completed from the >> note');
+    // Notes whose spawn is clipped at song start understate the lead; a real lead wins.
+    renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:1000,endMs:cut}]);
+    renderer.lanePreview({nowMs:0,targets:[note('opening',300,{normalSpawnMs:0,skyPreludeStartMs:0}),note('seen',2000)],gameplayLaneFrame:oldLane});
+    assert.ok(reveal(7300,[])>0,'clipped song-start spawn does not delay the fallback to the cut');
   }
   // Assembly V4 lane-turns (360 selection), authoredXrLaneFrames at 5→6→5
   // o'clock. The cut drops transitionDestinationLaneFrame, not just the cue.

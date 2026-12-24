@@ -110,6 +110,33 @@ for(const scale of[1,2]){
   approxVec(vec(left[1].getLocalPosition()),[0,0,.05],"glove child offset");
 }
 
+// Reuse the same glove models while recalibrating and leaving immersive VR.
+{
+  const renderer=isolatedRenderer("ready"),roles=["left_wrist","right_wrist"];
+  const records=roles.map(role=>pose(role,"boxing",{x:1.5,y:1,z:.45},.75,identity));
+  for(const [presenting,effectiveMode,rigScale,k] of [
+    [true,"vr",2.5,1.65], [true,"vr",2,1.32], [true,"ar",2.5,1],
+    [true,"vr",2.5,1.65], [false,"vr",2.5,1]
+  ]){
+    renderer.xr=/** @type {never} */({presenting,effectiveMode});
+    renderer.xrRigState=/** @type {never} */({scale:rigScale});
+    renderer.stageGameplayEquipment(records,null,true);
+    for(const role of roles){
+      const [root,model]=renderer.equipmentPools.get(`equipment/boxing-glove-v1:${role}`);
+      approxVec(vec(root.getLocalScale()),[.75,.75,.75],"VR sizing must not change pose scale");
+      approxVec(vec(model.getLocalPosition()),[0,0,.05],"VR sizing must not shift the wrist");
+      approxVec(vec(model.getLocalScale()),[role==="right_wrist"?-k:k,k,k],`${role} in ${presenting?effectiveMode:"flat"}`);
+    }
+  }
+  renderer.xr=/** @type {never} */({presenting:true,effectiveMode:"vr"});
+  renderer.stageGameplayEquipment(roles.map(role=>pose(role,"flow",{x:1.5,y:1,z:.45},2,identity)),null,true);
+  for(const role of roles){
+    const [root,model]=renderer.equipmentPools.get(`equipment/flow-saber-v1:${role}`);
+    approxVec(vec(root.getLocalScale()),[2,2,2],"VR saber retains pose scale");
+    approxVec(vec(model.getLocalScale()),[role==="right_wrist"?-1:1,1,1],"VR saber stays unscaled");
+  }
+}
+
 // Exercise the real material clone and appearance paths with a shared texture source.
 for(const [assetId,names] of [
   ["boxing-glove/boxing-glove-v1",["mat/glove_body","decal/knuckle","decal/cuff"]],

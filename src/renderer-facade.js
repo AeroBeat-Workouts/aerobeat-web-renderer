@@ -127,6 +127,8 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
  *  0.42 x (ambient ~0.75 + 2 N.L) spans ~0.32-1.16x albedo, matching the avatar's .28-1.15x
  *  key/fill response under the 0.85 ambient + intensity-2 directional scene light. */
 const GLOVE_LIT_GAIN_SRGB=Math.pow(.42,1/2.2);
+/** VR glove visual scale per (rig.scale / pose.scale); 0.495 gives 1.65x at default calibration (6vu.1, FINDINGS glove-scale). */
+const XR_GLOVE_VISUAL_SCALE=.495;
 // The GLB reuses the base texture for emission. Select cyan by its green + blue
 // excess over red, not just brightness: white shell and dark webbing stay neutral.
 // PlayCanvas evaluates getAlbedo before getEmission, so both share one sample.
@@ -766,6 +768,17 @@ export class AeroPlayCanvasRenderer {
       this.materialStates.set(material,state);
     }
   }
+  /**
+   * Visual-only glove size in immersive VR (6vu.1). At default calibration the glove model is ~0.17 m long in the
+   * headset; a real boxing glove is ~0.28 m. Scale only the ready GLB child so it reads ~0.28 x 0.185 x 0.138 m at
+   * any calibration. Colliders, pose, offset and flat/AR views are unchanged (k=1 outside immersive VR).
+   */
+  xrGloveVisualScale(pose){
+    const rig=this.xrRigState;
+    if(!this.xr?.presenting||this.xr.effectiveMode!=="vr"||!rig||!(rig.scale>0)||!(pose?.scale>0))return 1;
+    const k=XR_GLOVE_VISUAL_SCALE*rig.scale/pose.scale;
+    return Number.isFinite(k)&&k>0?k:1;
+  }
   /** Keep the wrist pose positive; offset and right-hand reflection are child-local. */
   stageGlove(role,pose,color,alpha){
     const poolKey=`equipment/boxing-glove-v1:${role}`,loaderMode=this.gameplayAssetLoader.describe().state,resourceId=gloveResourceId;
@@ -777,7 +790,8 @@ export class AeroPlayCanvasRenderer {
     if(glbEntity){
       glbEntity.enabled=true;glbEntity.name=`equipment-${role}-model`;
       glbEntity.setLocalPosition(0,0,gloveGeometry.offsetZ);
-      glbEntity.setLocalScale(role==="right_wrist"?-1:1,1,1);glbEntity.setLocalEulerAngles(0,0,0);
+      const k=this.xrGloveVisualScale(pose);
+      glbEntity.setLocalScale(role==="right_wrist"?-k:k,k,k);glbEntity.setLocalEulerAngles(0,0,0);
       this.applyEquipmentGlbAppearance(glbEntity,resourceId,color,alpha);
     }else{
       const body=entries[1],accent=entries[2];if(!body||!accent)return;

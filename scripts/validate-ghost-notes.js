@@ -31,6 +31,17 @@ for(const presentation of ["flow","boxing_spatial_grid","boxing_lanes","boxing_c
     assert.deepEqual(model(target,S+400,false,presentation),buildGameplaySceneModel({presentation,nowMs:S+400,targets:[target],timingWindowBeforeMs:180,timingWindowAfterMs:180}),"default OFF parity");
   }
 }
+// 5ovqk: the ">>" lane-change final note is the turn warning. Ghost never fades it, its icon or its orbs.
+for(const presentation of ["flow","boxing_collider"])for(const [kind,family] of [["flow","flow"],["punch","straight"]]){
+  const final={...note,kind,family,laneChangeFinal:{turn:"right"}};
+  for(const time of [S,S+400,S+800,H-1]){
+    const on=geometry(model(final,time,true,presentation)),off=geometry(model(final,time,false,presentation));
+    assert.ok(on.some(o=>o.assetId==="lane-change-arrow/double-chevron-v1"),`${presentation}/${kind} lane-change icon survives Ghost`);
+    assert.equal(on.filter(o=>o.id.includes(":lane-orb:")).length,3,"lane-change orbs survive Ghost");
+    assert.ok(on.every(o=>o.alpha===1),"lane-change final stays full alpha with Ghost ON");
+    assert.deepEqual(on,off,"Ghost leaves the lane-change final unchanged");
+  }
+}
 // Effective jump cannot precede normal spawn; missing bounce timing uses normal spawn.
 assert.equal(geometry(model({...note,normalSpawnMs:S,bounceStartMs:12000},S+400))[0].alpha,.5);
 assert.equal(geometry(model({...note,normalSpawnMs:S,bounceStartMs:undefined},S+400))[0].alpha,.5);

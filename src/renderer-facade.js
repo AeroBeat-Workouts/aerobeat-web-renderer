@@ -213,14 +213,15 @@ const WALL_BODY_OPACITY=.62,WALL_RIM_WIDTH=.05;
 /** @param {import('playcanvas').StandardMaterial} material */
 function installWallRim(material){
   const chunks=material.shaderChunks.glsl;
-  chunks.set("litUserDeclarationVS","varying vec3 vAeroWallEdge;\n");
-  // Distance (world units) from this point to each pair of box faces; 0.47/0.5 are the authored half-extents.
-  chunks.set("litUserMainStartVS","vec3 aeroWallScale = vec3(length(matrix_model[0].xyz), length(matrix_model[1].xyz), length(matrix_model[2].xyz));\nvAeroWallEdge = (vec3(0.47, 0.47, 0.5) - abs(vertex_position.xyz)) * aeroWallScale;\n");
-  chunks.set("litUserDeclarationPS","varying vec3 vAeroWallEdge;\nuniform vec3 uAeroWallRim;\n");
+  // The box only has corner vertices, so pass the signed local position and take abs() per fragment.
+  chunks.set("litUserDeclarationVS","varying vec3 vAeroWallLocal;\nvarying vec3 vAeroWallScale;\n");
+  chunks.set("litUserMainStartVS","vAeroWallLocal = vertex_position.xyz;\nvAeroWallScale = vec3(length(matrix_model[0].xyz), length(matrix_model[1].xyz), length(matrix_model[2].xyz));\n");
+  chunks.set("litUserDeclarationPS","varying vec3 vAeroWallLocal;\nvarying vec3 vAeroWallScale;\nuniform vec3 uAeroWallRim;\n");
   chunks.set("litUserMainEndPS",`
     #if !defined(SHADOW_PASS) && !defined(PICK_PASS) && !defined(PREPASS_PASS)
     // One axis is ~0 on the face being drawn; the middle distance is the way to the nearest edge.
-    vec3 e = max(vAeroWallEdge, 0.0);
+    // Distance (world units) to each pair of box faces; 0.47/0.5 are the authored half-extents.
+    vec3 e = max((vec3(0.47, 0.47, 0.5) - abs(vAeroWallLocal)) * vAeroWallScale, 0.0);
     float edge = e.x + e.y + e.z - min(e.x, min(e.y, e.z)) - max(e.x, max(e.y, e.z));
     float rim = 1.0 - smoothstep(${(WALL_RIM_WIDTH*.45).toFixed(4)}, ${WALL_RIM_WIDTH.toFixed(4)}, edge);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, uAeroWallRim, rim);

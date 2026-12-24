@@ -143,7 +143,10 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
  *  key/fill response under the 0.85 ambient + intensity-2 directional scene light. */
 const GLOVE_LIT_GAIN_SRGB=Math.pow(.42,1/2.2);
 /** Immersive (VR and AR) glove visual scale per (rig.scale / pose.scale): metres per glove-model unit. 0.495 gives 1.65x at default calibration (6vu.1, FINDINGS glove-scale). */
-const XR_GLOVE_VISUAL_SCALE=.495;
+const XR_GLOVE_VISUAL_SCALE=xrGloveMetresPerModelUnit();
+/** Review switch (223): ?gloveScale=1.65 (default) or 1.85, relative to the default-calibration glove. Metres per glove-model
+ *  unit = 0.3 x gloveScale. Assembly derives the matching Boxing collider from the same value. @returns {number} */
+export function xrGloveMetresPerModelUnit(){let k=1.65;try{const v=Number(new URLSearchParams(globalThis.location?.search??"").get("gloveScale"));if(v>=1&&v<=2.5)k=v;}catch{}return .3*k;}
 /** Controller grip -> glove (223). WebXR gripSpace: -Z runs along the handle toward the thumb, +X/-X out of the back of the
  *  right/left hand, +Y back along the arm. The glove model has its knuckles at -Z and the back of the hand at +Y, so knuckles
  *  go to grip -Y (the punch) and the back of the hand to the hand's back. Right uses the mirrored model (local X scale -1). */

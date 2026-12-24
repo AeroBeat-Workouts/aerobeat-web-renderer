@@ -337,7 +337,7 @@ export class AeroPlayCanvasRenderer {
      *  `options.shadows` (boolean) wins; otherwise the page URL flag `?shadows=1` turns them on. Read once: the light's
      *  shader key never changes mid-session, so no program recompiles mid-song. @type {boolean} */
     this.shadowsEnabled=typeof options.shadows==="boolean"?options.shadows:shadowsRequestedByUrl();
-    this.canvas=null;this.app=null;this.appStarted=false;this.cameraEntity=null;/** @type {import("playcanvas").Entity|null} Hosted mode: the gameplay world root under the host's XR rig. */ this.hostedWorldRoot=null;/** @type {{rig:import("playcanvas").Entity,parked:boolean,flat:{scale:number,anchor:{x:number,y:number,z:number},restore:{position:import("playcanvas").Vec3,euler:import("playcanvas").Vec3,fov:number},offUpdate:()=>void}|null,restore:{gammaCorrection:number,toneMapping:number,ambient:import("playcanvas").Color,exposure:number}}|null} */ this.hosted=null;this.fixedCamera=null;/** @type {{presenting:boolean,hosted?:boolean,requestedMode?:string,effectiveMode?:string|null,environmentBlendMode?:string|null,restoreClearColor?:import("playcanvas").Color|null,rejectStart?:((error:Error)=>void)|null,space:string|null,rig:any,fade?:any,onFrame:((info:{frame:unknown,timestampMs:number})=>void)|null,onEnd:(()=>void)|null,offUpdate:(()=>void)|null,offEnd:(()=>void)|null}|null} */ this.xr=null;/** @type {{lines:readonly string[],emphasis:"normal"|"countdown"}|null} */ this.xrHudRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrHud=null;/** @type {{lines:readonly string[]}|null} */ this.xrDevPanelRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrDevPanel=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayHazardGlowLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.shadowReceiverLayer=null;this.pool=[];this.guidanceBatches=new Map();this.assetPools=new Map();this.assetPoolGeneration=-1;this.aftermathAssetPools=new Map();this.assetMaterials=new WeakMap();this.kneeTrailSources=new WeakMap();this.materialStates=new WeakMap();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.activeCount=0;this.overlayEntities=[];this.entityMaterials=new WeakMap();this.ownedMaterials=new Set();this.sliceVariantMaterials=new Map();this.materialUidCounter=0;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.shadowLightEntity=null;
+    this.canvas=null;this.app=null;this.appStarted=false;this.cameraEntity=null;/** @type {import("playcanvas").Entity|null} Hosted mode: the gameplay world root under the host's XR rig. */ this.hostedWorldRoot=null;/** @type {{rig:import("playcanvas").Entity,parked:boolean,flat:{scale:number,anchor:{x:number,y:number,z:number},restore:{position:import("playcanvas").Vec3,euler:import("playcanvas").Vec3,fov:number},offUpdate:()=>void}|null,restore:{gammaCorrection:number,toneMapping:number,ambient:import("playcanvas").Color,exposure:number}}|null} */ this.hosted=null;this.fixedCamera=null;/** @type {{presenting:boolean,hosted?:boolean,requestedMode?:string,effectiveMode?:string|null,environmentBlendMode?:string|null,restoreClearColor?:import("playcanvas").Color|null,rejectStart?:((error:Error)=>void)|null,space:string|null,rig:any,fade?:any,onFrame:((info:{frame:unknown,timestampMs:number})=>void)|null,onEnd:(()=>void)|null,offUpdate:(()=>void)|null,offEnd:(()=>void)|null}|null} */ this.xr=null;/** @type {{lines:readonly string[],emphasis:"normal"|"countdown"}|null} */ this.xrHudRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrHud=null;/** @type {{lines:readonly string[]}|null} */ this.xrDevPanelRequest=null;/** @type {{entity:import("playcanvas").Entity,material:import("playcanvas").StandardMaterial,texture:import("playcanvas").Texture,canvas:HTMLCanvasElement|OffscreenCanvas,drawnKey:string}|null} */ this.xrDevPanel=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayHazardGlowLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.shadowReceiverLayer=null;/** @type {{renderer:any,restore:()=>void}|null} */ this.emptyLayerSkip=null;this.pool=[];this.guidanceBatches=new Map();this.assetPools=new Map();this.assetPoolGeneration=-1;this.aftermathAssetPools=new Map();this.assetMaterials=new WeakMap();this.kneeTrailSources=new WeakMap();this.materialStates=new WeakMap();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.activeCount=0;this.overlayEntities=[];this.entityMaterials=new WeakMap();this.ownedMaterials=new Set();this.sliceVariantMaterials=new Map();this.materialUidCounter=0;this.flowSliceWarmupGeneration=-1;this.flowSliceWarmupFailedGeneration=-1;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.shadowLightEntity=null;
     this.iconAtlasData=null;this.iconEntries=new Map();this.iconTexture=null;this.iconAtlasError=null;this.atlasRestorePending=false;
     this.feverSignal=new Float32Array(2);
     /** Last primitive-material inputs, so an unchanged frame builds no state record. @type {WeakMap<object,any>} */
@@ -1030,6 +1030,7 @@ export class AeroPlayCanvasRenderer {
     const cam=this.cameraEntity?.camera,ids=this.gameplayLayerIds();
     if(cam){cam.layers=cam.layers.filter((id)=>!ids.includes(id));cam.gammaCorrection=hosted.restore.gammaCorrection;cam.toneMapping=hosted.restore.toneMapping;}
     if(this.app){this.app.scene.ambientLight=hosted.restore.ambient;this.app.scene.exposure=hosted.restore.exposure;}
+    this.removeEmptyLayerSkip();
     hosted.parked=true;projectionReadyRenderers.delete(this);this.state="ready";
     return this.describe();
   }
@@ -1039,14 +1040,14 @@ export class AeroPlayCanvasRenderer {
     hosted.restore={gammaCorrection:cam.gammaCorrection,toneMapping:cam.toneMapping,ambient:scene.ambientLight.clone(),exposure:scene.exposure};
     cam.gammaCorrection=pc.GAMMA_SRGB;cam.toneMapping=pc.TONEMAP_LINEAR;scene.ambientLight.set(0.85,0.88,0.95);scene.exposure=1;
     this.cameraEntity=camera;const ids=this.gameplayLayerIds();cam.layers=[...cam.layers.filter((id)=>!ids.includes(id)),...ids];
-    if(root.parent!==rig)root.reparent(rig);hosted.rig=rig;root.enabled=true;hosted.parked=false;this.hostedWorldReuses+=1;this.state="ready";
+    if(root.parent!==rig)root.reparent(rig);hosted.rig=rig;root.enabled=true;hosted.parked=false;this.installEmptyLayerSkip();this.hostedWorldReuses+=1;this.state="ready";
   }
   /** @returns {number[]} */
   gameplayLayerIds(){return[this.xrTurnInkLayer,this.gameplayGridLayer,this.gameplayGuidanceLayer,this.gameplayTargetLayer,this.gameplayColliderOverlayLayer,this.flowColliderOverlayLayer,this.gameplayHazardGlowLayer,this.shadowReceiverLayer].filter(Boolean).map((layer)=>/** @type {import("playcanvas").Layer} */(layer).id);}
   /** The host application is gone: drop the parked world's references without touching its (destroyed) objects. */
   forgetHostedWorld(){
     this.feedbackTextFrame=[];
-    this.transitionSign=null;this.gameplayLaneRoot=null;
+    this.transitionSign=null;this.gameplayLaneRoot=null;this.removeEmptyLayerSkip();
     if(this.xr){this.xr.offUpdate?.();this.xr.offEnd?.();this.xr=null;}if(this.hosted?.flat){this.hosted.flat.offUpdate();}
     this.xrHud=null;this.xrDevPanel=null;this.xrRigState=null;this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.cameraEntity=null;this.canvas=null;this.shadowLightEntity=null;this.shadowFloorEntity=null;this.hazardGlowEntity=null;this.hazardGlowMaterial=null;this.gameplayGridLayer=null;this.gameplayGuidanceLayer=null;this.gameplayTargetLayer=null;this.gameplayColliderOverlayLayer=null;this.flowColliderOverlayLayer=null;this.gameplayHazardGlowLayer=null;this.shadowReceiverLayer=null;this.ownedMaterials.clear();this.assetPools=new Map();this.aftermathAssetPools=new Map();this.pool=[];this.guidanceBatches=new Map();this.feedbackPool=[];this.markerPool=[];this.equipmentPools=new Map();this.overlayEntities=[];this.gameplayAssetLoader.dispose();this.environmentOwner.dispose();
   }
@@ -1263,8 +1264,43 @@ export class AeroPlayCanvasRenderer {
     this.xrTurnInkLayer=ink;
     this.cameraEntity.camera.layers=[...this.cameraEntity.camera.layers,ink.id];
     this.createHazardGlowQuad();
+    this.installEmptyLayerSkip();
   }
+  /**
+   * CPU cut for Quest 2 at 90 fps. PlayCanvas runs about 19 forward layer steps per camera per frame and about 6 have
+   * anything to draw, yet every step sets camera uniforms and uploads a view uniform buffer for each XR view before it
+   * looks at the draw list. A step with nothing culled, no immediate-mode content, no requested clear and no light cube
+   * draws nothing, so it is not run (roughly 0.5 ms per frame). RenderPassForward still fires the layer events and
+   * resets device state around the call, and every step that does draw sets its own viewport and uniforms.
+   * The renderer belongs to the Application (shared with the menu when hosted), so this is removed on park and detach.
+   */
+  installEmptyLayerSkip(){
+    const renderer=/** @type {any} */(this.app)?.renderer;
+    if(!renderer?.renderForwardLayer||this.emptyLayerSkip?.renderer===renderer)return;
+    this.removeEmptyLayerSkip();
+    const original=renderer.renderForwardLayer,hadOwn=Object.prototype.hasOwnProperty.call(renderer,"renderForwardLayer"),syncedViews=new WeakMap();
+    let active=true;
+    const wrapper=function(/** @type {any} */camera,/** @type {any} */renderTarget,/** @type {any} */layer,/** @type {boolean} */transparent,/** @type {any} */shaderPass,/** @type {any} */options){
+      const scene=this.scene;
+      if(active&&layer&&!options?.clearColor&&!options?.clearDepth&&!options?.clearStencil&&!layer.requiresLightCube){
+        const culled=layer.getCulledInstances(camera);
+        if((transparent?culled.transparent:culled.opaque).length===0&&!scene.immediate.batchesMap.has(layer)&&!scene.immediate.layerMeshInstances.get(layer)?.length){
+          // Keep the two effects that outlive the step: particles read the active camera, and the next frame's XR
+          // culling frustum is built from view transforms that only this renderer refreshes (once per frame is enough).
+          scene._activeCamera=camera;
+          if(camera.xrActive&&syncedViews.get(camera)!==this.device.renderVersion){syncedViews.set(camera,this.device.renderVersion);camera.updateViewTransforms();}
+          return undefined;
+        }
+      }
+      return original.call(this,camera,renderTarget,layer,transparent,shaderPass,options);
+    };
+    renderer.renderForwardLayer=wrapper;
+    // If someone else wrapped on top of this one it stays in the chain, passing everything through.
+    this.emptyLayerSkip={renderer,restore:()=>{active=false;if(renderer.renderForwardLayer!==wrapper)return;if(hadOwn)renderer.renderForwardLayer=original;else delete renderer.renderForwardLayer;}};
+  }
+  removeEmptyLayerSkip(){const skip=this.emptyLayerSkip;if(!skip)return;this.emptyLayerSkip=null;skip.restore();}
   removeGameplayLayers(){
+    this.removeEmptyLayerSkip();
     if(this.xrTurnInkLayer){
       const ink=this.xrTurnInkLayer;
       if(this.cameraEntity?.camera)this.cameraEntity.camera.layers=this.cameraEntity.camera.layers.filter(id=>id!==ink.id);

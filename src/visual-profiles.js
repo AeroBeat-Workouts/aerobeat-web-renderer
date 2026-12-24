@@ -154,6 +154,8 @@ export function normalizeBackgroundProjection(value) {
   return Object.freeze({ kind: value.kind, colors: Object.freeze(value.colors.map(String).slice(0, 4)), angleDeg: typeof value.angleDeg === "number" && Number.isFinite(value.angleDeg) ? value.angleDeg : 180 });
 }
 
+/** @type {Map<string, readonly number[]>} */
+const parsedColorTokens = new Map();
 /**
  * Convert supported CSS tokens to linear renderer RGBA. Unknown CSS variables degrade
  * to the supplied fallback instead of pretending WebGL can resolve the cascade.
@@ -163,10 +165,16 @@ export function normalizeBackgroundProjection(value) {
  * @returns {readonly [number,number,number,number]}
  */
 export function colorTokenToRgba(token, fallback) {
+  const known = parsedColorTokens.get(token);
+  if (known) return known;
   const hex = token.trim().match(/^#([0-9a-f]{6}|[0-9a-f]{8})$/iu);
   if (hex) {
     const value = hex[1];
-    return Object.freeze([parseInt(value.slice(0, 2), 16) / 255, parseInt(value.slice(2, 4), 16) / 255, parseInt(value.slice(4, 6), 16) / 255, value.length === 8 ? parseInt(value.slice(6, 8), 16) / 255 : 1]);
+    const rgba = Object.freeze([parseInt(value.slice(0, 2), 16) / 255, parseInt(value.slice(2, 4), 16) / 255, parseInt(value.slice(4, 6), 16) / 255, value.length === 8 ? parseInt(value.slice(6, 8), 16) / 255 : 1]);
+    // Hex colours repeat every frame; the frozen result is safe to share. Bounded against generated tokens.
+    if (parsedColorTokens.size >= 256) parsedColorTokens.clear();
+    parsedColorTokens.set(token, rgba);
+    return rgba;
   }
   const rgb = token.trim().match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d*(?:\.\d+)?))?\s*\)$/iu);
   if (rgb) return Object.freeze([clamp(Number(rgb[1]) / 255, 0, 1), clamp(Number(rgb[2]) / 255, 0, 1), clamp(Number(rgb[3]) / 255, 0, 1), clamp(rgb[4] === undefined ? 1 : Number(rgb[4]), 0, 1)]);

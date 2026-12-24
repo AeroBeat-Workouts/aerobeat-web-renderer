@@ -177,9 +177,9 @@ function colliderPartOrientation(axis,nativeAxis){
 /** Exact canonical top-left 4x3 mapping. @param {number} cell */
 export function worldPositionForCell(cell){
   if(!Number.isInteger(cell)||cell<0||cell>=12)return null;
-  const column=cell%4,row=Math.floor(cell/4);
-  return Object.freeze({x:gameplayWorldGrid.columnX[column],y:gameplayWorldGrid.rowY[row]});
+  return CELL_POSITIONS[cell];
 }
+const CELL_POSITIONS=Object.freeze(Array.from({length:12},(_,cell)=>Object.freeze({x:gameplayWorldGrid.columnX[cell%4],y:gameplayWorldGrid.rowY[Math.floor(cell/4)]})));
 
 /** @param {AeroGameplayFrame} frame @param {AeroRendererThemeTokens} [theme] @param {AeroRendererTuning} [tuning] @param {typeof defaultTestPresentationConfig} [presentationConfig] @param {typeof defaultGameplayVisualExperimentConfig} [experimentConfig] @returns {AeroGameplaySceneModel} */
 export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,tuning=defaultRendererTuning,presentationConfig=defaultTestPresentationConfig,experimentConfig=defaultGameplayVisualExperimentConfig){
@@ -459,7 +459,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   // 0.0.55 W3: the icon's rendered position (base + bounce/sky Y offset + state Z) comes from the
   // shared `iconRenderPosition` helper — the same helper `colliderOverlayObjects` anchors at, so
   // icon and overlays are guaranteed to agree (behavior-identical to the pre-refactor inline math).
-  const iconAnchor=iconRenderPosition(frame,target,tuning,presentationConfig,reach);
+  const iconAnchor=iconRenderPosition(frame,target,tuning,presentationConfig,reach,positions);
   const {spawnMs:hardGateMs}=noteSpawnTiming(target,tuning,presentationConfig);
   if(state!=="hit"&&state!=="miss"&&frame.nowMs<hardGateMs)return{objects:[],feedback:[]};
   const totalOffset=iconAnchor.y-(positions[0]?.y??0),iconPositions=totalOffset===0?positions:positions.map((position)=>({x:position.x,y:position.y+totalOffset}));
@@ -581,8 +581,7 @@ function guidanceBand(frame,index,z,alpha,trackWidth=TRACK_WIDTH_WU){const span=
  * @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} presentationConfig @param {AeroFrameRowReach} reach
  * @returns {AeroWorldPosition}
  */
-export function iconRenderPosition(frame,target,tuning,presentationConfig,reach){
-  const positions=targetPositions(frame,target,presentationConfig,reach);
+export function iconRenderPosition(frame,target,tuning,presentationConfig,reach,positions=targetPositions(frame,target,presentationConfig,reach)){
   const base=positions[0]??Object.freeze({x:0,y:0});
   const isBomb=target.kind==="bomb",bounceEligible=!isBomb&&isBeatBounceSemanticTarget(target),hasTrajectory=target.bounceStartMs!==undefined&&target.normalSpawnMs!==undefined&&target.skyPreludeStartMs!==undefined;
   const {normalSpawnMs,skyStartMs}=noteSpawnTiming(target,tuning,presentationConfig);
@@ -906,10 +905,11 @@ function timingWindow(frame){const required=frame.presentation==="boxing_lanes";
 function zone(name,startZ,endZ,color,alpha){return Object.freeze({name,startZ:Math.min(startZ,endZ),endZ:Math.max(startZ,endZ),color,alpha});}
 /** @returns {AeroGameplaySceneObject} */
 function sceneObject(id,kind,role,targetId,position,scale,iconId,assetId,rotationZRad,alpha,state,_unused0062,transparent,intervalStartMs,intervalEndMs,sortDepth,renderOrder,guardPairKey,guardPairIndex,removal,feedback=null,appearanceColor=null,aftermath=null){return Object.freeze({id,kind,role,targetId,position:Object.freeze(position),scale:Object.freeze(scale),rotationZRad,alpha,iconId,assetId,appearanceColor,state,transparent,intervalStartMs,intervalEndMs,sortDepth,renderOrder,guardPairKey,guardPairIndex,removal,feedback,aftermath});}
+const DIRECTION_ROTATIONS=new Map([["up",0],["up-right",-Math.PI/4],["right",-Math.PI/2],["down-right",-Math.PI*3/4],["down",Math.PI],["down-left",Math.PI*3/4],["left",Math.PI/2],["up-left",Math.PI/4]]);
 /** Arrow identity points +Y; rotate only around local Z to the authoritative direction. @param {import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection} direction */
-function directionRotation(direction){const rotations=new Map([["up",0],["up-right",-Math.PI/4],["right",-Math.PI/2],["down-right",-Math.PI*3/4],["down",Math.PI],["down-left",Math.PI*3/4],["left",Math.PI/2],["up-left",Math.PI/4]]);const rotation=rotations.get(direction);if(rotation===undefined)throw new TypeError("Gameplay direction is unsupported");return rotation;}
+function directionRotation(direction){const rotation=DIRECTION_ROTATIONS.get(direction);if(rotation===undefined)throw new TypeError("Gameplay direction is unsupported");return rotation;}
 /** @param {readonly number[]} cells @param {string} label */
-function validateCellList(cells,label){if(!Array.isArray(cells)||cells.length>12||new Set(cells).size!==cells.length||cells.some((cell)=>worldPositionForCell(cell)===null))throw new TypeError(`${label} are invalid`);return cells;}
+function validateCellList(cells,label){if(!Array.isArray(cells)||cells.length>12||cells.length>1&&new Set(cells).size!==cells.length||cells.some((cell)=>worldPositionForCell(cell)===null))throw new TypeError(`${label} are invalid`);return cells;}
 /** @param {unknown} value @returns {value is AeroGameplayPresentation} */
 function isPresentation(value){return value==="flow"||value==="boxing_spatial_grid"||value==="boxing_lanes"||value==="boxing_collider";}
 /** Radio live entry: ghost-preview targets, and targets due at or before the live exclusion
@@ -923,7 +923,8 @@ function liveTargetAlpha(frame,target,startMs){
 /** @param {number|undefined|null} value */
 function normalizeCountdown(value){return Number.isInteger(value)&&Number(value)>=1&&Number(value)<=3?Number(value):null;}
 /** Inspect one target field without invoking own or inherited accessors. @param {object} value @param {string} key */
-function ownEnumerableDataAdmission(value,key){const own=Object.getOwnPropertyDescriptor(value,key);if(own)return Object.freeze({present:true,admitted:own.enumerable&&"value" in own,value:"value" in own?own.value:undefined});let prototype=Object.getPrototypeOf(value);while(prototype!==null){if(Object.getOwnPropertyDescriptor(prototype,key))return Object.freeze({present:true,admitted:false,value:undefined});prototype=Object.getPrototypeOf(prototype);}return Object.freeze({present:false,admitted:false,value:undefined});}
+function ownEnumerableDataAdmission(value,key){if(!(key in value))return ABSENT_FIELD;const own=Object.getOwnPropertyDescriptor(value,key);if(own)return Object.freeze({present:true,admitted:own.enumerable&&"value" in own,value:"value" in own?own.value:undefined});let prototype=Object.getPrototypeOf(value);while(prototype!==null){if(Object.getOwnPropertyDescriptor(prototype,key))return Object.freeze({present:true,admitted:false,value:undefined});prototype=Object.getPrototypeOf(prototype);}return ABSENT_FIELD;}
+const ABSENT_FIELD=Object.freeze({present:false,admitted:false,value:undefined});
 /** @param {number} value @param {number} min @param {number} max */
 function clamp(value,min,max){return Math.max(min,Math.min(max,value));}
 

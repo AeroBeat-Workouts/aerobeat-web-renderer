@@ -49,9 +49,9 @@ const cueMaterialRoles=new Map([
   ["athlete-marker/sphere-v1",new Map([["mat/charcoal","marker_structure_charcoal"],["mat/white","marker_structure_white"],["mat/tint_base","marker_fill"]])],
   // The blade carries the hand colour. The hilt, webbing and labels stay authored.
   ["flow-saber/flow-saber-v1",new Map([["mat/saber_blade","saber_blade_tint"],["mat/saber_hilt","saber_hilt_dark"]])],
-  // The glove fabric and pad accents are masked within their textured shells. Decals stay authored.
+  // Only the lit glove fabric takes the hand colour. Decals stay authored.
   ["boxing-glove/boxing-glove-v1",new Map([["mat/glove_body","glove_body_tint"]])],
-  ["knee-pad/segmented-lightwrap-v1",new Map([["pad/pearl-knit","knee_pad_tint"]])],
+  ["knee-pad/segmented-lightwrap-v1",new Map([["mat/glove_match_tint","knee_pad_tint"]])],
   ["knee-strike/grabber-v1",new Map([["mat/left/note_fill","note_fill"],["mat/right/note_fill","note_fill"]])],
   ["knee-strike/target-v1",new Map([["mat/left/note_fill","note_fill"],["mat/right/note_fill","note_fill"]])],
   ["knee-strike/trail-v1",new Map([["mat/left/note_fill","note_fill"],["mat/right/note_fill","note_fill"]])],

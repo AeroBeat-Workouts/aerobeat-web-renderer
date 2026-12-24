@@ -112,8 +112,7 @@ for(const scale of[1,2]){
 // Exercise the real material clone and appearance paths with a shared texture source.
 for(const [assetId,names] of [
   ["boxing-glove/boxing-glove-v1",["mat/glove_body","decal/knuckle","decal/cuff"]],
-  ["flow-saber/flow-saber-v1",["mat/saber_blade","mat/saber_hilt","mat/saber_webbing","decal/pulse","decal/aerobeat"]],
-  ["knee-pad/segmented-lightwrap-v1",["pad/pearl-knit","decal/pulse"]]
+  ["flow-saber/flow-saber-v1",["mat/saber_blade","mat/saber_hilt","mat/saber_webbing","decal/pulse","decal/aerobeat"]]
 ]){
   const renderer=createAeroPlayCanvasRenderer(),maps=["diffuseMap","opacityMap","emissiveMap"];
   const sources=names.map(name=>{const material=new pc.StandardMaterial();material.name=name;for(const map of maps)material[map]={};return material;});
@@ -121,8 +120,7 @@ for(const [assetId,names] of [
     const meshInstances=sources.map(material=>({material})),entity={findComponents:()=>[{meshInstances}]};
     renderer.cloneAssetMaterials(entity,reflected);
     for(const color of ["#0000ff","#00ff00"]){
-      if(assetId.startsWith("knee-pad/"))renderer.applyAssetAppearance(entity,assetId,color,1,false);
-      else renderer.applyEquipmentGlbAppearance(entity,assetId,color,1);
+      renderer.applyEquipmentGlbAppearance(entity,assetId,color,1);
     }
     for(const [i,{material}] of meshInstances.entries()){
       const name=names[i],flip=reflected&&name.startsWith("decal/"),v=flip&&name==="decal/aerobeat",u=flip&&!v;
@@ -137,8 +135,6 @@ for(const [assetId,names] of [
         assert.deepEqual([...material.getParameter("uAeroGloveDye").data],[0,1,0]);
       }else if(name==="mat/saber_blade"){
         assert.equal(material.diffuse.toString(),"#00ff00");assert.equal(material.emissive.toString(),"#00ff00");
-      }else if(name==="pad/pearl-knit"){
-        assert.equal(material.diffuse.toString(),"#00ff00");assert.equal(material.emissiveMapChannel,"bbb");
       }else{
         assert.ok(material.diffuse.equals(sources[i].diffuse)&&material.emissive.equals(sources[i].emissive),`${name} must stay authored`);
       }

@@ -370,7 +370,8 @@ export class AeroPlayCanvasRenderer {
     this.feedbackTextVisible=true;
     /** Current frame's word-only staging, retained for paused visibility changes. @type {{object:import("./gameplay-scene-model.js").AeroGameplaySceneObject,drawOrder:number,trackY:number}[]} */ this.feedbackTextFrame=[];
     this.transitionCueTimeline=createTransitionCueTimeline([]);
-    /** Shortest real note spawn lead seen since the cue timeline was set. @type {number|null} */ this.noteSpawnLeadMs=null;
+    /** Since the cue timeline was set: shortest real note spawn lead (unclipped, and clipped at song start) and every ">>" final note seen.
+     * @type {{leadMs:number|null,clippedLeadMs:number|null,finals:Map<string,{turn:string,ms:number}>}} */ this.laneSwitchSeen={leadMs:null,clippedLeadMs:null,finals:new Map()};
     /** @type {TransitionSignComponent|null} */ this.transitionSign=null;
     /** Native lane parent only; environment, world rig and camera never enter it. @type {pc.Entity|null} */ this.gameplayLaneRoot=null;
     /** Hosted-world lifecycle counters (m5ix.19): full builds, cheap reuses of a parked world, and own Applications created. */ this.hostedWorldBuilds=0;this.hostedWorldReuses=0;this.applicationsCreated=0;
@@ -593,7 +594,7 @@ export class AeroPlayCanvasRenderer {
    * @param {Parameters<typeof createTransitionCueTimeline>[0]} cues
    * @param {Parameters<typeof createTransitionCueTimeline>[1]} [options]
    */
-  setTransitionCueTimeline(cues,options){if(this.destroyed)return this.describe();this.transitionCueTimeline=createTransitionCueTimeline(cues,options);this.departingGlass=null;this.noteSpawnLeadMs=null;this.transitionSign?.hide();this.prepareTransitionSign();return this.describe();}
+  setTransitionCueTimeline(cues,options){if(this.destroyed)return this.describe();this.transitionCueTimeline=createTransitionCueTimeline(cues,options);this.departingGlass=null;this.laneSwitchSeen={leadMs:null,clippedLeadMs:null,finals:new Map()};this.transitionSign?.hide();this.prepareTransitionSign();return this.describe();}
   disposeTransitionSign(){this.transitionSign?.dispose();this.transitionSign=null;}
   /** Paint, upload and link the timeline's signs ahead of play: called when the timeline is set and again from the
    * gameplay warm-up (attach, hosted attach, context restore). */
@@ -1398,9 +1399,17 @@ export class AeroPlayCanvasRenderer {
     const destination=frame.transitionDestinationLaneFrame;
     if(!this.xr?.presenting)return null;
     // The spawn lead the notes actually use (Early Spawn and per-song distance included), not the Test setting.
-    // The shortest lead seen this song bounds when every old-lane note has spawned (a spawn clipped
-    // at song start only shortens it, which switches later, never earlier).
-    for(const target of frame.targets)if(target.kind!=='obstacle'&&Number.isFinite(target.beatCenterMs))this.noteSpawnLeadMs=Math.min(this.noteSpawnLeadMs??Infinity,noteSpawnLeadMs(target,this.tuning,this.testPresentationConfig));
+    // The shortest lead seen bounds when every old-lane note has spawned. A spawn clipped at song start
+    // understates it, so it is only a fallback. The assembly also marks each turn's chart-final old-lane
+    // note(s) ">>" (laneChangeFinal); remember them, since one can pass before its warning starts.
+    const seen=this.laneSwitchSeen;
+    for(const target of frame.targets){
+      if(target.kind==='obstacle'||!Number.isFinite(target.beatCenterMs))continue;
+      const lead=noteSpawnLeadMs(target,this.tuning,this.testPresentationConfig);
+      if(lead<target.beatCenterMs)seen.leadMs=Math.min(seen.leadMs??Infinity,lead);else seen.clippedLeadMs=Math.min(seen.clippedLeadMs??Infinity,lead);
+      const turn=/** @type {{laneChangeFinal?:{turn?:string}}} */(target).laneChangeFinal?.turn;
+      if(turn==='left'||turn==='right')seen.finals.set(target.id,{turn,ms:target.beatCenterMs});
+    }
     // Assembly drops the destination frame at the cut. Finish both glass
     // animations after it, without rotating the player or the new notes.
     if(!destination){
@@ -1418,26 +1427,24 @@ export class AeroPlayCanvasRenderer {
     // Projection drops resolved notes after their feedback. Remember each
     // departing note's scheduled arrival through this warning and past the cut.
     const prior=this.departingGlass,cues=this.transitionCueTimeline.cues;
-    // The assembly marks this turn's chart-final old-lane note(s) ">>" (laneChangeFinal), looking
-    // after the previous turn's cut and at most 6 s before this warning.
+    // The ">>" note(s) for this turn are chosen after the previous turn's cut and at most 6 s before this warning.
     const state=prior?.cue===cue?prior:{cue,floorMs:cue.endMs,finalMs:null,
       finalFromMs:Math.max(cue.startMs-6000,cues.slice(0,cues.indexOf(cue)).reduce((cut,c)=>c.kind==='left'||c.kind==='right'?c.endMs:cut,-Infinity)),
       pivot,notes:new Map(),cut:cue.endMs,yaw:destination.yawDegrees,fromYaw:frame.gameplayLaneFrame?.yawDegrees??0,rotation:rotation.clone().invert()};
+    for(const final of seen.finals.values())if(final.turn===cue.kind&&final.ms>=state.finalFromMs&&final.ms<cue.endMs)state.finalMs=Math.max(state.finalMs??-Infinity,final.ms);
     const arriving=new Set(),departing=[];
     for(const target of frame.targets){
       if((target.intervalStartMs??target.beatCenterMs)>=cue.endMs)arriving.add(target.id);
-      // Bombs and walls are never hit or missed, so they do not hold the old glass.
-      else if(target.kind!=='bomb'&&target.kind!=='obstacle'){
-        departing.push(target);
-        if(/** @type {{laneChangeFinal?:{turn?:string}}} */(target).laneChangeFinal?.turn===cue.kind&&target.beatCenterMs>=state.finalFromMs)state.finalMs=Math.max(state.finalMs??-Infinity,target.beatCenterMs);
-      }
+      // Bombs and walls are never hit or missed, so they do not hold the old glass. Once the ">>"
+      // final note is known it is the trigger: a later guard or knee does not flip the glass back.
+      else if(target.kind!=='bomb'&&target.kind!=='obstacle'&&(state.finalMs===null||target.beatCenterMs<=state.finalMs))departing.push(target);
     }
-    // The ">>" final note's chart arrival is the trigger. Until it is seen, every old-lane note has
-    // spawned by cut - the real spawn lead; before any note has spawned, wait for the cut. A newly
-    // learned earlier floor (the song's first note appears mid-warning) never reaches back past this frame,
-    // so the scene turns once, without a jump.
-    const floorMs=state.finalMs!==null?Math.max(cue.startMs,state.finalMs):this.noteSpawnLeadMs===null?cue.endMs:Math.max(cue.startMs,cue.endMs-this.noteSpawnLeadMs);
-    state.floorMs=state!==prior||floorMs>=state.floorMs?floorMs:Math.max(floorMs,Math.min(state.floorMs,frame.nowMs));
+    // Turn at the ">>" note's chart arrival; without one, once every old-lane note has spawned
+    // (cut - real lead); before any note has spawned, at the cut. A newly learned earlier time (the
+    // song's first notes appear mid-warning) only applies from now on, so the scene turns once, without a jump.
+    const lead=seen.leadMs??seen.clippedLeadMs;
+    const floorMs=state.finalMs!==null?Math.max(cue.startMs,state.finalMs):lead===null?cue.endMs:Math.max(cue.startMs,cue.endMs-lead);
+    state.floorMs=state===prior&&floorMs<state.floorMs?Math.max(floorMs,Math.min(state.floorMs,frame.nowMs)):floorMs;
     this.departingGlass=state;
     const glass=this.laneSwitchGlass(state,frame,departing);
     return {rotation,pivot,arriving,cue,...glass,nowMs:frame.nowMs};

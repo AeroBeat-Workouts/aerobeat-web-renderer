@@ -771,7 +771,8 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
     if(!kneeFlight.visible||kneeAlpha===0)continue;
     const bonk=frame.reducedMotion?0:Math.sin(Math.PI*Math.min(1,motion*4));
     const target=sceneObject(`knee-hand-${eventId}-${endpointSide}-endpoint`,"icon",endpointSide,eventId,{x:endpoint.x,y:endpoint.y+kneeFlight.liftY+.16*bonk-motion*motion*.45,z:kneeZ+motion*.2},{x:noteScale*(1+.22*bonk),y:noteScale*(1-.28*bonk),z:noteScale},null,"knee-strike/target-v1",motion*.55,kneeAlpha,null,false,false,null,null,kneeZ,10,null,null,null,null,missed?MISS_COLOR:null);
-    objects.push(Object.freeze({...target,kneeHand:endpointSide,kneeTiltXRad:-Math.PI/4+motion*.8}));
+    // The star faces down and toward the athlete (+45° X), where the rising knee comes from; the bonk knocks it back up.
+    objects.push(Object.freeze({...target,kneeHand:endpointSide,kneeTiltXRad:Math.PI/4-motion*.8}));
   }
   return objects;
 }

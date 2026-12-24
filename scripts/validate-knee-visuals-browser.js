@@ -107,7 +107,7 @@ try{
     assert.equal(ready("grabber").y,2);assert.equal(ready("grabber","right").z,0);
     const descent=await check("descent",3700,[2,1,1]);
     assert.equal(descent("grabber").y,1.25);assert.deepEqual(descent("grabber").rgb,[255,0,0]);
-    assert.ok(descent("target").z<0&&Math.abs(descent("target").tilt+45)<.001);
+    assert.ok(descent("target").z<0&&Math.abs(descent("target").tilt-45)<.001);
     for(const name of ["failed","cancelled","miss"]){
       const miss=await check(name,name==="miss"?4100:3900,[2,1,1]);
       assert.deepEqual(miss("grabber").rgb,[255,0,0]);assert.equal(miss("target").sy,descent("target").sy);

@@ -142,8 +142,16 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
  *  0.42 x (ambient ~0.75 + 2 N.L) spans ~0.32-1.16x albedo, matching the avatar's .28-1.15x
  *  key/fill response under the 0.85 ambient + intensity-2 directional scene light. */
 const GLOVE_LIT_GAIN_SRGB=Math.pow(.42,1/2.2);
-/** VR glove visual scale per (rig.scale / pose.scale); 0.495 gives 1.65x at default calibration (6vu.1, FINDINGS glove-scale). */
+/** Immersive (VR and AR) glove visual scale per (rig.scale / pose.scale): metres per glove-model unit. 0.495 gives 1.65x at default calibration (6vu.1, FINDINGS glove-scale). */
 const XR_GLOVE_VISUAL_SCALE=.495;
+/** Controller grip -> glove (223). WebXR gripSpace: -Z runs along the handle toward the thumb, +X/-X out of the back of the
+ *  right/left hand, +Y back along the arm. The glove model has its knuckles at -Z and the back of the hand at +Y, so knuckles
+ *  go to grip -Y (the punch) and the back of the hand to the hand's back. Right uses the mirrored model (local X scale -1). */
+const XR_GRIP_TO_GLOVE=Object.freeze({left:Object.freeze([-.5,.5,.5,.5]),right:Object.freeze([-.5,-.5,-.5,.5])});
+/** Glove-model point (Y, Z) that sits on the grip origin, the centroid of the curled fingers: inside the fist, behind the knuckles. */
+const XR_GLOVE_FIST_CENTRE=Object.freeze({y:-.01,z:-.05});
+/** Assembly anchor offset along grip -Z (src/xr-equipment-source.js xrGloveForwardOffsetM); undone visually for controllers. */
+const XR_GLOVE_ANCHOR_OFFSET_M=.06;
 // The GLB reuses the base texture for emission. Select cyan by its green + blue
 // excess over red, not just brightness: white shell and dark webbing stay neutral.
 // PlayCanvas evaluates getAlbedo before getEmission, so both share one sample.
@@ -824,10 +832,12 @@ export class AeroPlayCanvasRenderer {
    */
   xrGloveVisualScale(pose){
     const rig=this.xrRigState;
-    if(!this.xr?.presenting||this.xr.effectiveMode!=="vr"||!rig||!(rig.scale>0)||!(pose?.scale>0))return 1;
+    if(!this.xr?.presenting||!rig||!(rig.scale>0)||!(pose?.scale>0))return 1;
     const k=XR_GLOVE_VISUAL_SCALE*rig.scale/pose.scale;
     return Number.isFinite(k)&&k>0?k:1;
   }
+  /** True while this hand holds a tracked controller (not hand tracking): its pose is the grip, not the wrist. @param {"left"|"right"} hand */
+  xrControllerHeld(hand){for(const source of this.app?.xr?.input?.inputSources??[])if(source.handedness===hand&&source.grip&&!source.hand)return true;return false;}
   /** Keep the wrist pose positive; offset and right-hand reflection are child-local. */
   stageGlove(role,pose,color,alpha){
     const poolKey=`equipment/boxing-glove-v1:${role}`,loaderMode=this.gameplayAssetLoader.describe().state,resourceId=gloveResourceId;
@@ -838,9 +848,13 @@ export class AeroPlayCanvasRenderer {
     this.applyResolvedEquipmentPose(root,pose);this.equipmentUsed?.add(root);
     if(glbEntity){
       glbEntity.enabled=true;this.equipmentUsed?.add(glbEntity);glbEntity.name=`equipment-${role}-model`;
-      glbEntity.setLocalPosition(0,0,gloveGeometry.offsetZ);
-      const k=this.xrGloveVisualScale(pose);
-      glbEntity.setLocalScale(role==="right_wrist"?-k:k,k,k);glbEntity.setLocalEulerAngles(0,0,0);
+      const k=this.xrGloveVisualScale(pose),right=role==="right_wrist",grip=k!==1&&this.xrControllerHeld(right?"right":"left");
+      glbEntity.setLocalScale(right?-k:k,k,k);
+      if(grip){
+        // Fist around the Touch grip: rotate grip axes to glove axes and put the fist centre on the grip origin.
+        const q=XR_GRIP_TO_GLOVE[right?"right":"left"],c=XR_GLOVE_FIST_CENTRE,back=XR_GLOVE_ANCHOR_OFFSET_M*this.xrRigState.scale/pose.scale;
+        glbEntity.setLocalRotation(q[0],q[1],q[2],q[3]);glbEntity.setLocalPosition((right?-1:1)*k*c.y,-k*c.z,back);
+      }else{glbEntity.setLocalPosition(0,0,gloveGeometry.offsetZ);glbEntity.setLocalEulerAngles(0,0,0);}
       this.applyEquipmentGlbAppearance(glbEntity,resourceId,color,alpha);
     }else{
       const body=entries[1],accent=entries[2];if(!body||!accent)return;

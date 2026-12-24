@@ -22,7 +22,7 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{cuePhase:"inactive"|"prepare"|"hold"|"descent"|"recovery"|"complete",sequencePhase:"prepare"|"hold"|"wait"|"descent"|"recovery"|"complete"|"failed"|"cancelled",active:boolean,expectedProgress:number,contactTimeMs:number|null,hands:Partial<Record<"left"|"right",AeroKneeHandView>>}} AeroKneeHandSequenceView */
 /** Caller owns the authored phases, mirrored strike side and actual successful contact. @typedef {{eventId:string,beatCenterMs:number,endpointSide:"left"|"right",phases:AeroKneeHandPhases,ghostStartMs?:number,normalSpawnMs?:number,skyPreludeStartMs?:number,trails:Partial<Record<"left"|"right",readonly AeroKneeHandPoint[]>>,view:AeroKneeHandSequenceView}} AeroKneeHandSequence */
 /** @typedef {{active:boolean,xDeflection:number,yDeflection:number}} AeroDesiredCameraDeflection */
-/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,earlySpawnDistanceWorldUnits?:number,ghostNotes?:boolean,webcamBoxing?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,signCountdown?:{label:string,progress:number}|null,songVideo?:HTMLVideoElement|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,kneeEnabled?:boolean,kneePresentation?:Readonly<{sizeScale:number,speedScale:number,flyInHeightWorldUnits:number|null}>,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
+/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,earlySpawnDistanceWorldUnits?:number,ghostNotes?:boolean,webcamBoxing?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,signCountdown?:{label:string,progress:number}|null,songVideo?:HTMLVideoElement|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,kneeEnabled?:boolean,kneePresentation?:Readonly<{sizeScale:number,speedScale:number,flyInHeightWorldUnits:number|null,guideStartMs?:number,guideCurve?:number}>,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
 /** @typedef {"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"} AeroAftermathFamily */
 /** Bounded assembly-owned hit-success aftermath entry; the 7-beat FIFO and eviction marking are assembly-owned. Punch `mode` picks the launch curve: `straight` | `hook` | `uppercut` — hooks take the hand sign toward center (left +X, right -X). Flow `mode` is `single` or `slice` (slice = two complementary side pieces with seeded horizontal separation + independent tumble). Guard `mode` is `bonk` (tiny pop impulse, then falls to the floor). 0.0.56 W2: `shape` carries the hit note's ACTUAL asset shape (`"arrow"` for directional notes, `"orb"` for directionless / any notes) so the "hit corpse" is a cut-in-half of the note's real glyph — not a generic circle for everything. Absent (legacy entries) falls back to the per-family default. m5ix.22: the corpse fill desaturates from the note's HAND colour (the active gameplay theme's note colour); an `appearanceColor` key from older callers is tolerated and ignored. 0.0.63 D5: optional `sliceT` (number 0..1) is the fraction along the glyph's long axis where the saber blade actually crossed at cut time (0 = tail, 1 = tip/head, 0.5 = midpoint); the renderer retains this scored metadata but the visual always splits the authored GLB along local X=0 for its entire tail-to-tip length (or an orb diameter), independent of crossing. @typedef {{targetId:string,hitCommitMs:number,family:AeroAftermathFamily,hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"single"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",sliceT?:number,guardSeparationWU?:number,evictedAtMs?:number,direction?:import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection|null}} AeroAftermathEntry */
 /** Assembly-owned bounded hazard-contact event (obstacle head collision, bomb touch); the renderer only derives the vignette envelope. @typedef {{eventId:string,atMs:number}} AeroHazardContactEvent */
@@ -715,7 +715,7 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
   const objects=[],now=frame.nowMs,look=frame.kneePresentation??defaultKneePresentation;
   const noteScale=tuning.noteScaleFactor*look.sizeScale,unitsPerMs=tuning.worldUnitsPerMs*look.speedScale;
   for(const sequence of sequences){
-    const {eventId,trails,view,beatCenterMs,phases,endpointSide}=sequence;
+    const {eventId,view,beatCenterMs,phases,endpointSide}=sequence;
     const {normalSpawnMs,skyStartMs}=noteSpawnTiming(sequence,tuning,config);
     // Rings and knee are two arrivals with the ordinary note's lead and fly-in:
     // rings reach the athlete at holdStart, the knee at contact.
@@ -723,7 +723,8 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
     const approach=arrivalMs=>{
       const joinMs=arrivalMs-leadMs,startMs=joinMs-skyMs;
       const sky=testPresentationSkyOffsetY(now,startMs,joinMs,config);
-      return {joinMs,visible:now>=(config.skyMode==="prelude"?startMs:joinMs),
+      const visibleMs=config.skyMode==="prelude"?startMs:joinMs;
+      return {joinMs,visibleMs,visible:now>=visibleMs,
         liftY:sky===0?0:sky*(look.flyInHeightWorldUnits===null?1:look.flyInHeightWorldUnits/config.skyPreludeHeightWorldUnits)};
     };
     // A failed grab is a miss, not permission to remove an approaching cue. It
@@ -738,25 +739,36 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
     const ringFlight=approach(phases.holdStartMs),ringAlpha=alphaFor(ringFlight.joinMs,phases.holdStartMs);
     // Rings wait at the athlete through the ready gap and the slam.
     const ringZ=contact===null?timestampToWorldZ(phases.holdStartMs,Math.min(now,phases.holdStartMs),unitsPerMs)+passingZ:0;
+    /** @type {AeroWorldPosition[]} */ const ringCentres=[];
     if(ringFlight.visible&&ringAlpha>0)for(const hand of /** @type {const} */(["left","right"])){
       const handView=view.hands[hand];if(!handView)continue;
-      const id=`knee-hand-${eventId}-${hand}`,points=trails[hand].map(kneeHandPresentationPoint);
+      const id=`knee-hand-${eventId}-${hand}`;
       const ringPosition=kneeHandPresentationPoint(now>=phases.holdStartMs&&handView.actualPosition!==null?handView.actualPosition:handView.cuePosition);
       const ringSize=noteScale*(1+.18*Math.sin(Math.PI*Math.min(1,motion*5)));
       const ring=sceneObject(`${id}-cue`,"icon",hand,eventId,{x:ringPosition.x+(hand==="left"?-1:1)*motion*.3,y:ringPosition.y+ringFlight.liftY-motion*motion*1.4,z:ringZ+motion*.25},{x:ringSize,y:ringSize,z:ringSize},null,"knee-strike/grabber-v1",motion===0?0:motion*(hand==="left"?-1:1)*1.2,ringAlpha,null,false,false,null,null,ringZ,10,null,null,null,null,missed?MISS_COLOR:contact===null?null:"#808080");
       objects.push(Object.freeze({...ring,kneeHand:hand,kneeTiltXRad:motion*.7}));
-      if(contact!==null||missed)continue;
-      // Keep the authored calibrated path; animate its existing beads rapidly
-      // toward the lower endpoint during the slam, not a second progress ring.
-      const trail=sceneObject(`${id}-trail`,"icon",hand,eventId,{x:0,y:ringFlight.liftY,z:ringZ},{x:1,y:1,z:1},null,"knee-strike/trail-v1",0,ringAlpha,null,false,false,null,null,ringZ,10,null,null,null);
-      objects.push(Object.freeze({...trail,kneeHand:hand,kneeTiltXRad:0,kneeTrailPoints:Object.freeze(points),kneeTrailPhase:frame.reducedMotion||now<phases.descentStartMs?0:((now-phases.descentStartMs)/(beatCenterMs-phases.descentStartMs)*2)%1}));
+      ringCentres.push({x:ringPosition.x,y:ringPosition.y+ringFlight.liftY,z:ringZ});
     }
     const kneeFlight=approach(beatCenterMs),kneeAlpha=alphaFor(kneeFlight.joinMs,beatCenterMs);
-    if(!kneeFlight.visible||kneeAlpha===0)continue;
     const kneeZ=contact===null?timestampToWorldZ(beatCenterMs,now,unitsPerMs):0;
     // Dec9 canonical knee cells are left (1,0) / right (2,0). Exactly one knee
     // per strike; endpointSide is authored, alternating and already mirrored.
     const endpoint=kneeHandPresentationPoint({x:endpointSide==="left"?1:2,y:0});
+    if(ringCentres.length>0&&contact===null&&!missed){
+      // One guide path from the centre between the rings. It stays collapsed there
+      // until guideStartMs before contact, then reaches toward the knee target's
+      // current position and ends exactly on it at contact. The existing beads
+      // still run toward the end of the path during the slam.
+      const centre={x:ringCentres.reduce((a,p)=>a+p.x,0)/ringCentres.length,y:ringCentres.reduce((a,p)=>a+p.y,0)/ringCentres.length,z:ringZ};
+      const guideStartMs=look.guideStartMs??defaultKneePresentation.guideStartMs,guideCurve=look.guideCurve??defaultKneePresentation.guideCurve;
+      // Never reach for a knee that has not appeared yet: start no earlier than its own arrival.
+      const guideFromMs=Math.max(beatCenterMs-guideStartMs,kneeFlight.visibleMs),guideSpanMs=beatCenterMs-guideFromMs;
+      const spread=guideSpanMs<=0?1:Math.pow(clamp((now-guideFromMs)/guideSpanMs,0,1),guideCurve);
+      const end={x:(endpoint.x-centre.x)*spread,y:(endpoint.y+kneeFlight.liftY-centre.y)*spread,z:(kneeZ-centre.z)*spread};
+      const trail=sceneObject(`knee-hand-${eventId}-${endpointSide}-trail`,"icon",endpointSide,eventId,centre,{x:1,y:1,z:1},null,"knee-strike/trail-v1",0,ringAlpha,null,false,false,null,null,ringZ,10,null,null,null);
+      objects.push(Object.freeze({...trail,kneeHand:endpointSide,kneeTiltXRad:0,kneeTrailPoints:Object.freeze([{x:0,y:0,z:0},end]),kneeTrailPhase:frame.reducedMotion||now<phases.descentStartMs?0:((now-phases.descentStartMs)/(beatCenterMs-phases.descentStartMs)*2)%1}));
+    }
+    if(!kneeFlight.visible||kneeAlpha===0)continue;
     const bonk=frame.reducedMotion?0:Math.sin(Math.PI*Math.min(1,motion*4));
     const target=sceneObject(`knee-hand-${eventId}-${endpointSide}-endpoint`,"icon",endpointSide,eventId,{x:endpoint.x,y:endpoint.y+kneeFlight.liftY+.16*bonk-motion*motion*.45,z:kneeZ+motion*.2},{x:noteScale*(1+.22*bonk),y:noteScale*(1-.28*bonk),z:noteScale},null,"knee-strike/target-v1",motion*.55,kneeAlpha,null,false,false,null,null,kneeZ,10,null,null,null,null,missed?MISS_COLOR:null);
     objects.push(Object.freeze({...target,kneeHand:endpointSide,kneeTiltXRad:-Math.PI/4+motion*.8}));
@@ -764,12 +776,15 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
   return objects;
 }
 /** Knee look settings supplied by the host. Null fly-in height uses the ordinary note height. */
-const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null});
+const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,guideStartMs:1500,guideCurve:1.5});
 /** @param {unknown} value */
 function isValidKneePresentation(value){
-  if(!isKneeHandRecord(value,["sizeScale","speedScale","flyInHeightWorldUnits"]))return false;
-  const look=/** @type {{sizeScale:unknown,speedScale:unknown,flyInHeightWorldUnits:unknown}} */(value);
-  return typeof look.sizeScale==="number"&&look.sizeScale>=.1&&look.sizeScale<=3&&typeof look.speedScale==="number"&&look.speedScale>=.1&&look.speedScale<=4&&(look.flyInHeightWorldUnits===null||typeof look.flyInHeightWorldUnits==="number"&&look.flyInHeightWorldUnits>=0&&look.flyInHeightWorldUnits<=50);
+  // guideStartMs and guideCurve are optional, so older three-key hosts still work.
+  const optional=value&&typeof value==="object"?["guideStartMs","guideCurve"].filter(key=>Object.prototype.hasOwnProperty.call(value,key)):[];
+  if(!isKneeHandRecord(value,["sizeScale","speedScale","flyInHeightWorldUnits",...optional]))return false;
+  const look=/** @type {{sizeScale:unknown,speedScale:unknown,flyInHeightWorldUnits:unknown,guideStartMs?:unknown,guideCurve?:unknown}} */(value);
+  const within=(/** @type {unknown} */ v,/** @type {number} */ min,/** @type {number} */ max)=>v===undefined||typeof v==="number"&&v>=min&&v<=max;
+  return typeof look.sizeScale==="number"&&look.sizeScale>=.1&&look.sizeScale<=3&&typeof look.speedScale==="number"&&look.speedScale>=.1&&look.speedScale<=4&&(look.flyInHeightWorldUnits===null||typeof look.flyInHeightWorldUnits==="number"&&look.flyInHeightWorldUnits>=0&&look.flyInHeightWorldUnits<=50)&&within(look.guideStartMs,200,4000)&&within(look.guideCurve,.3,4);
 }
 /** Strict resolved poses, with no previous-frame retention or invented hand positions. @param {AeroGameplayFrame["equipmentColliderPoses"]} value @param {"flow"|"boxing"} mode */
 function normalizeColliderPoses(value,mode){

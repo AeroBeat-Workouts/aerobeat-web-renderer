@@ -103,13 +103,13 @@ try{
       if(name!=="expired")assert.ok(changed>100,`${label}: only ${changed} changed framebuffer pixels`);
       return (asset,side="left")=>actors.find(a=>a.asset===asset&&a.side===side);
     }
-    const ready=await check("ready",3000,[2,2,0]);
+    const ready=await check("ready",3000,[2,1,0]);
     assert.equal(ready("grabber").y,2);assert.equal(ready("grabber","right").z,0);
-    const descent=await check("descent",3700,[2,2,1]);
+    const descent=await check("descent",3700,[2,1,1]);
     assert.equal(descent("grabber").y,1.25);assert.deepEqual(descent("grabber").rgb,[255,0,0]);
     assert.ok(descent("target").z<0&&Math.abs(descent("target").tilt+45)<.001);
     for(const name of ["failed","cancelled","miss"]){
-      const miss=await check(name,name==="miss"?4100:3900,[2,2,1]);
+      const miss=await check(name,name==="miss"?4100:3900,[2,1,1]);
       assert.deepEqual(miss("grabber").rgb,[255,0,0]);assert.equal(miss("target").sy,descent("target").sy);
     }
     const impact=await check("impact",3950,[2,0,1]),pop=await check("pop",4025,[2,0,1]),fall=await check("fall",4450,[2,0,1]);
@@ -121,7 +121,7 @@ try{
     assert.equal(impact("target").z,0);assert.ok(pop("target").y>0&&pop("target").sy<impact("target").sy);
     assert.ok(fall("target").y<0);await check("expired",4550,[0,0,0]);
     await check("ghost",3700,[0,0,0]);await check("ghostHit",4025,[0,0,0]);
-    const rewind=await check("rewind",3700,[2,2,1]);
+    const rewind=await check("rewind",3700,[2,1,1]);
     assert.deepEqual(rewind("grabber","right").rgb,[0,255,0]);assert.ok(rewind("grabber","right").depthWrite);
     assert.equal(rewind("target","right").x,.5);
     const single=await check("single",3700,[1,1,1]);

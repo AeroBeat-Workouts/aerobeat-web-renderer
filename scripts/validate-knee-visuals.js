@@ -18,28 +18,55 @@ const objects=(change={})=>model(change).objects.filter(o=>o.targetId==="drop");
 const at=(nowMs,row=sequence,change={})=>objects({nowMs,kneeHandSequences:[row],...change});
 const find=(list,side,part)=>list.find(o=>o.id===`knee-hand-drop-${side}-${part}`);
 const ready=at(3000,{...sequence,view:{...view,cuePhase:"hold",sequencePhase:"wait",expectedProgress:0}}),held=objects();
-assert.equal(ready.length,5);assert.equal(held.length,5);
+assert.equal(ready.length,4);assert.equal(held.length,4,"two rings, one shared guide path, one knee");
 assert.deepEqual(objects({presentation:"flow"}),held,"Flow and Boxing consume identical helper geometry");
 assert.deepEqual(objects({seated:true}),held,"Seated uses the same calibrated-upper-reach action");
 const unchanged=JSON.stringify(sequence);objects();assert.equal(JSON.stringify(sequence),unchanged);
 for(const side of ["left","right"]){
-  const cue=find(held,side,"cue"),trail=find(held,side,"trail");
+  const cue=find(held,side,"cue");
   assert.equal(cue.assetId,"knee-strike/grabber-v1");assert.equal(cue.kneeHand,side);
   assert.deepEqual(cue.position,{x:trails[side][0].x-1.5,y:2.8,z:0});
   assert.deepEqual(cue.scale,{x:1,y:1,z:1});assert.equal(cue.kneeTiltXRad,0);
-  assert.equal(trail.assetId,"knee-strike/trail-v1");
-  assert.deepEqual(trail.kneeTrailPoints,trails[side].map(p=>({x:p.x-1.5,y:p.y,z:0})));
-  assert.equal(find(ready,side,"trail").kneeTrailPhase,0);
-  assert.equal(find(at(3475),side,"trail").kneeTrailPhase,.25);
-  assert.equal(find(at(3775),side,"trail").kneeTrailPhase,.25,"second downward cycle");
-  assert.equal(find(objects({reducedMotion:true}),side,"trail").kneeTrailPhase,0);
   const single=at(3500,{...sequence,endpointSide:side,trails:{[side]:trails[side]},view:{...view,hands:{[side]:view.hands[side]}}});
   assert.equal(single.length,3);assert.ok(single.every(o=>o.kneeHand===side));
+}
+{ // One guide path from the ring centre; its beads still run down during the slam.
+  const trail=find(held,"left","trail");
+  assert.equal(trail.assetId,"knee-strike/trail-v1");assert.equal(trail.kneeHand,"left");assert.equal(find(held,"right","trail"),undefined);
+  assert.equal(find(ready,"left","trail").kneeTrailPhase,0);
+  assert.equal(find(at(3475),"left","trail").kneeTrailPhase,.25);
+  assert.equal(find(at(3775),"left","trail").kneeTrailPhase,.25,"second downward cycle");
+  assert.equal(find(objects({reducedMotion:true}),"left","trail").kneeTrailPhase,0);
+  const near=(a,b,what)=>{for(const k of ["x","y","z"])assert.ok(Math.abs(a[k]-b[k])<1e-9,`${what} ${k}: ${a[k]} vs ${b[k]}`);};
+  const tip=list=>{const t=find(list,"left","trail"),e=t.kneeTrailPoints.at(-1);return {x:t.position.x+e.x,y:t.position.y+e.y,z:t.position.z+e.z};};
+  // Rings waiting, knee still far: the dots sit collapsed at the centre between the rings, at ring depth.
+  for(const nowMs of [1400,2400,2499]){
+    const parts=at(nowMs),l=find(parts,"left","cue").position,r=find(parts,"right","cue").position,t=find(parts,"left","trail");
+    near(t.position,{x:(l.x+r.x)/2,y:(l.y+r.y)/2,z:l.z},`centre at ${nowMs}`);
+    assert.ok(t.kneeTrailPoints.every(p=>p.x===0&&p.y===0&&p.z===0),`collapsed at ${nowMs}`);
+    if(nowMs>=2000)assert.ok(find(parts,"left","endpoint").position.z< -3,"the knee is still far away");
+  }
+  // Within guideStartMs (default 1500, curve 1.5) of contact the path reaches toward the knee's current position.
+  const mid=at(3250),midTip=tip(mid),star=find(mid,"left","endpoint").position,centre=find(mid,"left","trail").position;
+  near(midTip,{x:centre.x+(star.x-centre.x)*.5**1.5,y:centre.y+(star.y-centre.y)*.5**1.5,z:centre.z+(star.z-centre.z)*.5**1.5},"mid-approach");
+  // Progress 1: the path ends exactly on the knee target.
+  for(const nowMs of [4000])near(tip(at(nowMs)),find(at(nowMs),"left","endpoint").position,"ends on the knee");
+  {const t=tip(at(3950)),e=find(at(3950),"left","endpoint").position;const c=find(at(3950),"left","trail").position,gap=Math.hypot(t.x-e.x,t.y-e.y,t.z-e.z),span=Math.hypot(c.x-e.x,c.y-e.y,c.z-e.z);assert.ok(gap<.06*span,`just before contact the path nearly reaches the knee: ${gap} of ${span}`);}
+  // The tunables change the result.
+  const look=extra=>({kneePresentation:{sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,...extra}});
+  const linear=tip(at(3250,sequence,look({guideCurve:1})));
+  near(linear,{x:centre.x+(star.x-centre.x)*.5,y:centre.y+(star.y-centre.y)*.5,z:centre.z+(star.z-centre.z)*.5},"guideCurve 1 is linear");
+  assert.ok(find(at(3250,sequence,look({guideStartMs:200})),"left","trail").kneeTrailPoints.every(p=>p.x===0&&p.y===0&&p.z===0),"short guide start stays collapsed");
+  // The old three-key look and the new five-key look are both accepted; bad guide values are not.
+  assert.equal(at(3250,sequence,look({})).length,4);assert.equal(at(3250,sequence,look({guideStartMs:4000,guideCurve:.3})).length,4);
+  for(const bad of [{guideStartMs:199},{guideStartMs:4001},{guideCurve:.29},{guideCurve:4.1},{guideCurve:"1"},{guideStartMs:null},{extra:1}])assert.throws(()=>at(3250,sequence,look(bad)),/knee presentation/,JSON.stringify(bad));
+  // A miss or a contact hides the guide.
+  assert.equal(find(at(4300),"left","trail"),undefined);
 }
 // The displayed leg uses its canonical cell, not a grabbing hand's trail end.
 const leftGrab=at(3500,{...sequence,endpointSide:"right",trails:{left:trails.left},view:{...view,hands:{left:view.hands.left}}});
 assert.equal(leftGrab.length,3);
-for(const part of ["cue","trail"])assert.deepEqual(find(leftGrab,"left",part),find(held,"left",part));
+assert.deepEqual(find(leftGrab,"left","cue"),find(held,"left","cue"));assert.equal(find(leftGrab,"right","trail").kneeHand,"right");
 assert.deepEqual(find(leftGrab,"right","endpoint").position,{x:.5,y:0,z:timestampToWorldZ(4000,3500)});
 for(const endpointSide of ["left","right","left","right","right","left"]){
   const parts=at(3500,{...sequence,endpointSide});
@@ -54,12 +81,12 @@ for(const presentation of ["flow","boxing_collider"]){
     const row={...sequence,view:{...view,active:false,cuePhase:"inactive"}};
     const count=nowMs=>buildGameplaySceneModel({...base,presentation,nowMs,kneeHandSequences:[row]},undefined,undefined,config).objects.filter(o=>o.targetId==="drop").length;
     const rings=skyMode==="prelude"?400:1400,knee=skyMode==="prelude"?2000:3000;
-    assert.equal(count(rings-1),0);assert.equal(count(rings),4,"rings appear first, with the ordinary note lead before their own arrival");
-    assert.equal(count(knee-1),4);assert.equal(count(knee),5,"the knee appears later by exactly the ring-to-knee gap");
+    assert.equal(count(rings-1),0);assert.equal(count(rings),3,"rings appear first, with the ordinary note lead before their own arrival");
+    assert.equal(count(knee-1),3);assert.equal(count(knee),4,"the knee appears later by exactly the ring-to-knee gap");
   }
   for(const nowMs of [1000,2399,2400,3000,3399,3400,3999,4000,4100]){
-    const parts=at(nowMs,sequence,{presentation});assert.equal(parts.length,nowMs<2000?4:5);
-    for(const side of ["left","right"])for(const part of ["cue","trail"]){
+    const parts=at(nowMs,sequence,{presentation});assert.equal(parts.length,nowMs<2000?3:4);
+    for(const [side,part] of [["left","cue"],["right","cue"],["left","trail"]]){
       const o=find(parts,side,part);assert.equal(o.position.z,nowMs<2400?timestampToWorldZ(2400,nowMs):Math.max(0,timestampToWorldZ(4000,nowMs)));
       assert.equal(o.alpha,1);assert.equal(o.sortDepth,o.position.z);
     }
@@ -82,7 +109,7 @@ assert.equal(paused.overlay.kind,"paused");assert.ok(paused.objects.some(o=>o.ta
 const moving={...sequence,view:{...view,hands:{left:hand(trails.left[0],{x:1.1,y:2.2},.3),right:hand(trails.right[0],{x:1.8,y:1.4},.7)}}};
 assert.equal(find(at(2399,moving),"left","cue").position.y,2.8);
 for(const nowMs of [2400,3500]){
-  const parts=at(nowMs,moving);assert.equal(parts.length,5);
+  const parts=at(nowMs,moving);assert.equal(parts.length,4);
   for(const side of ["left","right"]){
     const {x,y}=moving.view.hands[side].actualPosition,ring=find(parts,side,"cue");
     assert.deepEqual(ring.position,{x:x-1.5,y,z:0});assert.equal(ring.scale.x,1);assert.equal(find(parts,side,"progress"),undefined);
@@ -157,12 +184,12 @@ const {scene:trailScene,native:root}=await nativeAsset("trail");
 const context={kneeTrailSources:new WeakMap()};
 const apply=object=>AeroPlayCanvasRenderer.prototype.applyKneeHandAsset.call(context,root,object);
 for(const side of ["left","right","left"]){
-  const trail=find(ready,side,"trail");apply(trail);
+  const trail={...find(ready,"left","trail"),kneeHand:side};apply(trail);
   assert.equal(root.findByName(side).enabled,true);assert.equal(root.findByName(side==="left"?"right":"left").enabled,false);
   const points=trail.kneeTrailPoints;
   for(const [index,point] of [[0,points[0]],[20,points.at(-1)]]){
     const p=root.findByName(`${side}/bead-${String(index).padStart(2,"0")}`).getLocalPosition();
-    assert.ok(Math.abs(p.x-point.x)<1e-12);assert.ok(Math.abs(p.y-point.y)<1e-12);assert.equal(p.z,0);
+    assert.ok(Math.abs(p.x-point.x)<1e-12);assert.ok(Math.abs(p.y-point.y)<1e-12);assert.ok(Math.abs(p.z-point.z)<1e-12);
   }
   assert.deepEqual([...root.findByName(side).getLocalPosition().toArray()],[0,0,0]);
   const bead=i=>root.findByName(`${side}/bead-${i}`).getLocalPosition();

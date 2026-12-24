@@ -56,7 +56,7 @@ for(const presentation of ["flow","boxing_collider"]){
   for(const [time,ring,knee] of [[11999,1,null],[12000,1,1],[12400,.5,1],[12800,0,1],[13600,0,.5]]){
     const on=kneeObjects(kneeModel(time,true,sequence,presentation)),off=kneeObjects(kneeModel(time,false,sequence,presentation));
     const stars=on.filter(o=>o.assetId==="knee-strike/target-v1"),rest=on.filter(o=>o.assetId!=="knee-strike/target-v1");
-    assert.equal(rest.length,ring===0?0:4);assert.ok(rest.every(o=>o.alpha===ring));
+    assert.equal(rest.length,ring===0?0:3);assert.ok(rest.every(o=>o.alpha===ring));
     assert.equal(stars.length,knee===null?0:1);assert.ok(stars.every(o=>o.alpha===knee));
     assert.deepEqual(on.map(o=>({...o,alpha:1})),off.filter(o=>on.some(n=>n.id===o.id)),"only alpha changes, not supplied judge-space geometry");
   }

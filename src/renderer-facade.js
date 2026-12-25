@@ -1695,18 +1695,19 @@ export class AeroPlayCanvasRenderer {
         await yieldGameplayWarmup();if(!current())return false;
         this.warmFlowSlicePrograms();
         if(this.flowSliceWarmupFailedGeneration===generation)throw new Error("Flow slice GPU programs did not link");
-        if(!await this.warmPooledPrograms()){if(current())throw new Error(this.gameplayPoolPrewarmError??"Gameplay pool GPU programs did not warm");return false;}
+        // Program warmup can outlast a song on slow devices, so create the spares alongside it.
+        const programsWarm=this.warmPooledPrograms();void this.growGameplayPools(current);
+        if(!await programsWarm){if(current())throw new Error(this.gameplayPoolPrewarmError??"Gameplay pool GPU programs did not warm");return false;}
         if(!current())return false;
         this.prepareTransitionSign();
         this.gameplayPoolPrewarmGeneration=generation;
-        void this.growGameplayPools(current);
         return true;
       }catch(error){if(current())this.gameplayPoolPrewarmError=error instanceof Error?error.message:String(error);return false;}
       finally{task.pending=false;}
     })();
     return task.promise;
   }
-  /** Runs after readiness, one entity per host task, so spares never delay a start. @param {()=>boolean} current */
+  /** One entity per host task, never awaited, so spares never delay a start. @param {()=>boolean} current */
   async growGameplayPools(current){
     for(const [assetId,count] of Object.entries(gameplayPoolSpares))for(let index=1;index<count;index++){
       await yieldGameplayWarmup();if(!current())return;
@@ -1744,7 +1745,8 @@ export class AeroPlayCanvasRenderer {
     const app=this.app,device=app?.graphicsDevice,generation=this.gameplayAssetLoader.describe().generation,poolGeneration=this.assetPoolGeneration;
     const current=()=>!signal?.aborted&&this.app===app&&!this.destroyed&&!this.contextLost&&!device?.contextLost&&this.assetPoolGeneration===poolGeneration&&this.gameplayAssetLoader.describe().generation===generation&&this.gameplayAssetLoader.describe().state==="ready";
     if(!app||!device||!current())return false;
-    const entities=[...this.pool,...[...this.assetPools.values()].flat(),...[...this.aftermathAssetPools.values()].flat(),...this.markerPool,...this.equipmentGlbEntities.values(),...this.feedbackPool.map((entry)=>entry.root),...(this.xrHud?[this.xrHud.entity]:[]),...(this.shadowFloorEntity?[this.shadowFloorEntity]:[])].filter((entity)=>!entity.enabled||entity===this.shadowFloorEntity);
+    // Copies of an asset share its programs: warm the first of each.
+    const entities=[...this.pool,...[...this.assetPools.values()].flatMap((entries)=>entries.slice(0,1)),...[...this.aftermathAssetPools.values()].flat(),...this.markerPool,...this.equipmentGlbEntities.values(),...this.feedbackPool.map((entry)=>entry.root),...(this.xrHud?[this.xrHud.entity]:[]),...(this.shadowFloorEntity?[this.shadowFloorEntity]:[])].filter((entity)=>!entity.enabled||entity===this.shadowFloorEntity);
     if(!entities.length)return false;
     this.pooledProgramWarmupCount++;
     let texture=null,target=null,cameraEntity=null,layer=null,warmupLightEntity=null,light=null;

@@ -108,6 +108,10 @@ async function observe(f,operation,onBoundary=()=>{}){
     assert.equal(f.draws.filter(draw=>draw.submitted.includes(f.renderer.saberClashEmitter.meshInstance)).length,1,'clash emitter submits exactly once');
     assert.equal(f.draws.length-procedural,162+1+1+1,'nine state passes for each of 17 asset instances plus feedback, plus vignette, the one shared burst program and the clash emitter');
     const count=f.draws.length;await f.renderer.prewarmGameplayPools();assert.equal(f.draws.length,count,'same completed generation not warmed again');
+    const arrows=f.renderer.assetPools.get("directional-arrow/rounded-outline-v1"),before=f.draws.length;arrows[0].enabled=true;f.saved.get(arrows[0]).enabled=true;
+    assert.equal(await f.renderer.warmPooledPrograms(),true);
+    const rewarmed=new Set(f.draws.slice(before).flatMap(draw=>draw.states.map(state=>state.entity)).filter(entity=>arrows.includes(entity)&&entity!==arrows[0]));
+    assert.deepEqual([...rewarmed],[arrows[1]],"rewarm draws one idle copy per asset");
     console.log(`PASS pool acquisition/task interleave, ${f.draws.length} isolated passes, idle restoration and generation reuse`);
   }finally{f.cleanup();}
 }

@@ -1758,8 +1758,8 @@ export class AeroPlayCanvasRenderer {
     const app=this.app,device=app?.graphicsDevice,generation=this.gameplayAssetLoader.describe().generation,poolGeneration=this.assetPoolGeneration;
     const current=()=>!signal?.aborted&&this.app===app&&!this.destroyed&&!this.contextLost&&!device?.contextLost&&this.assetPoolGeneration===poolGeneration&&this.gameplayAssetLoader.describe().generation===generation&&this.gameplayAssetLoader.describe().state==="ready";
     if(!app||!device||!current())return false;
-    // Copies of an asset share its programs: warm the first of each.
-    const entities=[...this.pool,...[...this.assetPools.values()].flatMap((entries)=>entries.slice(0,1)),...[...this.aftermathAssetPools.values()].flat(),...this.markerPool,...this.equipmentGlbEntities.values(),...this.feedbackPool.map((entry)=>entry.root),...(this.xrHud?[this.xrHud.entity]:[]),...(this.shadowFloorEntity?[this.shadowFloorEntity]:[])].filter((entity)=>!entity.enabled||entity===this.shadowFloorEntity);
+    // Copies of an asset share its programs: warm one idle copy of each.
+    const entities=[...this.pool,...[...this.assetPools.values()].flatMap((entries)=>entries.find((entity)=>!entity.enabled)??[]),...[...this.aftermathAssetPools.values()].flat(),...this.markerPool,...this.equipmentGlbEntities.values(),...this.feedbackPool.map((entry)=>entry.root),...(this.xrHud?[this.xrHud.entity]:[]),...(this.shadowFloorEntity?[this.shadowFloorEntity]:[])].filter((entity)=>!entity.enabled||entity===this.shadowFloorEntity);
     if(!entities.length)return false;
     this.pooledProgramWarmupCount++;
     let texture=null,target=null,cameraEntity=null,layer=null,warmupLightEntity=null,light=null;

@@ -5,6 +5,19 @@ import {sha256Hex} from "@aerobeat/web-hash";
 import {gameplayAssets,gameplayAssetInventorySha256,gameplayAssetProofSha256,gameplayAssetReleaseVersion,gameplayAssetSourceCommit,resolveGameplayAssetUrl} from "./gameplay-assets.js";
 
 const terminalStates=Object.freeze(["ready","error","fallback","disposed"]);
+// Saber and glove are held close to the eyes and seen at grazing angles; anisotropic filtering keeps their art sharp (same value as ghost-body-render.js).
+const equipmentTextureAnisotropy=4;
+const equipmentAnisotropyRoles=new Set(["flow-saber","boxing-glove"]);
+/**
+ * Set anisotropy on every texture of a loaded GLB container.
+ * @param {{textures?:Array<{resource?:{anisotropy:number}|null}>}|null|undefined} resource
+ * @param {number} anisotropy
+ */
+function applyContainerAnisotropy(resource,anisotropy){
+  let count=0;
+  for(const textureAsset of resource?.textures??[]){const texture=textureAsset?.resource;if(texture&&"anisotropy" in texture){texture.anisotropy=anisotropy;count++;}}
+  return count;
+}
 
 /** Generation- and abort-safe preload owner for the seven pinned GLB containers. */
 export class PlayCanvasGameplayAssetPreloader{
@@ -43,6 +56,7 @@ export class PlayCanvasGameplayAssetPreloader{
         app.assets.add(asset);this.records.push({app,asset,definition:item.definition});
         await this.loadContainer(app,asset,signal);
         this.assertCurrent(app,generation,signal);
+        if(equipmentAnisotropyRoles.has(item.definition.role))applyContainerAnisotropy(asset.resource,equipmentTextureAnisotropy);
         this.loadedIds=[...this.loadedIds,item.definition.id];
       }
       this.state="ready";this.controller=null;

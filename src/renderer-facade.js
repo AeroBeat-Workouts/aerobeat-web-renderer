@@ -38,6 +38,8 @@ const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1
 /** Guidance bands per batched draw: the scene model caps song rows at 64 (target arrivals 24 + 16 continuations). */
 const GUIDANCE_BATCH_CAPACITY=64;
 const gameplayPoolPrewarm=Object.freeze({live:Object.freeze(["track/blue-glass-v1","any-note/outlined-circle-v1","directional-arrow/rounded-outline-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-strike/grabber-v1","knee-strike/target-v1","knee-strike/trail-v1"]),aftermath:Object.freeze(["guard/outlined-shield-v1","wall/red-glass-v1","bomb/urchin-v1"]),feedbackTexts:Object.freeze(["Great","Good","Almost","Miss"])});
+/** Spare notes and bombs for denser songs, so play rarely has to create one. */
+const gameplayPoolSpares=Object.freeze({"any-note/outlined-circle-v1":8,"directional-arrow/rounded-outline-v1":16,"bomb/urchin-v1":6});
 /** A timer is a real host task: promise-only checkpoints would still block XR updates. */
 const yieldGameplayWarmup=()=>new Promise((resolve)=>setTimeout(resolve,0));
 /** Stock forward AND shadow passes select/link their real programs before device.draw
@@ -1710,11 +1712,19 @@ export class AeroPlayCanvasRenderer {
         if(!current())return false;
         this.prepareTransitionSign();
         this.gameplayPoolPrewarmGeneration=generation;
+        void this.growGameplayPools(current);
         return true;
       }catch(error){if(current())this.gameplayPoolPrewarmError=error instanceof Error?error.message:String(error);return false;}
       finally{task.pending=false;}
     })();
     return task.promise;
+  }
+  /** Runs after readiness, one entity per host task, so spares never delay a start. @param {()=>boolean} current */
+  async growGameplayPools(current){
+    for(const [assetId,count] of Object.entries(gameplayPoolSpares))for(let index=1;index<count;index++){
+      await yieldGameplayWarmup();if(!current())return;
+      try{if(!this.acquireAssetEntity(assetId,index))return;}catch{return;}
+    }
   }
   /** Parent-owned Preview/loading request. Call after attaching/configuring the real
    * hosted app and join this same promise before countdown. No frame, selection,

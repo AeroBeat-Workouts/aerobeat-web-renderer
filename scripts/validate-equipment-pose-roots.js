@@ -115,8 +115,8 @@ for(const scale of[1,2]){
   const renderer=isolatedRenderer("ready"),roles=["left_wrist","right_wrist"];
   const records=roles.map(role=>pose(role,"boxing",{x:1.5,y:1,z:.45},.75,identity));
   for(const [presenting,effectiveMode,rigScale,k] of [
-    [true,"vr",2.5,1.65], [true,"vr",2,1.32], [true,"ar",2.5,1.65],
-    [true,"vr",2.5,1.65], [false,"vr",2.5,1]
+    [true,"vr",2.5,1.5], [true,"vr",2,1.2], [true,"ar",2.5,1.5],
+    [true,"vr",2.5,1.5], [false,"vr",2.5,1]
   ]){
     renderer.xr=/** @type {never} */({presenting,effectiveMode});
     renderer.xrRigState=/** @type {never} */({scale:rigScale});

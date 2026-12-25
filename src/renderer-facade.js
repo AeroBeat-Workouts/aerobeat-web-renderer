@@ -148,11 +148,11 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
  *  0.42 x (ambient ~0.75 + 2 N.L) spans ~0.32-1.16x albedo, matching the avatar's .28-1.15x
  *  key/fill response under the 0.85 ambient + intensity-2 directional scene light. */
 const GLOVE_LIT_GAIN_SRGB=Math.pow(.42,1/2.2);
-/** Immersive (VR and AR) glove visual scale per (rig.scale / pose.scale): metres per glove-model unit. 0.495 gives 1.65x at default calibration (6vu.1, FINDINGS glove-scale). */
+/** Immersive (VR and AR) glove visual scale per (rig.scale / pose.scale): metres per glove-model unit (6vu.1, FINDINGS glove-scale). */
 const XR_GLOVE_VISUAL_SCALE=xrGloveMetresPerModelUnit();
-/** Review switch (223): ?gloveScale=1.65 (default) or 1.85, relative to the default-calibration glove. Metres per glove-model
- *  unit = 0.3 x gloveScale. Assembly derives the matching Boxing collider from the same value. @returns {number} */
-export function xrGloveMetresPerModelUnit(){let k=1.65;try{const v=Number(new URLSearchParams(globalThis.location?.search??"").get("gloveScale"));if(v>=1&&v<=2.5)k=v;}catch{}return .3*k;}
+/** Approved VR glove size (223, Derrick Dec 25): 1.5x the default-calibration glove, so 0.3 x 1.5 = 0.45 m per glove-model
+ *  unit. Assembly derives the matching Boxing collider from the same value. @returns {number} */
+export function xrGloveMetresPerModelUnit(){return .45;}
 /** Controller grip -> glove (223). WebXR gripSpace: -Z runs along the handle toward the thumb, +X/-X out of the back of the
  *  right/left hand, +Y back along the arm. The glove model has its knuckles at -Z and the back of the hand at +Y, so knuckles
  *  go along the forearm: grip -Y tilted 30 deg toward grip -Z (a fist holds the Touch handle ~30 deg forward of the arm;

@@ -81,12 +81,15 @@ async function observe(f,operation,onBoundary=()=>{}){
     assert.ok(samples.some(sample=>sample.acquisitions>0&&sample.acquisitions<11),'real timer must interleave pool acquisition, not just microtasks');
     assert.ok(samples.some(sample=>sample.draws>0&&sample.draws<f.draws.length),'real timer must interleave offscreen draw passes');
     assert.equal(f.renderer.gameplayPoolPrewarmGeneration,1);
-    assert.equal(f.acquisitions.length,17,'nine live, three aftermath, marker and both hands for each equipment model acquired');
+    const spares=new Set([...f.renderer.assetPools.values()].flatMap(entries=>entries.slice(1)));
+    assert.equal(f.acquisitions.length-spares.size,17,'nine live, three aftermath, marker and both hands for each equipment model acquired');
+    assert.deepEqual(['any-note/outlined-circle-v1','directional-arrow/rounded-outline-v1','bomb/urchin-v1'].map(id=>f.renderer.assetPools.get(id).length),[8,16,6],'spare notes and bombs ready');
+    assert.ok([...spares].every(entity=>!entity.enabled),'spares stay invisible');
     for(const id of ['flow-saber/flow-saber-v1','boxing-glove/boxing-glove-v1'])assert.equal(f.acquisitions.filter(asset=>asset===id).length,2,`${id}: both UV variants warmed`);
     for(const id of ['track/blue-glass-v1','athlete-marker/sphere-v1'])assert.ok(f.acquisitions.includes(id),`${id}: missing native gameplay variant participant`);
     assert.ok([...f.renderer.equipmentPoseRoots.values()].every(root=>!root.enabled),'equipment roots remain invisible');
     assert.deepEqual([...f.renderer.feedbackTextures.keys()],['Great','Good','Almost','Miss']);
-    for(const entity of f.entities){
+    for(const entity of f.entities.filter(entity=>!spares.has(entity))){
       const passes=f.draws.flatMap(draw=>draw.states.filter(state=>state.entity===entity));
       assert.ok(passes.length>=4,`${entity.name}: all material-state passes drawn`);
       const baseline=materialState(f.renderer.assetMaterials.get(entity)[0].meshInstance.material);

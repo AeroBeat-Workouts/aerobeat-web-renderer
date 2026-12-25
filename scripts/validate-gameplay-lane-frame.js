@@ -121,14 +121,14 @@ for(const hosted of [false,true]){
   }
   app.root.destroy();
 }
-// Actual PlayCanvas composition, without a graphics device, glow quad or bomb-burst pool.
+// Actual PlayCanvas composition, without a graphics device, glow quad, bomb-burst pool or clash emitter.
 {
   const renderer=createAeroPlayCanvasRenderer(),layers=new pc.LayerComposition('turn-order');
   const world=new pc.Layer({id:pc.LAYERID_WORLD,name:'World'});
   layers.push(world);
   renderer.app={scene:{layers}};
   renderer.cameraEntity={camera:{layers:[world.id]}};
-  renderer.createHazardGlowQuad=()=>{};renderer.createBombExplosionPool=()=>{};
+  renderer.createHazardGlowQuad=()=>{};renderer.createBombExplosionPool=()=>{};renderer.createSaberClashEmitter=()=>{};
   renderer.createGameplayLayers();
   const ink=renderer.xrTurnInkLayer;
   assert.ok(layers.getTransparentIndex(world)<layers.getTransparentIndex(ink));

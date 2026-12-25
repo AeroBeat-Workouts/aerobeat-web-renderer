@@ -20,6 +20,12 @@ import * as pc from "playcanvas";
  * chosen to read at arm's length in a headset over a bright sky (the first sizes were sub-centimetre and invisible). */
 export const BOMB_EXPLOSION_PARTICLES=/** @type {AeroBurstParticleConfig} */(Object.freeze({name:"aero-bomb-explosion",mode:"burst",count:60,flashCount:4,seed:0x9e3779b1,speed:Object.freeze([1.4,3.6]),size:Object.freeze([.1,.22]),life:Object.freeze([.45,.75]),gravity:3.2,endSize:.3,upBias:.25,hotColor:Object.freeze([1,.85,.4]),coolColor:Object.freeze([1,.25,.05]),flashColor:Object.freeze([1,.95,.8]),flashSeconds:.12,flashSize:Object.freeze([.4,.6]),streak:0,rate:0}));
 
+/** Saber clash (eixjv): ~40 looping yellow-orange streak sparks (warm so they read over a bright sky); each particle replays every `life` seconds from its own phase. */
+export const SABER_CLASH_SPARKS=/** @type {AeroBurstParticleConfig} */(Object.freeze({name:"aero-saber-clash-sparks",mode:"loop",count:40,flashCount:0,seed:0x85ebca6b,speed:Object.freeze([.9,2.4]),size:Object.freeze([.022,.04]),life:Object.freeze([.28,.28]),gravity:4,endSize:.45,upBias:.15,hotColor:Object.freeze([1,.9,.45]),coolColor:Object.freeze([1,.5,.08]),flashColor:Object.freeze([1,1,1]),flashSeconds:.001,flashSize:Object.freeze([0,0]),streak:.03,rate:1/.28}));
+
+/** Loop-mode time uniform value in seconds, wrapped to one exact period so fract() stays precise in long songs. @param {AeroBurstParticleConfig} config @param {number} nowMs */
+export function burstParticleLoopSeconds(config,nowMs){const period=1/config.rate,seconds=(Number.isFinite(nowMs)?nowMs:0)/1000;return ((seconds%period)+period)%period;}
+
 /** Deterministic 32-bit PRNG (mulberry32). @param {number} seed */
 function seededRandom(seed){let a=seed>>>0;return()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
 

@@ -100,7 +100,10 @@ async function observe(f,operation,onBoundary=()=>{}){
     assert.equal(f.renderer.bombExplosionPool.length,4,'four pooled bomb bursts created by prewarm');
     assert.ok(f.draws.some(draw=>draw.glow),'hazard vignette warmed');
     for(const slot of f.renderer.bombExplosionPool)assert.equal(slot.entity.enabled,false,'burst idle after warmup');assert.equal(f.draws.filter(draw=>f.renderer.bombExplosionPool.some(slot=>draw.submitted.includes(slot.meshInstance))).length,1,'one shared burst program submits exactly once');
-    assert.equal(f.draws.length-procedural,162+1+1,'nine state passes for each of 17 asset instances plus feedback, plus vignette and the one shared burst program');
+    // eixjv: plus the one looping saber clash spark emitter.
+    assert.ok(f.renderer.saberClashEmitter,'clash spark emitter created by prewarm');assert.equal(f.renderer.saberClashEmitter.entity.enabled,false,'emitter idle after warmup');
+    assert.equal(f.draws.filter(draw=>draw.submitted.includes(f.renderer.saberClashEmitter.meshInstance)).length,1,'clash emitter submits exactly once');
+    assert.equal(f.draws.length-procedural,162+1+1+1,'nine state passes for each of 17 asset instances plus feedback, plus vignette, the one shared burst program and the clash emitter');
     const count=f.draws.length;await f.renderer.prewarmGameplayPools();assert.equal(f.draws.length,count,'same completed generation not warmed again');
     console.log(`PASS pool acquisition/task interleave, ${f.draws.length} isolated passes, idle restoration and generation reuse`);
   }finally{f.cleanup();}

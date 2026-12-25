@@ -123,6 +123,8 @@ const renderComponentCache=new WeakMap();
 /** @param {any} entity @returns {any[]} */
 function renderComponentsOf(entity){let found=renderComponentCache.get(entity);if(!found){found=entity.findComponents?.("render")??[];if(found.length)renderComponentCache.set(entity,found);}return found;}
 /** Skip writes of an unchanged transform: each one dirties the world matrix and mesh bounds for the next render. */
+/** Shared no-op rejection handler (haptics pulses must not allocate a closure per pulse). */
+const ignoreRejection=()=>{};
 function setPositionIfChanged(entity,x,y,z){const p=entity.localPosition;if(!p||p.x!==x||p.y!==y||p.z!==z)entity.setLocalPosition(x,y,z);}
 function setScaleIfChanged(entity,x,y,z){const s=entity.localScale;if(!s||s.x!==x||s.y!==y||s.z!==z)entity.setLocalScale(x,y,z);}
 /** @type {WeakMap<object,{degrees:number,z:number,w:number}>} */
@@ -1258,7 +1260,7 @@ export class AeroPlayCanvasRenderer {
   /** Pressed state of each controller's face buttons while presenting (WebXR xr-standard: 4 = A/X, 5 = B/Y). @returns {{left:{primary:boolean,secondary:boolean,menu:boolean,stick:boolean}|null,right:{primary:boolean,secondary:boolean,menu:boolean,stick:boolean}|null}} */
   getXrButtons(){const result={left:null,right:null};if(!this.xr?.presenting)return result;for(const source of this.app?.xr?.input?.inputSources??[]){const hand=source.handedness;const buttons=source.inputSource?.gamepad?.buttons;if((hand!=="left"&&hand!=="right")||!buttons)continue;result[hand]={primary:Boolean(buttons[4]?.pressed),secondary:Boolean(buttons[5]?.pressed),menu:Boolean(buttons[7]?.pressed),stick:Boolean(buttons[3]?.pressed)};}return result;}
   /** Pulse one controller's haptic actuator; silently ignored where unsupported. @param {"left"|"right"} hand @param {number} intensity 0..1 @param {number} durationMs */
-  pulseXrHaptics(hand,intensity,durationMs){if(!this.xr?.presenting)return false;for(const source of this.app?.xr?.input?.inputSources??[]){if(source.handedness!==hand)continue;const actuator=source.inputSource?.gamepad?.hapticActuators?.[0]??source.inputSource?.gamepad?.vibrationActuator;try{if(actuator?.pulse){void Promise.resolve(actuator.pulse(clamp(intensity,0,1),Math.max(0,durationMs))).catch(()=>{});return true;}if(actuator?.playEffect){void Promise.resolve(actuator.playEffect("dual-rumble",{duration:Math.max(0,durationMs),strongMagnitude:clamp(intensity,0,1),weakMagnitude:clamp(intensity,0,1)})).catch(()=>{});return true;}}catch{}}return false;}
+  pulseXrHaptics(hand,intensity,durationMs){if(!this.xr?.presenting)return false;for(const source of this.app?.xr?.input?.inputSources??[]){if(source.handedness!==hand)continue;const actuator=source.inputSource?.gamepad?.hapticActuators?.[0]??source.inputSource?.gamepad?.vibrationActuator;try{if(actuator?.pulse){void Promise.resolve(actuator.pulse(clamp(intensity,0,1),Math.max(0,durationMs))).catch(ignoreRejection);return true;}if(actuator?.playEffect){void Promise.resolve(actuator.playEffect("dual-rumble",{duration:Math.max(0,durationMs),strongMagnitude:clamp(intensity,0,1),weakMagnitude:clamp(intensity,0,1)})).catch(ignoreRejection);return true;}}catch{}}return false;}
   /** End a private session or leave joined hosted AR. For compatibility, explicit hosted VR end still ends the host session. Flat camera, sizing and ticking are restored for private sessions. @returns {Promise<void>} */
   endXrPresentation(){const state=this.xr;if(!state)return Promise.resolve();if(state.hosted&&state.effectiveMode==="ar"){this.finishXrPresentation(state);return Promise.resolve();}return new Promise((resolve)=>{const xr=this.app?.xr;if(xr?.active){xr.end(()=>{this.finishXrPresentation(state);resolve();});}else{this.finishXrPresentation(state);resolve();}});}
   finishXrPresentation(state){
@@ -1830,8 +1832,9 @@ export class AeroPlayCanvasRenderer {
       // Clip-space hazard glow has a distinct shader and must also submit.
       await yieldGameplayWarmup();if(!current())return false;
       if(this.hazardGlowEntity&&!this.hazardGlowEntity.enabled&&!await warmDraw(this.hazardGlowEntity,false,null))return false;
-      // r9y3j: each pooled bomb burst (one particle program, one static mesh) submits once before gameplay.
-      for(const slot of this.bombExplosionPool){await yieldGameplayWarmup();if(!current())return false;if(!slot.entity.enabled&&!await warmDraw(slot.entity,false,null))return false;}
+      // r9y3j: the bomb bursts share one program and one static mesh, so one slot submitting warms them all.
+      const burst=this.bombExplosionPool[0];
+      if(burst&&!burst.entity.enabled){await yieldGameplayWarmup();if(!current())return false;if(!await warmDraw(burst.entity,false,null))return false;}
       return true;
     }catch(error){if(current())this.gameplayPoolPrewarmError=error instanceof Error?error.message:String(error);return false;}
     finally{
@@ -2217,7 +2220,6 @@ export class AeroPlayCanvasRenderer {
     if(!active)return;
     const material=this.hazardGlowMaterial;if(!material)return;
     material.setParameter("u_intensity",intensity);
-    material.update();
   }
   /** r9y3j: BOMB_EXPLOSION_MAX_ENTRIES disabled burst entities sharing one static particle mesh and one material, on the
    * target layer (depth-tested against notes). Built at load with the hazard vignette and warmed in warmPooledPrograms. */

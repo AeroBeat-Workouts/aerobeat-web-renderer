@@ -71,6 +71,9 @@ for(const [label,extra] of [["flat flow",{presentation:"flow"}],["VR flow rows",
   for(let v=0;v<BOMB_EXPLOSION_PARTICLES.count*4;v++)assert.ok(Math.abs(Math.hypot(geometry.directions[v*3],geometry.directions[v*3+1],geometry.directions[v*3+2])-1)<1e-6,"unit spark direction (float32)");
   const source=burstParticleShaderSource(BOMB_EXPLOSION_PARTICLES);
   assert.match(source.vertexGLSL,/uniform float u_elapsed;/u,"one float time uniform");
+  // GPU regression (Cookie IWER, Quest 3 emulation): the first 4.5-11 cm sparks and squared fades were drawn but invisible.
+  assert.ok(BOMB_EXPLOSION_PARTICLES.size[0]>=.1&&BOMB_EXPLOSION_PARTICLES.flashSize[0]>=.4,"sparks and flash are large enough to read in a headset");
+  assert.doesNotMatch(source.fragmentGLSL,/discard/u,"no discard in the particle fragment shader");
   assert.match(source.vertexGLSL,/matrix_view\*/u,"billboard in view space (per XR eye)");
   assert.ok(source.vertexGLSL.includes("length(matrix_model[0].xyz)*length(matrix_view[0].xyz)"),"quad size converted to eye units (scaled XR rig)");
   assert.match(source.vertexGLSL,/length\(matrix_model\[0\]\.xyz\)\*length\(matrix_view\[0\]\.xyz\)/u,"quad size converted to eye units (scaled XR rig)");
@@ -103,7 +106,7 @@ for(const [label,extra] of [["flat flow",{presentation:"flow"}],["VR flow rows",
     assert.equal(slot.meshInstance.cull,false,"particles leave the AABB: unculled");
     assert.deepEqual(slot.entity.render.layers,[renderer.gameplayTargetLayer.id]);
   }
-  assert.equal(material.blendType,pc.BLEND_ADDITIVE);assert.equal(material.depthWrite,false);assert.equal(material.depthTest,true);assert.equal(material.cull,pc.CULLFACE_NONE);
+  assert.equal(material.blendType,pc.BLEND_PREMULTIPLIED);assert.equal(material.depthWrite,false);assert.equal(material.depthTest,true);assert.equal(material.cull,pc.CULLFACE_NONE);
   const identities=pool.map((slot)=>[slot.entity,slot.meshInstance,slot.meshInstance.parameters.u_elapsed]);
   const frame=(nowMs,list)=>buildGameplaySceneModel({presentation:"flow",nowMs,targets:[],bombExplosions:list}).objects;
   const a={eventId:"a",atMs:1000,cell:1,beatCenterMs:1000},b={eventId:"b",atMs:1100,cell:2,beatCenterMs:1150};

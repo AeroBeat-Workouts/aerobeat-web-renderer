@@ -16,8 +16,9 @@ import * as pc from "playcanvas";
  * @typedef {{directions:Float32Array,corners:Float32Array,params:Float32Array,indices:Uint16Array,quadCount:number,vertexCount:number}} AeroBurstParticleGeometry
  */
 
-/** Bomb contact: hot orange/red sparks fading to dark red, plus a ~80 ms bright core flash in the same mesh. */
-export const BOMB_EXPLOSION_PARTICLES=/** @type {AeroBurstParticleConfig} */(Object.freeze({name:"aero-bomb-explosion",mode:"burst",count:60,flashCount:4,seed:0x9e3779b1,speed:Object.freeze([1.1,3.2]),size:Object.freeze([.045,.11]),life:Object.freeze([.35,.65]),gravity:3.2,endSize:.35,upBias:.25,hotColor:Object.freeze([1,.62,.18]),coolColor:Object.freeze([.42,.03,.02]),flashColor:Object.freeze([1,.86,.6]),flashSeconds:.08,flashSize:Object.freeze([.38,.62]),streak:0,rate:0}));
+/** Bomb contact: hot yellow-orange sparks cooling to red, plus a ~120 ms bright core flash in the same mesh. Sizes are
+ * chosen to read at arm's length in a headset over a bright sky (the first sizes were sub-centimetre and invisible). */
+export const BOMB_EXPLOSION_PARTICLES=/** @type {AeroBurstParticleConfig} */(Object.freeze({name:"aero-bomb-explosion",mode:"burst",count:60,flashCount:4,seed:0x9e3779b1,speed:Object.freeze([1.4,3.6]),size:Object.freeze([.1,.22]),life:Object.freeze([.45,.75]),gravity:3.2,endSize:.3,upBias:.25,hotColor:Object.freeze([1,.85,.4]),coolColor:Object.freeze([1,.25,.05]),flashColor:Object.freeze([1,.95,.8]),flashSeconds:.12,flashSize:Object.freeze([.4,.6]),streak:0,rate:0}));
 
 /** Deterministic 32-bit PRNG (mulberry32). @param {number} seed */
 function seededRandom(seed){let a=seed>>>0;return()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
@@ -69,14 +70,16 @@ void main(){
   vec2 axis=vec2(1.0,0.0);vec2 perp=vec2(0.0,1.0);float stretch=1.0;
   ${config.streak>0?`vec2 vv=(matrix_view*(matrix_model*vec4(a_dir*speed+vec3(0.0,-${glslFloat(config.gravity)}*t,0.0),0.0))).xy;float vl=length(vv);if(vl>0.0001){axis=vv/vl;perp=vec2(-axis.y,axis.x);}stretch=1.0+${glslFloat(config.streak)}*vl/max(size*scale,0.0001);`:""}
   float flashFade=1.0-clamp(t/${glslFloat(Math.max(config.flashSeconds,.001))},0.0,1.0);
-  float alpha=mix((1.0-f)*(1.0-f)*step(t,life),flashFade*flashFade,flash);
+  float alpha=mix((1.0-f)*step(t,life),flashFade,flash);
   float s=size*scale*mix(mix(1.0,${glslFloat(config.endSize)},f),0.55+0.45*flashFade,flash)*step(0.0001,alpha);
   eye.xy+=(axis*a_corner.x*stretch+perp*a_corner.y)*s;
   gl_Position=matrix_projection*eye;
   vec3 color=mix(mix(${glslVec3(config.hotColor)},${glslVec3(config.coolColor)},smoothstep(0.0,1.0,f)),${glslVec3(config.flashColor)},flash);
-  vAeroCorner=a_corner;vAeroColor=vec4(color*alpha,alpha);
+  vAeroCorner=a_corner;vAeroColor=vec4(color,alpha);
 }`;
-  const fragmentGLSL="precision highp float;varying vec2 vAeroCorner;varying vec4 vAeroColor;void main(){float d=length(vAeroCorner);float a=1.0-smoothstep(0.15,1.0,d);if(a<=0.0)discard;gl_FragColor=vec4(vAeroColor.rgb*a,vAeroColor.a*a);}";
+  // Premultiplied output: a white-hot core over the particle colour, boosted so it still reads over a bright sky, and partial
+  // coverage so the glow also dims what is behind it. No discard (keeps early depth on tile GPUs); zero alpha adds nothing.
+  const fragmentGLSL="precision highp float;varying vec2 vAeroCorner;varying vec4 vAeroColor;void main(){float d=length(vAeroCorner);float a=(1.0-smoothstep(0.1,1.0,d))*vAeroColor.a;float core=1.0-smoothstep(0.0,0.45,d);gl_FragColor=vec4(mix(vAeroColor.rgb,vec3(1.0),core*0.6)*1.6*a,a*0.7);}";
   return Object.freeze({vertexGLSL,fragmentGLSL});
 }
 
@@ -87,11 +90,11 @@ export function createBurstParticleMesh(device,config){
   return mesh;
 }
 
-/** Additive, depth-tested, no depth write, no face culling. The time uniform starts at 0. @param {AeroBurstParticleConfig} config */
+/** Premultiplied-alpha blend, depth-tested, no depth write, no face culling. The time uniform starts at 0. @param {AeroBurstParticleConfig} config */
 export function createBurstParticleMaterial(config){
   const source=burstParticleShaderSource(config);
   const material=new pc.ShaderMaterial({uniqueName:config.name,attributes:{a_dir:pc.SEMANTIC_POSITION,a_corner:pc.SEMANTIC_TEXCOORD0,a_params:pc.SEMANTIC_TEXCOORD1},vertexGLSL:source.vertexGLSL,fragmentGLSL:source.fragmentGLSL});
-  material.blendType=pc.BLEND_ADDITIVE;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.setParameter(burstParticleTimeUniform(config),0);material.update();
+  material.blendType=pc.BLEND_PREMULTIPLIED;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.setParameter(burstParticleTimeUniform(config),0);material.update();
   return material;
 }
 

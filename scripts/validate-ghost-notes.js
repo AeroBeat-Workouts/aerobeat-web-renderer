@@ -36,7 +36,9 @@ for(const presentation of ["flow","boxing_collider"])for(const [kind,family] of 
   const final={...note,kind,family,laneChangeFinal:{turn:"right"}};
   for(const time of [S,S+400,S+800,H-1]){
     const on=geometry(model(final,time,true,presentation)),off=geometry(model(final,time,false,presentation));
-    assert.ok(on.some(o=>o.assetId==="lane-change-arrow/double-chevron-v1"),`${presentation}/${kind} lane-change icon survives Ghost`);
+    // ppbpj: a straight (jab) final keeps its own note glyph; only the orbs lead the turn.
+    const icon=family==="straight"?"any-note/outlined-circle-v1":"lane-change-arrow/double-chevron-v1";
+    assert.ok(on.some(o=>o.assetId===icon)&&(family!=="straight"||!on.some(o=>o.assetId==="lane-change-arrow/double-chevron-v1")),`${presentation}/${kind} lane-change icon survives Ghost`);
     assert.equal(on.filter(o=>o.id.includes(":lane-orb:")).length,3,"lane-change orbs survive Ghost");
     assert.ok(on.every(o=>o.alpha===1),"lane-change final stays full alpha with Ghost ON");
     assert.deepEqual(on,off,"Ghost leaves the lane-change final unchanged");

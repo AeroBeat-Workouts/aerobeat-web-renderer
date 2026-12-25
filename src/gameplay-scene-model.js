@@ -22,10 +22,12 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{cuePhase:"inactive"|"prepare"|"hold"|"descent"|"recovery"|"complete",sequencePhase:"prepare"|"hold"|"wait"|"descent"|"recovery"|"complete"|"failed"|"cancelled",active:boolean,expectedProgress:number,contactTimeMs:number|null,hands:Partial<Record<"left"|"right",AeroKneeHandView>>}} AeroKneeHandSequenceView */
 /** Caller owns the authored phases, mirrored strike side and actual successful contact. @typedef {{eventId:string,beatCenterMs:number,endpointSide:"left"|"right",phases:AeroKneeHandPhases,ghostStartMs?:number,normalSpawnMs?:number,skyPreludeStartMs?:number,trails:Partial<Record<"left"|"right",readonly AeroKneeHandPoint[]>>,view:AeroKneeHandSequenceView}} AeroKneeHandSequence */
 /** @typedef {{active:boolean,xDeflection:number,yDeflection:number}} AeroDesiredCameraDeflection */
-/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,earlySpawnDistanceWorldUnits?:number,ghostNotes?:boolean,livePreview?:boolean,liveExcludedThroughMs?:number,webcamBoxing?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,signCountdown?:{label:string,progress:number}|null,songVideo?:HTMLVideoElement|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,kneeEnabled?:boolean,kneePresentation?:Readonly<{sizeScale:number,speedScale:number,flyInHeightWorldUnits:number|null}>,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
+/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,earlySpawnDistanceWorldUnits?:number,ghostNotes?:boolean,livePreview?:boolean,liveExcludedThroughMs?:number,webcamBoxing?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,flatLane?:Readonly<{farWU:number,widthWU:number,trackY:number}>,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,signCountdown?:{label:string,progress:number}|null,songVideo?:HTMLVideoElement|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,bombExplosions?:readonly AeroBombExplosionEntry[],rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,flowRowY?:readonly number[],kneeEnabled?:boolean,kneePresentation?:Readonly<{sizeScale:number,speedScale:number,flyInHeightWorldUnits:number|null}>,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
 /** @typedef {"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"} AeroAftermathFamily */
 /** Bounded assembly-owned hit-success aftermath entry; the 7-beat FIFO and eviction marking are assembly-owned. Punch `mode` picks the launch curve: `straight` | `hook` | `uppercut` — hooks take the hand sign toward center (left +X, right -X). Flow `mode` is `single` or `slice` (slice = two complementary side pieces with seeded horizontal separation + independent tumble). Guard `mode` is `bonk` (tiny pop impulse, then falls to the floor). 0.0.56 W2: `shape` carries the hit note's ACTUAL asset shape (`"arrow"` for directional notes, `"orb"` for directionless / any notes) so the "hit corpse" is a cut-in-half of the note's real glyph — not a generic circle for everything. Absent (legacy entries) falls back to the per-family default. m5ix.22: the corpse fill desaturates from the note's HAND colour (the active gameplay theme's note colour); an `appearanceColor` key from older callers is tolerated and ignored. 0.0.63 D5: optional `sliceT` (number 0..1) is the fraction along the glyph's long axis where the saber blade actually crossed at cut time (0 = tail, 1 = tip/head, 0.5 = midpoint); the renderer retains this scored metadata but the visual always splits the authored GLB along local X=0 for its entire tail-to-tip length (or an orb diameter), independent of crossing. @typedef {{targetId:string,hitCommitMs:number,family:AeroAftermathFamily,hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"single"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",sliceT?:number,guardSeparationWU?:number,evictedAtMs?:number,direction?:import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection|null}} AeroAftermathEntry */
 /** Assembly-owned bounded hazard-contact event (obstacle head collision, bomb touch); the renderer only derives the vignette envelope. @typedef {{eventId:string,atMs:number}} AeroHazardContactEvent */
+/** r9y3j: bounded assembly-owned bomb contact (at most 4). `atMs` is the contact timeline time; `cell`/`beatCenterMs` are the bomb's authored cell and arrival. @typedef {{eventId:string,atMs:number,cell:number,beatCenterMs:number}} AeroBombExplosionEntry */
+/** r9y3j: one pooled bomb burst; the facade animates it from `elapsedMs`. @typedef {{eventId:string,elapsedMs:number,durationMs:number}} AeroBombExplosionVisual */
 /** 0.0.54 W1-C: bounded wall-collider contact STATE (nose inside any obstacle collider), presentation-only — no coordinates. `sinceMs` is the absolute ms of first contact of the current episode (present while active); `releasedAtMs` is the absolute ms of the most recent exit (present after release), letting the renderer compute a stateless decay. @typedef {{active:boolean,sinceMs:number|null,releasedAtMs:number|null}} AeroHazardContactActive */
 /** 0.0.54 W1-C: bounded per-frame vignette pulse parameters; absent fields fall back to the tuning defaults (frame values override tuning). @typedef {{intensity:number,pulseHz:number,pulseDepth:number,rampMs:number,decayMs:number}} AeroHazardVignetteParams */
 /** @typedef {{leftHandColor:string,rightHandColor:string,guardColor:string,obstacleColor:string,receptorColor:string,approachLeadMs:number,targetStartScale:number,targetHitScale:number,approachEasing:string,hitEasing:string,missEasing:string}} AeroRendererThemeTokens */
@@ -35,7 +37,7 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{id:string,version:string,hash:string,dprCap:number,roleScale:number,noteScaleFactor:number,obstacleScaleFactor:number,bombScaleFactor:number,markerScaleFactor:number,worldUnitsPerMs:number,futureCullMs:number,spentCullMs:number,targetSize:number,obstacleHeight:number,timingZoneHeight:number,feedbackDurationMs:number,hitPulseScale:number,greatEndScale:number,aftermathGravityWUPerS2:number,aftermathRestitution:number,aftermathBounceCount:number,aftermathEvictedFadeMs:number,aftermathSettledTumbleRadPerS:number,aftermathSliceSeparationWU:number,aftermathSliceWiderSeparationWU:number,aftermathLaunchVelocities:AeroAftermathLaunchVelocities,hazardGlowRampMs:number,hazardGlowDecayMs:number,hazardVignetteIntensity:number,hazardVignettePulseHz:number,hazardVignettePulseDepth:number,hazardVignetteRampMs:number,hazardVignetteDecayMs:number}} AeroRendererTuning */
 /** @typedef {{text:"Great"|"Good"|"Almost"|"Miss",holdMs:number,fadeMs:number,totalMs:number,elapsedMs:number,alpha:number,faceColor:string,separationColor:string,depthBias:number,apparentHeightCssPx:number,offsetX:number,offsetY:number,scale:number,animation:"bounce"|"shake"}} AeroFeedbackVisual */
 /** @typedef {{elapsedMs:number,durationMs:number,progress:number}} AeroRemovalVisual */
-/** @typedef {{id:string,kind:"icon"|"obstacle"|"cell"|"lane"|"track"|"track_ramp"|"timing"|"shadow"|"feedback"|"guidance_band"|"aftermath"|"hazard_glow"|"tolerance_cone"|"collider_square"|"collider_volume"|"wrist_bomb_collider",role:AeroVisualRole,targetId:string|null,position:AeroWorldPosition,scale:AeroWorldScale,rotationZRad:number,alpha:number,iconId:string|null,assetId:string|null,appearanceColor:string|null,state:AeroSceneTargetState|null,transparent:boolean,intervalStartMs:number|null,intervalEndMs:number|null,sortDepth:number,renderOrder:number,guardPairKey:string|null,guardPairIndex:number|null,removal:AeroRemovalVisual|null,feedback:AeroFeedbackVisual|null,aftermath?:AeroAftermathVisual|AeroHazardGlowVisual|AeroToleranceConeVisual|AeroColliderSquareVisual|null,kneeHand?:"left"|"right",kneeTiltXRad?:number,kneeTrailPoints?:readonly AeroWorldPosition[],kneeTrailPhase?:number,shape?:"capsule"|"cylinder",capsule?:Readonly<{start:AeroWorldPosition,end:AeroWorldPosition,radius:number,orientation:import("@aerobeat/web-contracts/equipment-pose-contracts").AeroQuaternion}>,ramp?:AeroTrackRampVisual}} AeroGameplaySceneObject */
+/** @typedef {{id:string,kind:"icon"|"obstacle"|"cell"|"lane"|"track"|"track_ramp"|"timing"|"shadow"|"feedback"|"guidance_band"|"aftermath"|"hazard_glow"|"bomb_explosion"|"tolerance_cone"|"collider_square"|"collider_volume"|"wrist_bomb_collider",role:AeroVisualRole,targetId:string|null,position:AeroWorldPosition,scale:AeroWorldScale,rotationZRad:number,alpha:number,iconId:string|null,assetId:string|null,appearanceColor:string|null,state:AeroSceneTargetState|null,transparent:boolean,intervalStartMs:number|null,intervalEndMs:number|null,sortDepth:number,renderOrder:number,guardPairKey:string|null,guardPairIndex:number|null,removal:AeroRemovalVisual|null,feedback:AeroFeedbackVisual|null,aftermath?:AeroAftermathVisual|AeroHazardGlowVisual|AeroBombExplosionVisual|AeroToleranceConeVisual|AeroColliderSquareVisual|null,kneeHand?:"left"|"right",kneeTiltXRad?:number,kneeTrailPoints?:readonly AeroWorldPosition[],kneeTrailPhase?:number,shape?:"capsule"|"cylinder",capsule?:Readonly<{start:AeroWorldPosition,end:AeroWorldPosition,radius:number,orientation:import("@aerobeat/web-contracts/equipment-pose-contracts").AeroQuaternion}>,ramp?:AeroTrackRampVisual}} AeroGameplaySceneObject */
 /** VR track join ramp (m5ix.22), presentation world units: a planar strip from the track's near end (z = nearZ, y = topY, width topWidth) down to the theme floor's north edge (z = edgeZ, y = bottomY, width bottomWidth), centred on x = 0. @typedef {Readonly<{nearZ:number,edgeZ:number,topY:number,bottomY:number,topWidth:number,bottomWidth:number}>} AeroTrackRampVisual */
 /** Renderer-internal frame field injected for a known XR floor. The full-width track ends under the platform centre at `nearZ`, beyond the front tangent `edgeZ`, with glass/ground marks below the true `floorTopY`. `joinWidth` describes full track width, never a taper. @typedef {Readonly<{nearZ:number,edgeZ:number,floorTopY:number,trackY:number,joinWidth:number,depthWU:number}>} AeroXrTrackJoinFrame */
 /** Closed-form aftermath pose for one icon entity. 0.0.59 B14: the corpse has ONE phase — an uninterrupted fall off-screen — so `settleMs` is the off-screen crossing time and `phase` is always "flight". 0.0.63 D5: slice halves retain scored `sliceT` (0..1) only as metadata; the visible seam ignores it. @typedef {{targetId:string,family:AeroAftermathFamily,elapsedMs:number,settleMs:number,phase:"flight",sliceSign:1|-1|null,offsetXWU:number,sliceT?:number,shape?:"arrow"|"orb"}} AeroAftermathVisual */
@@ -88,6 +90,9 @@ const TOLERANCE_CONE_RADIUS_WU=1.1;
 export const COLLIDER_OVERLAY_CAM_OFFSET_WU=0.03;
 const AFTERMATH_MAX_ENTRIES=8;
 const AFTERMATH_MAX_HAZARD_EVENTS=32;
+/** r9y3j: how long one pooled bomb burst plays after contact, and the frame cap on concurrent bursts. */
+export const BOMB_EXPLOSION_MS=650;
+export const BOMB_EXPLOSION_MAX_ENTRIES=4;
 const HAZARD_GLOW_COLOR="#e5484d";
 /** 0.0.56 W2: aftermath "hit corpse" gray tint — a desaturated neutral (the miss color) applied to
  * every aftermath icon so the fallen piece reads as hit, not as a live note (B3/B9). */
@@ -105,6 +110,13 @@ export const AFTERMATH_CORPSE_DESATURATION=0.92;
 /** Full width (WU) of the pinned track GLB: its glass spans X ±2.1, including beneath the VR platform. */
 export const TRACK_WIDTH_WU=4.2;
 const TRACK_DEPTH_WU=72;
+/** Real lane length in VR and on desktop, from the athlete's body centre to the far end (metres). */
+const LANE_LENGTH_M=43.2;
+/** Real lane width in VR and on desktop (metres). */
+const LANE_WIDTH_M=2.52;
+/** The desktop lane at VR's real size, in world units: far end from the contact plane, width, and glass height.
+ * @param {number} cellMetres @param {number} hitPlaneDistanceM @param {number} trackY */
+export function flatLaneGeometry(cellMetres,hitPlaneDistanceM,trackY){return Object.freeze({farWU:(LANE_LENGTH_M-hitPlaneDistanceM)/cellMetres,widthWU:Math.max(TRACK_WIDTH_WU,LANE_WIDTH_M/cellMetres),trackY});}
 /** Historical diagnostic export; VR no longer produces a join ramp. */
 export const TRACK_JOIN_RAMP_DEGREES=35;
 /** Keep glass above the reference-floor sea/land, but below the raised platform cap (metres). */
@@ -129,8 +141,8 @@ export const gameplayTrackSurfaceY=TRACK_SURFACE_Y;
 export function xrTrackJoinGeometry(floor,rig){
   if(!floor||!rig||typeof rig.hitPlaneDistanceM!=="number"||!Number.isFinite(rig.hitPlaneDistanceM))return null;
   const s=rig.scale,edgeZ=(rig.hitPlaneDistanceM-floor.radius)*s,floorTopY=rig.position.y+floor.topHeight*s,trackY=Math.min(rig.position.y+XR_TRACK_REFERENCE_CLEARANCE_M*s,floorTopY-XR_TRACK_REFERENCE_CLEARANCE_M*s);
-  const widthWU=Math.max(TRACK_WIDTH_WU,2.52*s);
-  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:widthWU,joinWidthM:widthWU/s,depthWU:43.2*s,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
+  const widthWU=Math.max(TRACK_WIDTH_WU,LANE_WIDTH_M*s);
+  return Object.freeze({edgeZ,nearZ:rig.hitPlaneDistanceM*s,floorTopY,trackY,rampRunWU:0,rampDropWU:0,joinWidthWU:widthWU,joinWidthM:widthWU/s,depthWU:LANE_LENGTH_M*s,radiusM:floor.radius,topHeightM:floor.topHeight,hitPlaneDistanceM:rig.hitPlaneDistanceM,scale:s});
 }
 /** Legacy pure equipment-projection math only: active rendering uses the native directional
  *   shadow catcher, and neither equipment nor beats emit fake ground-shadow objects. */
@@ -195,6 +207,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   if(frame.noseMarkerVisible!==undefined&&typeof frame.noseMarkerVisible!=="boolean")throw new TypeError("Frame nose marker visibility is invalid");
   if(frame.noseMarkerScale!==undefined&&(!Number.isFinite(frame.noseMarkerScale)||frame.noseMarkerScale<0||frame.noseMarkerScale>2))throw new TypeError("Frame nose marker scale is invalid");
   if(frame.trackExtensionWorldUnits!==undefined&&(!Number.isFinite(frame.trackExtensionWorldUnits)||frame.trackExtensionWorldUnits<0||frame.trackExtensionWorldUnits>20))throw new TypeError("Frame track extension is invalid");
+  if(frame.flatLane!==undefined&&(![frame.flatLane?.farWU,frame.flatLane?.widthWU,frame.flatLane?.trackY].every(Number.isFinite)||frame.flatLane.farWU<=0||frame.flatLane.widthWU<=0))throw new TypeError("Frame flat lane is invalid");
   if(frame.xrTrackJoin!==undefined&&!isValidXrTrackJoin(frame.xrTrackJoin))throw new TypeError("Frame XR track join is invalid");
   if(frame.guidanceBandMode!==undefined&&!["off","song_beat_grid","target_arrivals"].includes(frame.guidanceBandMode))throw new TypeError("Frame guidance band mode is invalid");
   if(Object.hasOwn(frame,"aftermathFadeByMode")&&!isValidAftermathFadeByMode(frame.aftermathFadeByMode))throw new TypeError("Frame aftermath fade settings are invalid");
@@ -202,7 +215,9 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   if(frame.hazardContacts!==undefined&&!isValidHazardContactList(frame.hazardContacts))throw new TypeError("Frame hazard contact events are invalid");
   if(frame.hazardContactActive!==undefined&&!isValidHazardContactActive(frame.hazardContactActive))throw new TypeError("Frame hazard contact active state is invalid");
   if(frame.hazardVignetteParams!==undefined&&!isValidHazardVignetteParams(frame.hazardVignetteParams))throw new TypeError("Frame hazard vignette params are invalid");
+  if(frame.bombExplosions!==undefined&&!isValidBombExplosionList(frame.bombExplosions))throw new TypeError("Frame bomb explosions are invalid");
   const reach=normalizeFrameRowReach(frame.rowReach);
+  if(frame.flowRowY!==undefined&&!(Array.isArray(frame.flowRowY)&&frame.flowRowY.length===3&&frame.flowRowY.every(Number.isFinite)))throw new TypeError("Frame flow row heights are invalid");
   const colliderOverlay=normalizeColliderOverlay(frame);
   const window=timingWindow(frame);
   if(frame.visibleWristObstacleRadius!==undefined&&typeof frame.visibleWristObstacleRadius!=="boolean")throw new TypeError("Wrist bomb collider visibility is invalid");
@@ -229,8 +244,8 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   // Sizing from visible targets instead would make the glass pulse as notes arrive.
   const centreSpan=Math.max(gameplayWorldGrid.columns-1,presentationConfig.boxingLaneSeparationWorldUnits);
   const targetSpan=centreSpan+Math.max(tuning.noteScaleFactor,tuning.bombScaleFactor);
-  const width=Math.max(TRACK_WIDTH_WU,frame.xrTrackJoin?.joinWidth??0,targetSpan);
-  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame),width,frame.xrTrackJoin?.depthWU??TRACK_DEPTH_WU);
+  const width=Math.max(TRACK_WIDTH_WU,frame.xrTrackJoin?.joinWidth??frame.flatLane?.widthWU??0,targetSpan);
+  addTrack(objects,frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4,trackSurfaceY(frame),width,trackDepth(frame));
   if(frame.colliderSettings===undefined)addTimingTiles(objects,frame,segments,tuning,presentationConfig,reach);
   const anchors=colliderSettings.colliderVisible||visibleWristObstacleRadius?normalizeEquipmentColliderAnchors(frame.equipmentColliderAnchors):{left:null,right:null};
   const equipmentPoses=normalizeColliderPoses(frame.equipmentColliderPoses,frame.presentation==="flow"?"flow":"boxing");
@@ -321,6 +336,7 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
     const guardPositions=guardTarget?targetPositions(frame,guardTarget,presentationConfig,reach):undefined;
     objects.push(...aftermathObjects(entry,frame.nowMs,tuning,guardPositions,frame.aftermathFadeByMode?.[entry.family==="flow"?"flow":"boxing"]));
   }
+  for(const entry of frame.bombExplosions??[]){const object=bombExplosionObject(frame,entry,tuning,presentationConfig,reach);if(object)objects.push(object);}
   const overlayObjects=colliderOverlayObjects(frame,sorted,colliderOverlay);
   objects.push(...overlayObjects);
   feedback.sort((a,b)=>(b.feedback?.elapsedMs??0)-(a.feedback?.elapsedMs??0)||a.id.localeCompare(b.id));
@@ -355,8 +371,10 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   });
 }
 
+/** A flat lane keeps its near extension and ends where VR's does. @param {AeroGameplayFrame} frame */
+function trackDepth(frame){return frame.xrTrackJoin?.depthWU??(frame.flatLane?(frame.trackExtensionWorldUnits??4)+frame.flatLane.farWU:TRACK_DEPTH_WU);}
 /** Glass surface only; actor coordinates do not use it. @param {AeroGameplayFrame} frame */
-function trackSurfaceY(frame){return frame.xrTrackJoin?.trackY??TRACK_SURFACE_Y;}
+function trackSurfaceY(frame){return frame.xrTrackJoin?.trackY??frame.flatLane?.trackY??TRACK_SURFACE_Y;}
 /** Ground marks stay above glass where possible, but their tops must stay below the opaque cap. @param {AeroGameplayFrame} frame @param {number} offset @param {number} halfHeight */
 function groundMarkY(frame,offset,halfHeight){const y=trackSurfaceY(frame)+offset;return frame.xrTrackJoin?Math.min(y,frame.xrTrackJoin.floorTopY-SURFACE_BIAS-halfHeight):y;}
 /** Scale the canonical GLB around its centre and keep its near end fixed. @param {AeroGameplaySceneObject[]} objects @param {number} extension @param {number} surfaceY @param {number} widthWU @param {number} depthWU */
@@ -384,6 +402,8 @@ function normalizeFrameRowReach(value){
 }
 /** Presentation world Y for one grid row under the frame's reach values, via the shared `boxingColliderRowY` contract. At {1,1} this equals the legacy full-grid row Y (2,1,0). @param {AeroFrameRowReach} reach @param {number} row */
 function presentationRowY(reach,row){return boxingColliderRowY(/** @type {0|1|2} */(row),reach).worldY;}
+/** VR Flow draws its rows at the judge's Beat Saber heights (frame.flowRowY, row 0 = top; aerobeat-web-assembly-5ovqk). Other frames keep the uniform grid. @param {AeroGameplayFrame} frame @param {{x:number,y:number}|null} position */
+function flowCellPosition(frame,position){return position&&frame.presentation==="flow"&&frame.flowRowY?{x:position.x,y:frame.flowRowY[gridRowFromWorldY(position.y)]}:position;}
 /** Convert a legacy grid world-Y to its 0/1/2 row index (grid rows are top-down: row 0 → y 2, row 1 → y 1, row 2 → y 0). @param {number} worldY */
 function gridRowFromWorldY(worldY){return 2-Math.round(worldY);}
 /** Tile exact authoritative timing bounds directly onto the canonical presentation lanes. Boundary tiles are clipped, never stretched. @param {AeroGameplaySceneObject[]} objects @param {AeroGameplayFrame} frame @param {readonly AeroTimingZoneSegment[]} segments @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
@@ -401,7 +421,7 @@ function addPresentationFloor(objects,frame,reach){
     return;
   }
   if(frame.presentation==="boxing_lanes")return;
-  for(let cell=0;cell<12;cell+=1){const p=worldPositionForCell(cell);if(p)objects.push(sceneObject(`cell-${cell}`,"cell","neutral",null,{x:p.x,y:p.y,z:0},{x:GAMEPLAY_CELL_SIZE,y:GAMEPLAY_CELL_SIZE,z:0.025},null,null,0,0.1,null,false,true,null,null,0,18,null,null,null));}
+  for(let cell=0;cell<12;cell+=1){const p=flowCellPosition(frame,worldPositionForCell(cell));if(p)objects.push(sceneObject(`cell-${cell}`,"cell","neutral",null,{x:p.x,y:p.y,z:0},{x:GAMEPLAY_CELL_SIZE,y:GAMEPLAY_CELL_SIZE,z:0.025},null,null,0,0.1,null,false,true,null,null,0,18,null,null,null));}
 }
 /** @param {AeroGameplaySceneObject[]} objects @param {number} cell @param {"safe"|"obstacle"} role @param {AeroFrameRowReach} reach */
 function addCellState(objects,cell,role,reach,useReachRows){const p=worldPositionForCell(cell);if(!p)return;const y=useReachRows?presentationRowY(reach,Math.floor(cell/4)):p.y;objects.push(sceneObject(`${role}-${cell}`,"cell",role,null,{x:p.x,y,z:0.02},{x:GAMEPLAY_CELL_SIZE,y:GAMEPLAY_CELL_SIZE,z:0.035},null,null,0,role==="safe"?0.28:0.55,null,false,true,null,null,0,18,null,null,null));}
@@ -450,7 +470,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
     return{objects:[wall],feedback:[]};
   }
   const positions=targetPositions(frame,target,presentationConfig,reach);
-  const ghostEligible=target.kind==="flow"||target.kind==="punch"||target.kind==="guard";
+  // The ">>" lane-change final note is the turn warning itself: Ghost never fades it, its icon or its orbs.
+  const ghostEligible=(target.kind==="flow"||target.kind==="punch"||target.kind==="guard")&&!laneChangeFinalOf(target);
   const normalSpawnMs=noteSpawnTiming(target,tuning,presentationConfig).normalSpawnMs;
   const ghostAlpha=frame.ghostNotes===true&&ghostEligible?ghostNotesAlpha(frame.nowMs,Math.max(normalSpawnMs,target.bounceStartMs??normalSpawnMs),target.beatCenterMs):1;
   if(target.bounceStartMs!==undefined&&(!Number.isFinite(target.bounceStartMs)||target.bounceStartMs<0||target.bounceStartMs>target.beatCenterMs))throw new TypeError("Gameplay target bounce start is invalid");
@@ -475,7 +496,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const removalScale=removal?0.92*(1-removal.progress):1;
   const assetId=assetForTarget(target);
   const laneChange=laneChangeFinalOf(target);
-  const rotation=laneChange?(laneChange.turn==="left"?Math.PI:0):target.direction?directionRotation(target.direction):0;
+  const rotation=laneChange&&!laneChangeJab(target)?(laneChange.turn==="left"?Math.PI:0):target.direction?directionRotation(target.direction):0;
   const pairKey=target.kind==="guard"?target.id:null;
   const nearContact=state==="miss"&&(target.tier==="good"||target.tier==="almost");
   const iconAppearanceColor=state==="miss"&&!nearContact?MISS_COLOR:appearanceColor;
@@ -544,7 +565,7 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning,trackWidth=T
   const extension=frame.xrTrackJoin?.nearZ??frame.trackExtensionWorldUnits??4;
   const minMs=mode==="song_beat_grid"?frame.nowMs-extension/tuning.worldUnitsPerMs:frame.nowMs;
   const leadMs=config.normalSpawnDistanceWorldUnits/tuning.worldUnitsPerMs;
-  const farZ=extension-(frame.xrTrackJoin?.depthWU??TRACK_DEPTH_WU);
+  const farZ=extension-trackDepth(frame);
   const maxMs=mode==="song_beat_grid"?frame.nowMs-farZ/tuning.worldUnitsPerMs:frame.nowMs+leadMs;
   const cadenceMs=mode==="song_beat_grid"?0:leadMs/8;
   let anchors,cap;
@@ -569,7 +590,7 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning,trackWidth=T
 /** @param {AeroRenderableTarget} target */
 function isGuidanceEligible(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** One reduced-alpha or full-extent band. Continuation alpha is exactly half the arrival alpha (.32 → .16). @param {AeroGameplayFrame} frame @param {number} index @param {number} z @param {number} alpha Boxing uses Flow's grid: each band spans the glass's outer cyan rails (±2 model units × the track's sideways stretch in VR). @param {number} [trackWidth] */
-function guidanceBand(frame,index,z,alpha,trackWidth=TRACK_WIDTH_WU){const span=frame.xrTrackJoin?4*trackWidth/TRACK_WIDTH_WU:4,left=-span/2,right=span/2;return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:groundMarkY(frame,.018,.009),z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
+function guidanceBand(frame,index,z,alpha,trackWidth=TRACK_WIDTH_WU){const span=frame.xrTrackJoin||frame.flatLane?4*trackWidth/TRACK_WIDTH_WU:4,left=-span/2,right=span/2;return sceneObject(`guidance-band-${index}`,"guidance_band","neutral",null,{x:(left+right)/2,y:groundMarkY(frame,.018,.009),z},{x:right-left,y:.018,z:.055},null,null,0,alpha,null,0,true,null,null,z,19,null,null,null,null,"#d9f5ff");}
 /**
  * 0.0.55 W3: the note icon's ACTUAL rendered world position — base grid position (X/Y) plus the
  * vertical bounce + sky-prelude offset, and the state-dependent Z (miss: continues +Z at
@@ -608,7 +629,7 @@ function isDynamicNoteFillTarget(target){return target.kind==="flow"&&target.fam
 /** @param {AeroRenderableTarget} target */
 function isBeatBounceSemanticTarget(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** @param {AeroRenderableTarget} target */
-function assetForTarget(target){if(laneChangeFinalOf(target))return ASSET.laneChangeArrow;if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
+function assetForTarget(target){if(laneChangeFinalOf(target)&&!laneChangeJab(target))return ASSET.laneChangeArrow;if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
 /** @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
 function targetPositions(frame,target,config,reach){
   // Early Spawn draws the next mode's notes before a Mixed cut; they keep their own mode's layout.
@@ -641,7 +662,7 @@ function targetPositions(frame,target,config,reach){
     }
     const lane=lanes.find(entry=>entry.lane===(target.lane??target.hand));return lane?[{x:lane.x,y:targetY??lane.y}]:[];
   }
-  const applyReach=(position)=>frame.presentation==="boxing_collider"?{x:position.x,y:presentationRowY(reach,gridRowFromWorldY(position.y))}:position;
+  const applyReach=(position)=>frame.presentation==="boxing_collider"?{x:position.x,y:presentationRowY(reach,gridRowFromWorldY(position.y))}:flowCellPosition(frame,position);
   if(target.kind==="guard"){
     const cells=target.cells.length>=2?target.cells.slice(0,2):[5,6];const pair=cells.map(worldPositionForCell);
     if(!pair[0]||!pair[1]||pair[0].y!==pair[1].y||pair[0].x===pair[1].x)throw new TypeError("Guard cells must be a same-height left/right pair");
@@ -710,6 +731,9 @@ function kneeHandPresentationPoint(point){
   if(!Object.values(position).every(Number.isFinite))throw new TypeError("Knee hand presentation point is nonfinite");
   return position;
 }
+/** How long before its arrival a note first shows (sky prelude included), from the same spawn gate the scene uses.
+ * @param {Pick<AeroRenderableTarget,"beatCenterMs"|"normalSpawnMs"|"skyPreludeStartMs">} target @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config */
+export function noteSpawnLeadMs(target,tuning,config){return target.beatCenterMs-noteSpawnTiming(target,tuning,config).spawnMs;}
 /** Ordinary notes and knee actors share one caller-time spawn gate. No phase/progress-derived clock.
  * @param {Pick<AeroRenderableTarget,"beatCenterMs"|"normalSpawnMs"|"skyPreludeStartMs">} target @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config */
 function noteSpawnTiming(target,tuning,config){
@@ -1365,6 +1389,33 @@ function colliderOverlayVisual(overlay,objects){
   return Object.freeze({visibleToleranceRange:overlay.visibleToleranceRange,visibleColliderRadius:overlay.visibleColliderRadius,colliderRadius:overlay.colliderRadius,directionToleranceDegrees:overlay.directionToleranceDegrees,coneCount,squareCount});
 }
 
+/**
+ * r9y3j: one burst where the bomb was drawn at contact: the bomb icon's cell X/Y (VR flowRowY rows included)
+ * and its Z at timeline time `atMs`, i.e. (beatCenterMs - atMs) ahead of the hit plane. Null outside the window.
+ * @param {AeroGameplayFrame} frame @param {AeroBombExplosionEntry} entry @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach
+ */
+function bombExplosionObject(frame,entry,tuning,config,reach){
+  const elapsedMs=frame.nowMs-entry.atMs;if(!(elapsedMs>=0&&elapsedMs<=BOMB_EXPLOSION_MS))return null;
+  /** @type {AeroRenderableTarget} */ const bomb={id:entry.eventId,kind:"bomb",hand:"neutral",family:"bomb",cell:entry.cell,cells:[],lane:null,beatCenterMs:entry.beatCenterMs};
+  const base=targetPositions(frame,bomb,config,reach)[0]??flowCellPosition(frame,worldPositionForCell(entry.cell));if(!base)return null;
+  const position={x:base.x,y:base.y,z:timestampToWorldZ(entry.beatCenterMs,entry.atMs,tuning.worldUnitsPerMs)},scale=tuning.bombScaleFactor;
+  const visual=Object.freeze({eventId:entry.eventId,elapsedMs,durationMs:BOMB_EXPLOSION_MS});
+  return sceneObject(`bomb-explosion:${entry.eventId}`,"bomb_explosion","obstacle",null,position,{x:scale,y:scale,z:scale},null,null,0,1,null,0,true,null,null,position.z,45,null,null,null,null,null,visual);
+}
+/** Strict bounded plain-data bomb explosion list: exact keys, unique ids, authored cell, finite non-negative times. @param {unknown} value */
+function isValidBombExplosionList(value){
+  if(!Array.isArray(value)||value.length>BOMB_EXPLOSION_MAX_ENTRIES)return false;
+  const ids=new Set();
+  return value.every((entry)=>{
+    if(entry===null||typeof entry!=="object"||Array.isArray(entry)||Object.getPrototypeOf(entry)!==Object.prototype)return false;
+    const keys=Reflect.ownKeys(entry),expected=["eventId","atMs","cell","beatCenterMs"];
+    if(keys.length!==expected.length||!expected.every((key)=>keys.includes(key)))return false;
+    const read=(key)=>{const descriptor=Object.getOwnPropertyDescriptor(entry,key);return descriptor&&descriptor.enumerable&&"value" in descriptor?descriptor.value:undefined;};
+    const id=read("eventId"),atMs=read("atMs"),cell=read("cell"),beatCenterMs=read("beatCenterMs");
+    if(typeof id!=="string"||id.length<1||id.length>128||ids.has(id))return false;ids.add(id);
+    return typeof atMs==="number"&&Number.isFinite(atMs)&&atMs>=0&&Number.isInteger(cell)&&worldPositionForCell(cell)!==null&&typeof beatCenterMs==="number"&&Number.isFinite(beatCenterMs)&&beatCenterMs>=0;
+  });
+}
 /** Validate a bounded, plain-data hazard contact events list. @param {unknown} value */
 function isValidHazardContactList(value){
   if(!Array.isArray(value)||value.length>AFTERMATH_MAX_HAZARD_EVENTS)return false;
@@ -1383,6 +1434,10 @@ function isValidHazardContactList(value){
 const LANE_CHANGE_ORBS=Object.freeze({first:.58,step:.2,sizes:Object.freeze([.17,.13,.09])});
 /** @param {AeroRenderableTarget} target @returns {{turn:"left"|"right"}|null} */
 function laneChangeFinalOf(target){const m=/** @type {{laneChangeFinal?:{turn?:unknown}}} */(target)?.laneChangeFinal;return m&&(m.turn==="left"||m.turn==="right")?/** @type {{turn:"left"|"right"}} */(m):null;}
+// ppbpj: One-handed swaps a wrong-way turn hook for a jab (Derrick, Dec 25 2026). The jab keeps
+// its own straight-note glyph; only the three orbs on the turn side lead the athlete into the turn.
+/** @param {AeroRenderableTarget} target */
+function laneChangeJab(target){return target.kind==="punch"&&target.family==="straight";}
 /** @param {AeroRenderableTarget} target @param {AeroGameplaySceneObject} icon @param {{turn:"left"|"right"}} marker @param {string} role @param {string|null|undefined} color */
 function laneChangeOrbObjects(target,icon,marker,role,color){
   const sign=marker.turn==="right"?1:-1,scale=icon.scale.x;

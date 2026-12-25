@@ -121,14 +121,14 @@ for(const hosted of [false,true]){
   }
   app.root.destroy();
 }
-// Actual PlayCanvas composition, without a graphics device or glow quad.
+// Actual PlayCanvas composition, without a graphics device, glow quad, bomb-burst pool or clash emitter.
 {
   const renderer=createAeroPlayCanvasRenderer(),layers=new pc.LayerComposition('turn-order');
   const world=new pc.Layer({id:pc.LAYERID_WORLD,name:'World'});
   layers.push(world);
   renderer.app={scene:{layers}};
   renderer.cameraEntity={camera:{layers:[world.id]}};
-  renderer.createHazardGlowQuad=()=>{};
+  renderer.createHazardGlowQuad=()=>{};renderer.createBombExplosionPool=()=>{};renderer.createSaberClashEmitter=()=>{};
   renderer.createGameplayLayers();
   const ink=renderer.xrTurnInkLayer;
   assert.ok(layers.getTransparentIndex(world)<layers.getTransparentIndex(ink));
@@ -268,6 +268,50 @@ for(const hosted of [false,true]){
       const tracks=renderer.previewTracks(model.objects,preview);
       near(tracks.map(t=>t.scale.z*72/102),lengths,'empty warning switches at onset');
     }
+  }
+  // 5ovqk: the switch is timed from the cue's chart-final ">>" note (laneChangeFinal) and the real
+  // spawn lead the notes use (1.9 s here), not the Test spawn setting (~9.3 s). With no old-lane note on
+  // screen yet the scene must not turn at the warning start, then flip back when notes spawn.
+  {
+    const oldLane={pivot,yawDegrees:-30},newLane={pivot,yawDegrees:-60},cut=9000;
+    const note=(id,beatCenterMs,extra={})=>({id,kind:'flow',beatCenterMs,normalSpawnMs:beatCenterMs-1400,skyPreludeStartMs:beatCenterMs-1900,...extra});
+    const chart=[note('a',6000),note('b',7000),note('final',8000,{laneChangeFinal:{turn:'right'}}),note('next',9500)];
+    const visible=nowMs=>chart.filter(t=>nowMs>=t.skyPreludeStartMs&&nowMs<=t.beatCenterMs+100);
+    const reveal=(nowMs,targets=visible(nowMs))=>renderer.lanePreview({nowMs,targets,gameplayLaneFrame:oldLane,transitionDestinationLaneFrame:newLane})?.newLength;
+    renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:1000,endMs:cut}]);
+    let last=0;
+    for(let nowMs=1000;nowMs<cut;nowMs+=50){
+      const length=reveal(nowMs);
+      assert.ok(length>=last,`lane switch turns once, no flicker (${nowMs} ms: ${length} < ${last})`);
+      if(nowMs<8000)assert.equal(length,0,`no switch before the final >> note passes (${nowMs} ms)`);
+      last=length;
+    }
+    assert.equal(reveal(8175),.5,'switch runs from the final >> note arrival');
+    // Without a >> mark, the real lead bounds it: every old-lane note has spawned by cut - 1.9 s.
+    renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:1000,endMs:cut}]);
+    renderer.lanePreview({nowMs:500,targets:[note('seen',2000)],gameplayLaneFrame:oldLane});
+    for(const nowMs of [1000,4000,7000])assert.equal(reveal(nowMs,[]),0,`real spawn lead, not the Test setting, bounds the switch (${nowMs} ms)`);
+    assert.ok(reveal(7300,[])>0,'switch from cut - real spawn lead');
+    // A >> note up to 6 s before the warning (the assembly looks back that far) has left the frame
+    // when the warning starts: it is remembered and still triggers the switch.
+    renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:5000,endMs:cut}]);
+    const early=[note('early-final',4000,{laneChangeFinal:{turn:'right'}})];
+    for(const nowMs of [2200,3000,4000])renderer.lanePreview({nowMs,targets:early,gameplayLaneFrame:oldLane});
+    assert.equal(reveal(5000,[]),0);assert.equal(reveal(5175,[]),.5,'a >> note before the warning switches at the warning start');
+    // Guards and knees are never the >> note; one after it must not flip the glass back.
+    renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:1000,endMs:cut}]);
+    const mix=[note('punch-final',6000,{kind:'punch',laneChangeFinal:{turn:'right'}}),note('guard',8500,{kind:'guard'}),note('knee',8000,{kind:'knee'})];
+    last=0;
+    for(let nowMs=1000;nowMs<cut;nowMs+=50){
+      const length=reveal(nowMs,mix.filter(t=>nowMs>=t.skyPreludeStartMs&&nowMs<=t.beatCenterMs+100));
+      assert.ok(length>=last,`a guard or knee after the >> note does not flip the glass back (${nowMs} ms)`);
+      last=length;
+    }
+    assert.equal(last,1,'switch completed from the >> note');
+    // Notes whose spawn is clipped at song start understate the lead; a real lead wins.
+    renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:1000,endMs:cut}]);
+    renderer.lanePreview({nowMs:0,targets:[note('opening',300,{normalSpawnMs:0,skyPreludeStartMs:0}),note('seen',2000)],gameplayLaneFrame:oldLane});
+    assert.ok(reveal(7300,[])>0,'clipped song-start spawn does not delay the fallback to the cut');
   }
   // Assembly V4 lane-turns (360 selection), authoredXrLaneFrames at 5→6→5
   // o'clock. The cut drops transitionDestinationLaneFrame, not just the cue.

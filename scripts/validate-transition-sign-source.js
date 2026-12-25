@@ -69,7 +69,7 @@ renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);
 {
  // Setting a timeline on an attached renderer prepares and links its signs right away; context loss drops them.
  const facade=createAeroPlayCanvasRenderer(),events=[],saved=globalThis.document;globalThis.document=/** @type {any} */({});
- facade.app={graphicsDevice:{}};facade.transitionSign={hide(){},prepare(value){events.push(['prepare',value.theme]);return events.length===1;},warmPrograms(){events.push(['warm']);},dispose(){events.push(['dispose']);}};
+ facade.app={graphicsDevice:{}};facade.transitionSign={hide(){},setHandColors(){},prepare(value){events.push(['prepare',value.theme]);return events.length===1;},warmPrograms(){events.push(['warm']);},dispose(){events.push(['dispose']);}};
  facade.setTransitionCueTimeline([]);assert.deepEqual(events,[]);
  facade.setTransitionCueTimeline(timeline,{theme:'winter'});assert.deepEqual(events,[['prepare','winter'],['warm']]);
  facade.prepareTransitionSign();assert.deepEqual(events.at(-1),['prepare','winter'],'warm-up repeat links nothing new');
@@ -286,3 +286,21 @@ try{
  }
 }finally{if(oldPath===undefined)delete globalThis.Path2D;else globalThis.Path2D=oldPath;if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;}
 console.log('PASS exact shared leaf compatibility identities/no web-ui root imports; all-theme shared geometry/native adapter positions/triangle-order/linear-RGBA parity; final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal; one atlas upload per kind+theme and none during full cues, theme change and disposal release. Source-only, no browser/GPU acceptance.');
+
+{
+ // xkj71: the signs' sabers and gloves follow the gameplay theme's note colours.
+ const facade=createAeroPlayCanvasRenderer(),hands=[],saved=globalThis.document;globalThis.document=/** @type {any} */({});
+ try{
+  facade.app={graphicsDevice:{}};facade.transitionSign={hide(){},setHandColors(value){hands.push(value);},prepare(){return false;},warmPrograms(){},dispose(){}};
+  facade.setTransitionCueTimeline([{id:'f',kind:'flow',startMs:0,endMs:10}]);assert.equal(hands.at(-1),null);
+  facade.setGameplayTheme({noteColors:{left:'#2F8CFF',right:'#F2C14E'},playfieldColor:'#FFFFFF'});
+  assert.deepEqual(hands.at(-1),{left:'#2F8CFF',right:'#F2C14E'},'a theme change recolours prepared signs');
+  facade.setGameplayTheme(null);assert.equal(hands.at(-1),null);
+ }finally{globalThis.document=saved;}
+ const destroyed=[],atlas=key=>[key,{theme:'aqua',texture:{destroy(){destroyed.push(key);}}}];
+ const sign=Object.assign(Object.create(TransitionSignComponent.prototype),{hands:null,drawnKey:'x',atlases:new Map(['aqua/flow','aqua/boxing','aqua/left','aqua/stance'].map(atlas))});
+ sign.setHandColors({left:'#112233',right:'#445566'});
+ assert.deepEqual(destroyed,['aqua/flow','aqua/boxing']);assert.deepEqual([...sign.atlases.keys()],['aqua/left','aqua/stance']);
+ sign.setHandColors({left:'#112233',right:'#445566'});assert.equal(destroyed.length,2,'same colours repaint nothing');
+ sign.setHandColors({left:'#112233',right:'#112233'});assert.equal(sign.hands,null,'equal hands keep the sign palette');
+}

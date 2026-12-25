@@ -148,7 +148,7 @@ export const CURSOR_LOST_DIM_ALPHA=0.45;
  *  0.42 x (ambient ~0.75 + 2 N.L) spans ~0.32-1.16x albedo, matching the avatar's .28-1.15x
  *  key/fill response under the 0.85 ambient + intensity-2 directional scene light. */
 const GLOVE_LIT_GAIN_SRGB=Math.pow(.42,1/2.2);
-/** Immersive (VR and AR) glove visual scale per (rig.scale / pose.scale): metres per glove-model unit (6vu.1, FINDINGS glove-scale). */
+/** Immersive (VR and AR) glove visual scale per (rig.scale / pose.scale): metres per glove-model unit (6vu.1, 223). */
 const XR_GLOVE_VISUAL_SCALE=xrGloveMetresPerModelUnit();
 /** Approved VR glove size (223, Derrick Dec 25): 1.5x the default-calibration glove, so 0.3 x 1.5 = 0.45 m per glove-model
  *  unit. Assembly derives the matching Boxing collider from the same value. @returns {number} */
@@ -842,9 +842,10 @@ export class AeroPlayCanvasRenderer {
     }
   }
   /**
-   * Visual-only glove size in immersive VR (6vu.1). At default calibration the glove model is ~0.17 m long in the
-   * headset; a real boxing glove is ~0.28 m. Scale only the ready GLB child so it reads ~0.28 x 0.185 x 0.138 m at
-   * any calibration. Colliders, pose, offset and flat/AR views are unchanged (k=1 outside immersive VR).
+   * Glove size in immersive VR and AR (6vu.1, 223). At default calibration the glove model is ~0.17 m long in the
+   * headset; the approved 1.5x size reads ~0.255 x 0.168 x 0.125 m at any calibration. Scale only the ready GLB child;
+   * pose and offset are unchanged, and k=1 in flat views. The assembly sizes the Boxing collider from
+   * xrGloveMetresPerModelUnit() so it matches.
    */
   xrGloveVisualScale(pose){
     const rig=this.xrRigState;

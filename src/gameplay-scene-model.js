@@ -491,7 +491,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const removalScale=removal?0.92*(1-removal.progress):1;
   const assetId=assetForTarget(target);
   const laneChange=laneChangeFinalOf(target);
-  const rotation=laneChange?(laneChange.turn==="left"?Math.PI:0):target.direction?directionRotation(target.direction):0;
+  const rotation=laneChange&&!laneChangeJab(target)?(laneChange.turn==="left"?Math.PI:0):target.direction?directionRotation(target.direction):0;
   const pairKey=target.kind==="guard"?target.id:null;
   const nearContact=state==="miss"&&(target.tier==="good"||target.tier==="almost");
   const iconAppearanceColor=state==="miss"&&!nearContact?MISS_COLOR:appearanceColor;
@@ -624,7 +624,7 @@ function isDynamicNoteFillTarget(target){return target.kind==="flow"&&target.fam
 /** @param {AeroRenderableTarget} target */
 function isBeatBounceSemanticTarget(target){return isDynamicNoteFillTarget(target)||target.kind==="guard"&&target.family==="guard";}
 /** @param {AeroRenderableTarget} target */
-function assetForTarget(target){if(laneChangeFinalOf(target))return ASSET.laneChangeArrow;if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
+function assetForTarget(target){if(laneChangeFinalOf(target)&&!laneChangeJab(target))return ASSET.laneChangeArrow;if(target.kind==="guard")return ASSET.guard;if(target.kind==="bomb"||target.family==="bomb")return ASSET.bomb;return target.direction?ASSET.arrow:ASSET.circle;}
 /** @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {typeof defaultTestPresentationConfig} config @param {AeroFrameRowReach} reach */
 function targetPositions(frame,target,config,reach){
   // Early Spawn draws the next mode's notes before a Mixed cut; they keep their own mode's layout.
@@ -1418,6 +1418,10 @@ function isValidHazardContactList(value){
 const LANE_CHANGE_ORBS=Object.freeze({first:.58,step:.2,sizes:Object.freeze([.17,.13,.09])});
 /** @param {AeroRenderableTarget} target @returns {{turn:"left"|"right"}|null} */
 function laneChangeFinalOf(target){const m=/** @type {{laneChangeFinal?:{turn?:unknown}}} */(target)?.laneChangeFinal;return m&&(m.turn==="left"||m.turn==="right")?/** @type {{turn:"left"|"right"}} */(m):null;}
+// ppbpj: One-handed swaps a wrong-way turn hook for a jab (Derrick, Dec 25 2026). The jab keeps
+// its own straight-note glyph; only the three orbs on the turn side lead the athlete into the turn.
+/** @param {AeroRenderableTarget} target */
+function laneChangeJab(target){return target.kind==="punch"&&target.family==="straight";}
 /** @param {AeroRenderableTarget} target @param {AeroGameplaySceneObject} icon @param {{turn:"left"|"right"}} marker @param {string} role @param {string|null|undefined} color */
 function laneChangeOrbObjects(target,icon,marker,role,color){
   const sign=marker.turn==="right"?1:-1,scale=icon.scale.x;

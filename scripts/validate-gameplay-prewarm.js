@@ -95,7 +95,12 @@ async function observe(f,operation,onBoundary=()=>{}){
     assert.ok(f.draws.some(draw=>draw.feedback),'feedback quad warmed');
     const procedural=f.draws.filter(draw=>draw.submitted.some(mesh=>mesh.node===f.renderer.pool[0])).length;
     assert.equal(procedural,9,'ordinary procedural mesh uses the same nine normal state passes');
-    assert.equal(f.draws.length-procedural,162,'nine state passes for each of 17 asset instances plus feedback');
+    // r9y3j: the hazard vignette and the four bomb bursts now exist before gameplay; each submits once.
+    assert.ok(f.renderer.hazardGlowEntity,'hazard vignette created by prewarm, not lazily mid-song');
+    assert.equal(f.renderer.bombExplosionPool.length,4,'four pooled bomb bursts created by prewarm');
+    assert.ok(f.draws.some(draw=>draw.glow),'hazard vignette warmed');
+    for(const slot of f.renderer.bombExplosionPool){assert.equal(slot.entity.enabled,false,'burst idle after warmup');assert.equal(f.draws.filter(draw=>draw.submitted.includes(slot.meshInstance)).length,1,'each burst submits exactly once');}
+    assert.equal(f.draws.length-procedural,162+1+4,'nine state passes for each of 17 asset instances plus feedback, plus vignette and four bursts');
     const count=f.draws.length;await f.renderer.prewarmGameplayPools();assert.equal(f.draws.length,count,'same completed generation not warmed again');
     console.log(`PASS pool acquisition/task interleave, ${f.draws.length} isolated passes, idle restoration and generation reuse`);
   }finally{f.cleanup();}

@@ -23,7 +23,7 @@ const kneeAssets=[
 const equipment=[
  {role:"boxing-glove",name:"boxing-glove-v1",bytes:1274912,sha256:"465ce5e421bbc587f8377c1404255fa35c3cbb501a60c8ddeaa684a9649745e2",
   materials:{"mat/glove_body":"glove_body_tint","decal/knuckle":null,"decal/cuff":null}},
- {role:"flow-saber",name:"flow-saber-v1",bytes:1145700,sha256:"812a2b845059b346024b9be782a5098acf3b19c48984b3c5878599c04d2446c9",
+ {role:"flow-saber",name:"flow-saber-v1",bytes:1223664,sha256:"130247c9066f80a473c3755ddae0ba972edcc80aa8dc8b7c2a293f5af5434fc3",
   materials:{"mat/saber_hilt":"saber_hilt_dark","mat/saber_blade":"saber_blade_tint","mat/saber_webbing":null,"decal/aerobeat":null,"decal/pulse":null}},
  {role:"knee-pad",name:"segmented-lightwrap-v1",bytes:2784224,sha256:"46021c60e164a5212b933982b6fa5d65afd6de9d57f7648eefe6ac3227787cf1",
   materials:{"pad/pearl-knit":null,"decal/pulse":null}}

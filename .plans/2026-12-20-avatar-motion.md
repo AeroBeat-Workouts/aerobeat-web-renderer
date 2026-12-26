@@ -1,5 +1,7 @@
 # Settings Avatar: authored Boxing and Flow
 
+**Dec 25, 9:27 PM ET — VR approved; webcam checks pending.** Equipment Bead 6vu.1 records Derrick’s approval of the Flow sabers and 1.5× boxing gloves in VR on Assembly `c441f42a` / `BOQBMG9X`. Coordinator bb75 confirmed this does not cover webcam. For 6vu and 6mp.5, keep live automation paused until bb75 assigns a slot. Demo is held until after Christmas; the date alone does not grant a slot. Then verify the installed Game and Demo webcam flows with both props. The crossed-double motion decision remains separate.
+
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.
 
 **Dec 22, 2:12 PM ET — private Game fix, not published.** For 6vu and Assembly 3weam, Game can discard its first PlayCanvas app before an already scheduled saber model callback runs. The callback then finds no texture handlers. The three reported errors reproduced offline during setup without opening Avatar. Slowing image decode while switching bodies did not reproduce them. The model embeds all three valid images. The hosted app loads its own copy.

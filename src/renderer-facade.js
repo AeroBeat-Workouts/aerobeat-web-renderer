@@ -411,6 +411,8 @@ export class AeroPlayCanvasRenderer {
     this.debugKeyboardIntents=new Set();this.debugDomIntents=new Set();this.debugShiftActive=false;this.debugGuiSpeedMode="normal";this.debugCaptureMode="none";this.debugTouchToggle=null;this.debugTouchDrag=null;
     this.debugCaptureCursor=null;this.debugCaptureReleasePending=null;this.debugPointerLockRequest=null;this.debugReleaseListener=null;this.debugReleaseWaiters=[];
     this.gameplayAssetLoader=options.gameplayAssetLoader??new PlayCanvasGameplayAssetPreloader({fetch:options.fetch,baseUrl:options.gameplayAssetBaseUrl});this.gameplayAssetLoadPromise=null;
+    /** Standalone apps waiting for a model to finish unpacking; call one to close it now. @type {Set<()=>void>} */
+    this.closingApps=new Set();
     /** @type {{app:pc.AppBase,generation:number,pending:boolean,promise:Promise<boolean>|null}|null} */
     this.gameplayPoolPrewarmTask=null;this.gameplayPoolPrewarmGeneration=-1;this.gameplayPoolPrewarmError=null;this.pooledProgramWarmupCount=0;
     this.environmentOwner=options.environmentOwner??new PlayCanvasEnvironmentAssetOwner({fetch:options.fetch,decodeImage:options.environmentDecodeImage,createSphere:options.environmentCreateSphere,locationHref:options.locationHref});this.environmentLoadPromise=null;
@@ -436,7 +438,7 @@ export class AeroPlayCanvasRenderer {
   attach(canvas,options=this.contextAttributes){
     if(this.destroyed)return this.describe();
     if(this.canvas===canvas&&this.app)return this.describe();
-    this.detach();this.canvas=canvas;this.contextAttributes=options;projectionReadyRenderers.delete(this);
+    this.detach();for(const close of [...this.closingApps])close();this.canvas=canvas;this.contextAttributes=options;projectionReadyRenderers.delete(this);
     canvas.addEventListener("webglcontextlost",this.onContextLost);canvas.addEventListener("webglcontextrestored",this.onContextRestored);
     try{
       this.app=new pc.Application(canvas,{graphicsDeviceOptions:{...options,alpha:true}});this.applicationsCreated+=1;
@@ -474,7 +476,7 @@ export class AeroPlayCanvasRenderer {
     if(this.hosted?.parked&&this.app===app&&app.graphicsDevice&&this.hostedWorldRoot){this.unparkHosted(camera,rig);return this.describe();}
     // detach() resets per-attachment settings; hosting keeps the ones the game already chose.
     const keep={test:this.testPresentationConfig,experiment:this.gameplayVisualExperimentConfig,poses:this.gameplayCameraPoses};
-    this.detach();projectionReadyRenderers.delete(this);
+    this.detach({finishUnpacking:true});projectionReadyRenderers.delete(this);
     this.testPresentationConfig=keep.test;this.gameplayVisualExperimentConfig=keep.experiment;this.gameplayCameraPoses=keep.poses;
     try{
       const cam=camera.camera,scene=app.scene;
@@ -490,16 +492,27 @@ export class AeroPlayCanvasRenderer {
     }catch(error){this.fail(error);}
     return this.describe();
   }
-  detach(){
+  /**
+   * Close the standalone app. Its models unpack one at a time, and closing mid-model leaves that model's images
+   * without a loader: one console error each. So let that model finish, for at most ten seconds.
+   * @param {import("playcanvas").AppBase} app @param {Promise<void>|null} unpacking
+   */
+  closeStandaloneApp(app,unpacking){
+    const close=()=>{if(!this.closingApps.delete(close))return;clearTimeout(timer);try{app.destroy();}catch{}};
+    const timer=unpacking?setTimeout(close,10000):undefined;
+    this.closingApps.add(close);if(unpacking)void unpacking.then(close);else close();
+  }
+  /** @param {{finishUnpacking?:boolean}} [options] finishUnpacking: another app takes over, so a model being unpacked may finish first. */
+  detach({finishUnpacking=false}={}){
     this.setFever(false);
     // A parked world whose host application was destroyed (e.g. the menu rebuilt for another theme) is only forgotten.
-    if(this.hosted&&!this.app?.graphicsDevice){this.forgetHostedWorld();return this.detach();}
+    if(this.hosted&&!this.app?.graphicsDevice){this.forgetHostedWorld();return this.detach({finishUnpacking});}
     this.stopHostedFlat();
     if(this.hosted&&this.xr)this.finishXrPresentation(this.xr);else{const state=this.xr;void this.endXrPresentation();if(state)this.finishXrPresentation(state);}this.destroyXrHud();this.xrHudRequest=null;this.destroyXrDevPanel();this.xrDevPanelRequest=null;this.setDebugCameraEnabled(false);this.debugCameraAuthoringInputEnabled=true;
     if(this.canvas){this.canvas.removeEventListener("webglcontextlost",this.onContextLost);this.canvas.removeEventListener("webglcontextrestored",this.onContextRestored);}
-    this.disposeTransitionSign();this.destroyInstantiatedPools();this.destroyHazardGlow();this.destroyBombExplosionPool();this.destroySaberClashEmitter();this.destroyShadowLight();this.destroyGameplayLaneRoot();this.environmentOwner.dispose();this.environmentLoadPromise=null;this.gameplayAssetLoader.dispose();this.gameplayAssetLoadPromise=null;for(const material of this.ownedMaterials)material.destroy();this.ownedMaterials.clear();this.materialStates=new WeakMap();
+    this.disposeTransitionSign();this.destroyInstantiatedPools();this.destroyHazardGlow();this.destroyBombExplosionPool();this.destroySaberClashEmitter();this.destroyShadowLight();this.destroyGameplayLaneRoot();this.environmentOwner.dispose();this.environmentLoadPromise=null;const unpacking=finishUnpacking?this.gameplayAssetLoader.unpacking?.()??null:null;this.gameplayAssetLoader.dispose();this.gameplayAssetLoadPromise=null;for(const material of this.ownedMaterials)material.destroy();this.ownedMaterials.clear();this.materialStates=new WeakMap();
     const app=this.app,hosted=this.hosted;this.removeGameplayLayers();if(hosted){const cam=this.cameraEntity?.camera;if(cam){cam.gammaCorrection=hosted.restore.gammaCorrection;cam.toneMapping=hosted.restore.toneMapping;}if(app){app.scene.ambientLight=hosted.restore.ambient;app.scene.exposure=hosted.restore.exposure;}try{this.hostedWorldRoot?.destroy();}catch{}}this.hosted=null;this.hostedWorldRoot=null;this.app=null;this.appStarted=false;this.cameraEntity=null;this.pool=[];this.guidanceBatches=new Map();this.assetPools=new Map();this.markerPool=[];this.markerPoolMode="none";this.equipmentPools=new Map();this.equipmentPoseRoots=new Map();this.equipmentGlbEntities=new Map();this.equipmentPrimitiveChildren=new Map();this.feedbackPool=[];this.feedbackTextures=new Map();this.overlayEntities=[];this.iconTexture=null;this.atlasRestorePending=false;this.activeCount=0;this.sceneDiagnostics=emptySceneDiagnostics();this.cursorDiagnostics=Object.freeze({instanceCount:0,assetId:"athlete-marker/sphere-v1",roles:Object.freeze([]),depthTest:true,depthWrite:true});this.equipmentDiagnostics=Object.freeze({instanceCount:0,roles:Object.freeze([]),modes:Object.freeze([]),depthTest:true,depthWrite:false});
-    if(app&&!hosted){try{app.destroy();}catch{}}
+    if(app&&!hosted)this.closeStandaloneApp(app,unpacking);
     this.canvas=null;this.contextLost=false;projectionReadyRenderers.delete(this);this.testPresentationConfig=defaultTestPresentationConfig;this.gameplayVisualExperimentConfig=defaultGameplayVisualExperimentConfig;this.gameplayCameraPoses=Object.freeze({});this.activeGameplayCameraMode=null;this.resetProductionCameraParallax();if(!this.destroyed)this.state="unsupported";return this.describe();
   }
   /** 0.0.90 (htsg): renderScale scales the BACKING-STORE resolution only.

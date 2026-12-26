@@ -85,6 +85,11 @@ export class PlayCanvasGameplayAssetPreloader{
     this.state="disposed";this.errorMessage=null;this.fallbackReason=null;this.loadedIds=[];
     return this.describe();
   }
+  /** Settles when the model being unpacked right now is done, or null when none is. Read it before dispose(). @returns {Promise<void>|null} */
+  unpacking(){
+    const asset=this.records.find((record)=>record.asset.loading)?.asset;
+    return asset?new Promise((resolve)=>{asset.once("load",()=>resolve());asset.once("error",()=>resolve());}):null;
+  }
   /** Return only a current, fully ready pinned container resource. */
   resourceFor(assetId){
     if(this.state!=="ready"||!this.app)return null;

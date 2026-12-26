@@ -50,6 +50,15 @@ assert.equal(alphaFor("left-arrow"), 0.35, "a note before the boundary stays tra
 assert.equal(alphaFor("bomb"), 0.35, "a bomb exactly at the boundary stays translucent");
 assert.equal(alphaFor("right-orb"), 1, "a note after the boundary is live and opaque");
 
+// Join warm-up: walls and bombs are translucent during it; after the first hit only those due at or
+// before the hazard boundary stay so, later ones are solid, and notes are unaffected.
+const alphas = (/** @type {object} */ extra) => Object.fromEntries(targetObjects(buildGameplaySceneModel({ ...base, ...extra })).map((entry) => [entry.targetId, entry.alpha]));
+const warmup = alphas({ livePreview: true });
+assert.deepEqual([warmup.wall, warmup.bomb], [0.35, 0.35], "a wall and a bomb are translucent during warm-up");
+assert.deepEqual(alphas({ livePreview: false, liveHazardExcludedThroughMs: 1500 }), { "left-arrow": 1, "right-orb": 1, bomb: 0.35, wall: 0.35 }, "hazards at or before the boundary stay translucent; notes do not");
+assert.deepEqual(alphas({ livePreview: false, liveHazardExcludedThroughMs: 1199 }), { "left-arrow": 1, "right-orb": 1, bomb: 1, wall: 1 }, "later hazards are solid");
+assert.throws(() => buildGameplaySceneModel({ ...base, liveHazardExcludedThroughMs: -1 }), /live hazard exclusion/u);
+
 // Knee-hand sequences (4cfzk.6.11): gameplay never judges a knee whose preparation is due by
 // go + 500 ms, even when its centre is later, so it draws translucent and never as a miss.
 const kneeSequence = (/** @type {string} */ eventId, /** @type {number} */ prepareStartMs, /** @type {number} */ contactMs) => ({

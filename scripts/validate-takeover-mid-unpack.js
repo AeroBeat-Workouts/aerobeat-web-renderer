@@ -9,8 +9,14 @@ import {PlayCanvasGameplayAssetPreloader} from "../src/gameplay-asset-loader.js"
 const failures=[];process.on("unhandledRejection",(error)=>failures.push(String(error)));
 const wait=(ms)=>new Promise((resolve)=>setTimeout(resolve,ms));
 let serial=0;
-/** @param {string} file @param {{finishUnpacking?:boolean}} options @param {boolean} [stuck] */
-async function takeover(file,options,stuck=false){
+function host(){
+  const canvas={id:`host-${++serial}`,width:64,height:64,style:{},addEventListener(){},removeEventListener(){}},app=new pc.AppBase(canvas);
+  app.init({graphicsDevice:new pc.NullGraphicsDevice(canvas),componentSystems:[pc.CameraComponentSystem,pc.RenderComponentSystem,pc.LightComponentSystem],resourceHandlers:[]});
+  const parent=new pc.Entity("rig",app),camera=new pc.Entity("camera",app);camera.addComponent("camera");app.root.addChild(parent);parent.addChild(camera);
+  return{app,camera,parent};
+}
+/** @param {string} file @param {boolean} polite true: the real attachHosted takeover; false: a plain close @param {boolean} [stuck] */
+async function takeover(file,polite,stuck=false){
   failures.length=0;
   const canvas={id:`takeover-${++serial}`,width:64,height:64,style:{}},device=new pc.NullGraphicsDevice(canvas),app=new pc.AppBase(canvas);
   app.init({graphicsDevice:device,componentSystems:[pc.CameraComponentSystem,pc.RenderComponentSystem],resourceHandlers:[pc.ContainerHandler]});
@@ -25,21 +31,22 @@ async function takeover(file,options,stuck=false){
   const renderer=new AeroPlayCanvasRenderer({gameplayAssetLoader:loader});renderer.app=app;
   app.assets.load(asset);
   // The engine starts unpacking in a later task, so take over first: the images are asked for afterwards.
-  renderer.detach(options);const atOnce=closed;
+  if(polite)renderer.attachHosted(host());else renderer.detach();
+  const atOnce=closed;
   await wait(60);if(!stuck)for(const done of finish)done();
   await wait(60);
   return{atOnce,closed,images:images.length,failures:[...failures],renderer};
 }
 for(const file of ["knee-pad.glb","flow-saber.glb"]){
-  const abrupt=await takeover(file,{});
+  const abrupt=await takeover(file,false);
   assert.ok(abrupt.atOnce&&abrupt.failures.some((text)=>/No resource handler for asset type: 'texture'/.test(text)),`${file}: closing at once shows the reported error`);
-  const polite=await takeover(file,{finishUnpacking:true});
+  const polite=await takeover(file,true);
   assert.equal(polite.atOnce,false);assert.ok(polite.images>0,`${file}: its images really load`);
   assert.deepEqual(polite.failures,[],`${file}: no error when the model may finish`);
   assert.equal(polite.closed,true,`${file}: the old app closes afterwards`);assert.equal(polite.renderer.closingApps.size,0);
   console.log(`PASS ${file}: ${abrupt.failures.length} errors when closed at once, 0 when the model may finish (${polite.images} images)`);
 }
-const stuck=await takeover("knee-pad.glb",{finishUnpacking:true},true);
-assert.equal(stuck.closed,false);for(const close of [...stuck.renderer.closingApps])close();
-assert.equal(stuck.renderer.closingApps.size,0,"a standalone re-attach can close it at once");
+const stuck=await takeover("knee-pad.glb",true,true);
+assert.equal(stuck.closed,false);assert.equal(stuck.renderer.closingApps.size,1);stuck.renderer.destroy();
+assert.equal(stuck.renderer.closingApps.size,0,"destroying the renderer closes a waiting app at once");
 console.log("Takeover during model unpacking passed (no GPU or browser claim).");

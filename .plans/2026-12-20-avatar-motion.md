@@ -1,5 +1,9 @@
 # Settings Avatar: authored Boxing and Flow
 
+**Dec 26, 9:32 AM ET — Guest webcam testing assigned.** Coordinator bb75 assigned 4e22 the installed Latest Setup check (renderer 6vu.2) and pending Game/Demo equipment checks (6vu, 6mp.5). Use a claimed CPU-only Spark, nice 19, stopping for any conversion slowdown. No credentials, conversion, release or Legion Go run. USB inventory showed no camera on any Spark; D has the keyboard and mouse. B/D lacked v4l2-ctl and are inventory-only. A claim returned occupied; coordinate a window with Backend3 before testing.
+
+Next: exercise real Guest controls with a synthetic athlete camera file, verify Setup, calibration and first song, then inspect both props in webcam gameplay. Record screenshots and per-step outcomes here and in Beads; seek fresh review. No product or README changes planned. Tracker keys `guest-camera-setup`, `guest-calibration`, `guest-first-song`, `latest-game-motion`, `latest-demo-motion`. Read-only workers verified running: 42905d08-6f85-4026-a8ed-8ec7e628349c (locate approved clip) and 827bd9c6-a58e-445f-8291-ca38f6c1b855 (trace Guest controls).
+
 **Dec 25, 9:27 PM ET — VR approved; webcam checks pending.** Equipment Bead 6vu.1 records Derrick’s approval of the Flow sabers and 1.5× boxing gloves in VR on Assembly `c441f42a` / `BOQBMG9X`. Coordinator bb75 confirmed this does not cover webcam. For 6vu and 6mp.5, keep live automation paused until bb75 assigns a slot. Demo is held until after Christmas; the date alone does not grant a slot. Then verify the installed Game and Demo webcam flows with both props. The crossed-double motion decision remains separate.
 
 Derrick’s Dec 20 request is recorded verbatim in aerobeat-web-renderer-6mp. Coordinator bb75 approved this scope. Keep the editor visible throughout. No gameplay replay changes, new controls, GPU, physical headset, or publication by this Lead.

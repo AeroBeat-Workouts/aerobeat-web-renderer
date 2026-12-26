@@ -40,6 +40,8 @@ const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1
 /** Guidance bands per batched draw: the scene model caps song rows at 64 (target arrivals 24 + 16 continuations). */
 const GUIDANCE_BATCH_CAPACITY=64;
 const gameplayPoolPrewarm=Object.freeze({live:Object.freeze(["track/blue-glass-v1","any-note/outlined-circle-v1","directional-arrow/rounded-outline-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-strike/grabber-v1","knee-strike/target-v1","knee-strike/trail-v1"]),aftermath:Object.freeze(["guard/outlined-shield-v1","wall/red-glass-v1","bomb/urchin-v1"]),feedbackTexts:Object.freeze(["Great","Good","Almost","Miss"])});
+/** Spare notes and bombs for denser songs, so play rarely has to create one. */
+const gameplayPoolSpares=Object.freeze({"any-note/outlined-circle-v1":8,"directional-arrow/rounded-outline-v1":16,"bomb/urchin-v1":6});
 /** A timer is a real host task: promise-only checkpoints would still block XR updates. */
 const yieldGameplayWarmup=()=>new Promise((resolve)=>setTimeout(resolve,0));
 /** Stock forward AND shadow passes select/link their real programs before device.draw
@@ -1721,7 +1723,9 @@ export class AeroPlayCanvasRenderer {
         if(!this.hazardGlowEntity)this.createHazardGlowQuad();
         if(!this.bombExplosionPool.length)this.createBombExplosionPool();
         if(!this.saberClashEmitter)this.createSaberClashEmitter();
-        if(!await this.warmPooledPrograms()){if(current())throw new Error(this.gameplayPoolPrewarmError??"Gameplay pool GPU programs did not warm");return false;}
+        // Program warmup can outlast a song on slow devices, so create the spares alongside it.
+        const programsWarm=this.warmPooledPrograms();void this.growGameplayPools(current);
+        if(!await programsWarm){if(current())throw new Error(this.gameplayPoolPrewarmError??"Gameplay pool GPU programs did not warm");return false;}
         if(!current())return false;
         this.prepareTransitionSign();
         this.gameplayPoolPrewarmGeneration=generation;
@@ -1730,6 +1734,13 @@ export class AeroPlayCanvasRenderer {
       finally{task.pending=false;}
     })();
     return task.promise;
+  }
+  /** One entity per host task, never awaited, so spares never delay a start. @param {()=>boolean} current */
+  async growGameplayPools(current){
+    for(const [assetId,count] of Object.entries(gameplayPoolSpares))for(let index=1;index<count;index++){
+      await yieldGameplayWarmup();if(!current())return;
+      try{if(!this.acquireAssetEntity(assetId,index))return;}catch{return;}
+    }
   }
   /** Parent-owned Preview/loading request. Call after attaching/configuring the real
    * hosted app and join this same promise before countdown. No frame, selection,
@@ -1762,7 +1773,8 @@ export class AeroPlayCanvasRenderer {
     const app=this.app,device=app?.graphicsDevice,generation=this.gameplayAssetLoader.describe().generation,poolGeneration=this.assetPoolGeneration;
     const current=()=>!signal?.aborted&&this.app===app&&!this.destroyed&&!this.contextLost&&!device?.contextLost&&this.assetPoolGeneration===poolGeneration&&this.gameplayAssetLoader.describe().generation===generation&&this.gameplayAssetLoader.describe().state==="ready";
     if(!app||!device||!current())return false;
-    const entities=[...this.pool,...[...this.assetPools.values()].flat(),...[...this.aftermathAssetPools.values()].flat(),...this.markerPool,...this.equipmentGlbEntities.values(),...this.feedbackPool.map((entry)=>entry.root),...(this.xrHud?[this.xrHud.entity]:[]),...(this.shadowFloorEntity?[this.shadowFloorEntity]:[])].filter((entity)=>!entity.enabled||entity===this.shadowFloorEntity);
+    // Copies of an asset share its programs: warm one idle copy of each.
+    const entities=[...this.pool,...[...this.assetPools.values()].flatMap((entries)=>entries.find((entity)=>!entity.enabled)??[]),...[...this.aftermathAssetPools.values()].flat(),...this.markerPool,...this.equipmentGlbEntities.values(),...this.feedbackPool.map((entry)=>entry.root),...(this.xrHud?[this.xrHud.entity]:[]),...(this.shadowFloorEntity?[this.shadowFloorEntity]:[])].filter((entity)=>!entity.enabled||entity===this.shadowFloorEntity);
     if(!entities.length)return false;
     this.pooledProgramWarmupCount++;
     let texture=null,target=null,cameraEntity=null,layer=null,warmupLightEntity=null,light=null;

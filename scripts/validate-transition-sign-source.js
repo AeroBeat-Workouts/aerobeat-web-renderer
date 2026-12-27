@@ -70,10 +70,11 @@ renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);
  // Setting a timeline on an attached renderer prepares and links its signs right away; context loss drops them.
  const facade=createAeroPlayCanvasRenderer(),events=[],saved=globalThis.document;globalThis.document=/** @type {any} */({});
  facade.app={graphicsDevice:{}};facade.transitionSign={hide(){},setHandColors(){},prepare(value){events.push(['prepare',value.theme]);return events.length===1;},warmPrograms(){events.push(['warm']);},dispose(){events.push(['dispose']);}};
- facade.setTransitionCueTimeline([]);assert.deepEqual(events,[]);
- facade.setTransitionCueTimeline(timeline,{theme:'winter'});assert.deepEqual(events,[['prepare','winter'],['warm']]);
+ // xydoa: no cues (Radio) still prepares and links, for the XR countdown drawn on this sign.
+ facade.setTransitionCueTimeline([],{theme:'winter'});assert.deepEqual(events,[['prepare','winter'],['warm']]);
+ facade.setTransitionCueTimeline(timeline,{theme:'winter'});assert.deepEqual(events.at(-1),['prepare','winter'],'same theme links nothing new');
  facade.prepareTransitionSign();assert.deepEqual(events.at(-1),['prepare','winter'],'warm-up repeat links nothing new');
- facade.contextLost=true;facade.setTransitionCueTimeline(timeline);assert.equal(events.length,3);
+ facade.contextLost=true;facade.setTransitionCueTimeline(timeline);assert.equal(events.length,4);
  facade.disposeTransitionSign();assert.equal(facade.transitionSign,null);
  if(saved===undefined)delete globalThis.document;else globalThis.document=saved;facade.app=null;facade.destroy();
 }renderer.clear();assert.equal(hidden,2);renderer.detach();assert.equal(disposed,1);assert.equal(renderer.transitionSign,null);renderer.destroy();

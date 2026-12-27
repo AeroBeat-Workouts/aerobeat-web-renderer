@@ -195,10 +195,11 @@ export class TransitionSignComponent{
   }
   this.drawnKey=key;
  }
- /** Build everything the timeline's signs need, so showing them uploads nothing. Another theme's art is released.
+ /** Build everything the timeline's signs need, so showing them uploads nothing. With no cues, the frame alone
+  * (for the XR countdown). Another theme's art is released.
   * @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @returns {boolean} true when something new was built */
  prepare(timeline){
-  if(this.disposed||!timeline.cues.length)return false;
+  if(this.disposed)return false;
   const before=`${this.theme}/${[...this.atlases.keys()].join()}`;
   this.themeFrame(timeline.theme);
   for(const {kind} of timeline.cues)this.atlas(timeline,kind);
@@ -217,7 +218,8 @@ export class TransitionSignComponent{
   const meshes=[.../** @type {pc.RenderComponent} */(this.ink.render).meshInstances,.../** @type {pc.RenderComponent} */(this.frame.render).meshInstances];
   const culled=meshes.map(mesh=>mesh.cull),renderTarget=device.getRenderTarget();
   // The ink needs a bound sampler to draw; the next update poses the real sign.
-  const first=this.atlases.values().next().value;if(first)this.poseInk(first.texture,first.size,[]);
+  // No cues (Radio): the countdown canvas texture serves.
+  const first=this.atlases.values().next().value;if(first)this.poseInk(first.texture,first.size,[]);else this.poseInk(this.texture,[INK_SIZE,INK_SIZE],[]);
   this.drawnKey='';
   try{
    for(const mesh of meshes)mesh.cull=false;

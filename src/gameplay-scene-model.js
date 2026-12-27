@@ -1438,8 +1438,9 @@ const LANE_CHANGE_ORBS=Object.freeze({first:.58,step:.2,sizes:Object.freeze([.17
 function laneChangeFinalOf(target){const m=/** @type {{laneChangeFinal?:{turn?:unknown}}} */(target)?.laneChangeFinal;return m&&(m.turn==="left"||m.turn==="right")?/** @type {{turn:"left"|"right"}} */(m):null;}
 // ppbpj: One-handed swaps a wrong-way turn hook for a jab (Derrick, Dec 25 2026). The jab keeps
 // its own straight-note glyph; only the three orbs on the turn side lead the athlete into the turn.
+// bxmym: the same for a Flow final made an Any note (no direction): its circle plus the orbs.
 /** @param {AeroRenderableTarget} target */
-function laneChangeJab(target){return target.kind==="punch"&&target.family==="straight";}
+function laneChangeJab(target){return target.kind==="punch"&&target.family==="straight"||target.kind==="flow"&&!target.direction;}
 /** @param {AeroRenderableTarget} target @param {AeroGameplaySceneObject} icon @param {{turn:"left"|"right"}} marker @param {string} role @param {string|null|undefined} color */
 function laneChangeOrbObjects(target,icon,marker,role,color){
   const sign=marker.turn==="right"?1:-1,scale=icon.scale.x;

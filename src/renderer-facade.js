@@ -1105,7 +1105,7 @@ export class AeroPlayCanvasRenderer {
     this.stopHostedFlat();this.xrHudRequest=null;if(this.xrHud)this.xrHud.entity.enabled=false;this.xrDevPanelRequest=null;if(this.xrDevPanel)this.xrDevPanel.entity.enabled=false;
     if(this.hazardGlowEntity)this.hazardGlowEntity.enabled=false;this.disableBombExplosions();
     hosted.parked=true;hosted.sceneKept=keepScene;projectionReadyRenderers.delete(this);this.state="ready";
-    if(!keepScene)this.hideParkedWorld();
+    if(keepScene)this.setSaberClashInactive();else this.hideParkedWorld();
     return this.describe();
   }
   /** Hide a scene kept by parkHosted({keepScene:true}), whether or not the next song has attached yet. */

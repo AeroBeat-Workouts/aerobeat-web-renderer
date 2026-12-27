@@ -131,9 +131,13 @@ def level_sweep(rig, key, start, upper, lower, s, paired):
     heading, half_bend = {'r6-start': (-42, 48), 'r6-windup': (24, 26),
                           'r6-strike': (strike, 4.5),
                           'r6-through': (94, 15.5)}[key]
-    if paired:
-        heading = (37, 32, strike, 89)[R6_STILLS.index(key)]
-    mid = start + Quaternion(Z, -s*math.radians(heading + half_bend)) @ Y * upper
+    lift = 0
+    if paired and key == 'r6-start':
+        # Elbows face forward (-49 + 48°). Stack the crossed forearms
+        # right over left, then use the single cut on both sides.
+        heading = -49
+        lift = s*.24
+    mid = start + Quaternion(X, lift) @ Quaternion(Z, -s*math.radians(heading + half_bend)) @ Y * upper
     end = mid + Quaternion(Z, -s*math.radians(heading - half_bend)) @ Y * lower
     return mid, end
 
@@ -265,11 +269,10 @@ def flow_curve(rig, fps, cut, poses, times, speeds, paired=False, seconds_total=
             # both arms arrive together before the cut starts.
             progress = w
             if paired and i == 0:
-                progress = w*w*(2-w) if s > 0 else 1-(1-w)**3
+                progress = 1-(1-w)**2 if s > 0 else w*w*(2-w)
                 j = 2 + int(s < 0)
                 roll, bend, flex = grips[j]
-                if s > 0:
-                    grips[j] = (roll + 60*4*w*(1-w), bend, flex)
+                grips[j] = (roll + (60 if s > 0 else -45)*4*w*(1-w), bend, flex)
             planes[s] = q.slerp(r,progress), angle+(target-angle)*progress
         body = list(mix(a,b))
         if i == 0:

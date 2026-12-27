@@ -32,9 +32,10 @@ for(const presentation of ["flow","boxing_spatial_grid","boxing_lanes","boxing_c
   }
 }
 // 5ovqk: the ">>" lane-change final note is the turn warning. Ghost never fades it, its icon or its orbs.
-// bxmym: a One-handed Flow final made an Any note (no direction) keeps its circle, like the jab.
+// bxmym: a One-handed Flow final made Any is marked {any:true} and keeps its circle, like the jab.
+// Without the mark (two hands) a Flow final, with or without direction, keeps the ">>" look.
 for(const presentation of ["flow","boxing_collider"])for(const [kind,family,any] of [["flow","flow",false],["punch","straight",false],["flow","flow",true]]){
-  const final={...note,kind,family,...(kind==="flow"&&!any?{direction:"left"}:{}),...(any?{direction:undefined}:{}),laneChangeFinal:{turn:"right"}};
+  const final={...note,kind,family,laneChangeFinal:any?{turn:"right",any:true}:{turn:"right"}};
   for(const time of [S,S+400,S+800,H-1]){
     const on=geometry(model(final,time,true,presentation)),off=geometry(model(final,time,false,presentation));
     // ppbpj: a straight (jab) final keeps its own note glyph; only the orbs lead the turn.

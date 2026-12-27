@@ -40,6 +40,18 @@ const near=(actual,expected,message)=>assert.ok(Math.abs(actual-expected)<1e-9,`
   assert.equal(renderer.gameplayCameraTween.active,false);
   const after=frame("flow",cut+316);assert.deepEqual([after.y,after.z],[2,6],"steady Flow pose after the ease");
 }
+{ // The assembly projects the portrait track against the pending pose before rendering (renderer.applyProductionCameraPose
+  // after setting activeGameplayCameraMode). On the cut frame that must see the presented Boxing pose, not a snapped Flow one.
+  const {renderer,frame}=setup();
+  frame("boxing_collider",0);frame("boxing_collider",16);
+  renderer.activeGameplayCameraMode="flow";renderer.applyProductionCameraPose();
+  const projected=renderer.gameplayCameraTween.last;
+  assert.deepEqual([projected[1],projected[2]],[1,4],"pre-render projection on the cut frame uses the presented Boxing pose");
+  const drawn=frame("flow",32);assert.ok(drawn.y>1&&drawn.y<1.05,"the drawn cut frame still starts the ease");
+  renderer.resetProductionCameraParallax();
+  renderer.activeGameplayCameraMode="boxing_collider";renderer.applyProductionCameraPose();
+  assert.deepEqual([renderer.gameplayCameraTween.last[1]],[1],"after a pause/seek settle the projection uses the exact pose");
+}
 { // Flow -> Boxing eases the other way.
   const {frame}=setup();
   frame("flow",0);frame("flow",16);

@@ -1370,6 +1370,14 @@ export class AeroPlayCanvasRenderer {
       pose.projection.verticalFovDegrees=last[6];pose.projection.nearClip=last[7];pose.projection.farClip=last[8];
       this.applyPose(pose);return;
     }
+    if(tween.mode!==null&&tween.mode!==mode&&tween.hasRendered&&Number.isFinite(tween.lastNowMs)&&!this.xr?.presenting){
+      // A host projection call between frames that already names the next mode sees the presented pose (ease progress 0), not a snapped one.
+      const f=tween.rendered,pose=tween.scratch;last.set(f);
+      pose.position.x=f[0]+offset.x;pose.position.y=f[1]+offset.y;pose.position.z=f[2];
+      pose.rotationEulerDegrees.xPitch=f[3];pose.rotationEulerDegrees.yYaw=f[4];pose.rotationEulerDegrees.zRoll=f[5];
+      pose.projection.verticalFovDegrees=f[6];pose.projection.nearClip=f[7];pose.projection.farClip=f[8];
+      this.applyPose(pose);return;
+    }
     last[0]=camera.position.x;last[1]=camera.position.y;last[2]=camera.position.z;last[3]=camera.rotationEulerDegrees.xPitch;last[4]=camera.rotationEulerDegrees.yYaw;last[5]=camera.rotationEulerDegrees.zRoll;last[6]=verticalFovDegrees;last[7]=camera.projection.nearClip;last[8]=camera.projection.farClip;
     this.applyPose({...camera,position:{x:camera.position.x+offset.x,y:camera.position.y+offset.y,z:camera.position.z},projection:{...camera.projection,verticalFovDegrees}});}
   /**

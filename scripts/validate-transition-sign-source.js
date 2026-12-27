@@ -89,6 +89,16 @@ renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);
  facade.xr.presenting=false;facade.syncTransitionSign({nowMs:1288},model);
  assert.deepEqual(updates.map(args=>args.slice(1,3)),Array(3).fill([1288,-81]),'facade preserves actual target depth and song time');
  assert.deepEqual(updates.map(([, , ,placement])=>placement?[placement.farZ,placement.surfaceY]:null),[null,[-70,-2],null],'only XR forwards the actual track end and floor');
+ facade.app=null;facade.setTransitionCueTimeline([]);facade.app={};updates.length=0;
+ const frame={nowMs:0,signCountdown:{label:'3',progress:0},songVideo:{}};
+ facade.syncTransitionSign(frame,model);
+ assert.equal(updates.length,0,'ordinary flat view has no track sign');
+ facade.hosted={flat:{lane:{}}};facade.syncTransitionSign(frame,model);
+ assert.equal(updates.length,1,'hosted webcam start shows a sign without timeline cues');
+ const placement=updates[0][3];
+ assert.deepEqual([placement.farZ,placement.surfaceY,placement.countdown,placement.video],[-70,-2,frame.signCountdown,null]);
+ facade.hosted=null;facade.xr.presenting=true;facade.syncTransitionSign(frame,model);
+ assert.deepEqual(updates[1][3],{...placement,video:frame.songVideo},'XR keeps video and the same countdown placement');
  facade.app=null;facade.xr=null;facade.transitionSign=null;facade.destroy();
 }
 // Recorded Canvas: every read has ink in one small box, so production cropping and packing run.

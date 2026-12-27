@@ -640,7 +640,8 @@ export class AeroPlayCanvasRenderer {
   ensureTransitionSign(){return this.transitionSign??=new TransitionSignComponent(/** @type {import("playcanvas").AppBase} */(this.app),this.gameplayRoot,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD);}
   /** @param {import('./gameplay-scene-model.js').AeroGameplayFrame} frame @param {import('./gameplay-scene-model.js').AeroGameplaySceneModel} model */
   syncTransitionSign(frame,model){
-    const countdown=this.xr?.presenting?frame.signCountdown:null;
+    const laneSign=this.xr?.presenting||this.hosted?.flat?.lane;
+    const countdown=laneSign?frame.signCountdown:null;
     const video=this.xr?.presenting?frame.songVideo:null;
     if(!this.app||this.destroyed||this.contextLost||this.hosted?.parked||(!video&&!countdown&&!this.transitionCueTimeline.cues.length)){this.transitionSign?.hide();return;}
     this.ensureTransitionSign();
@@ -648,7 +649,7 @@ export class AeroPlayCanvasRenderer {
     let farthestZ=-spawnDistance;
     for(const object of model.objects)if(object.targetId&&['icon','obstacle'].includes(object.kind))farthestZ=Math.min(farthestZ,object.position.z-Math.abs(object.scale.z)/2);
     // VR and the flat hosted lane share one sign place: the far end of the lane.
-    const track=this.xr?.presenting||this.hosted?.flat?.lane?model.objects.find(object=>object.kind==='track'):null;
+    const track=laneSign?model.objects.find(object=>object.kind==='track'):null;
     this.transitionSign.update(this.transitionCueTimeline,frame.nowMs,farthestZ,track?{
       farZ:track.position.z-36*track.scale.z,surfaceY:track.position.y,
       currentLane:frame.gameplayLaneFrame,destinationLane:frame.transitionDestinationLaneFrame,countdown,video

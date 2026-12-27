@@ -629,10 +629,11 @@ export class AeroPlayCanvasRenderer {
    */
   setTransitionCueTimeline(cues,options){if(this.destroyed)return this.describe();this.transitionCueTimeline=createTransitionCueTimeline(cues,options);this.departingGlass=null;this.laneSwitchSeen={leadMs:null,clippedLeadMs:null,finals:new Map()};this.transitionSign?.hide();this.prepareTransitionSign();return this.describe();}
   disposeTransitionSign(){this.transitionSign?.dispose();this.transitionSign=null;}
-  /** Paint, upload and link the timeline's signs ahead of play: called when the timeline is set and again from the
+  /** Paint, upload and link the timeline's signs (and the countdown sign) ahead of play: called when the timeline is set and again from the
    * gameplay warm-up (attach, hosted attach, context restore). */
   prepareTransitionSign(){
-    if(!this.app?.graphicsDevice||this.destroyed||this.contextLost||!this.transitionCueTimeline.cues.length||typeof document==='undefined')return;
+    // xydoa: always, so the XR countdown (drawn on this sign) links nothing on its first frame, even with no cues.
+    if(!this.app?.graphicsDevice||this.destroyed||this.contextLost||typeof document==='undefined')return;
     try{const sign=this.ensureTransitionSign();sign.setHandColors(this.gameplayTheme?.noteColors??null);if(sign.prepare(this.transitionCueTimeline))sign.warmPrograms();}
     catch(error){console.warn("transition sign preparation failed:",String(error));}
   }

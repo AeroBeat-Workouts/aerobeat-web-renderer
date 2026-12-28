@@ -2,6 +2,8 @@
 
 ## Dec 28 — motion checklist (6mp, owner 4e22)
 
+**11:17 AM ET — mobile review first.** Derrick via bb75 requested one fast review page with labelled loops for every pending motion on both bodies. Capture actual Settings → Avatar frames after timing and sv949 with the agreed Chip slot 2 window. No 3D scene on the page. Verify motion IDs, clip playback and mobile layout; send the published review URL to bb75. Verified running: `d4c00857-65ab-4966-97a4-4f57e9fb746f` (lazy mobile page) and `3a81be6d-6326-4408-87b4-1883e00e22e9` (map review IDs to authored frame ranges). Parent owns capture, encoding and publisher handoff.
+
 Derrick approved parametric blending via bb75 at 11:09 AM ET. After 6wvii → l9h7v → error UI → mpop7, show a single downward diagonal and the finished jab, cross, hooks and uppercuts in both stances on both bodies in Latest Game → Settings → Avatar. No mockups. First inspect the current equipped loop, then change only what is needed. Check both bodies in flat and stereo, review independently, request bb75 GO and 81cf installation for changes, verify Latest and update README. No replay or multiplayer integration in this step.
 
 A = approved finished motion, P = animated but pending motion review, M = missing. Count each motion once across bodies; verify both. A pose approval is not a motion approval. The checklist describes coverage, not installed-test results.

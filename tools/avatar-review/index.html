@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AeroBeat · Avatar motion review</title>
+  <style>
+    :root { color-scheme: dark; background: #0b1120; color: #f3f6ff; font: 100%/1.45 system-ui, sans-serif; }
+    body { margin: auto; max-width: 52rem; padding: clamp(.75rem, 3vw, 1.5rem); }
+    header, nav { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+    header { color: #a5bbd9; font-size: .9rem; }
+    h1 { font-size: clamp(1.2rem, 4vw, 1.75rem); margin: .5rem 0; }
+    h1, p { overflow-wrap: anywhere; }
+    video { display: block; width: 100%; max-height: 58vh; object-fit: contain; border-radius: .8rem; background: #040711; }
+    button, select { box-sizing: border-box; min-height: 48px; font: inherit; color: inherit; background: #17253f; border: 1px solid #41587c; border-radius: .65rem; padding: .6rem; cursor: pointer; }
+    button { flex: 1; font-weight: 600; }
+    button:disabled { opacity: .45; cursor: default; }
+    #next, strong, #still { color: #65f1da; }
+    #still { display: inline-flex; align-items: center; min-height: 48px; }
+    h1 { text-wrap: balance; }
+    #motion-id { display: block; font-size: 1rem; color: #a5bbd9; }
+    strong { user-select: all; }
+    label { display: block; margin-top: .9rem; color: #b4c6df; }
+    select { display: block; width: 100%; margin-top: .25rem; color: #fff; }
+    p { margin: .75rem 0; }
+    #error { color: #ffbaaa; }
+    @media (min-width: 42rem) {
+      .jump { display: grid; grid-template-columns: 1fr 2fr; gap: .75rem; }
+      label { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header><b>AeroBeat · Motion review</b><span id="position"></span></header>
+  <p id="status" role="status">Loading motions…</p>
+  <main hidden>
+    <h1 id="title" aria-live="polite" aria-atomic="true"><span id="motion-id"></span> <span id="name"></span></h1>
+    <video muted loop playsinline controls preload="none" aria-labelledby="title"></video>
+    <p id="error" role="alert"></p>
+    <p>The green bar marks the strike to review.<br>To approve both bodies, reply <strong id="approval"></strong></p>
+    <nav aria-label="Review motions">
+      <button id="previous">← Previous</button>
+      <a id="still" target="_blank" rel="noopener">View still</a>
+      <button id="next">Next →</button>
+    </nav>
+    <div class="jump">
+      <label>Group<select id="group"></select></label>
+      <label>Motion<select id="motion"></select></label>
+    </div>
+  </main>
+  <script>
+    const get = selector => document.querySelector(selector);
+    const video = get('video');
+    const group = get('#group');
+    const motion = get('#motion');
+    const previous = get('#previous');
+    const next = get('#next');
+
+    async function start() {
+      const response = await fetch('motions.json');
+      if (!response.ok) throw new Error('Manifest unavailable');
+      const motions = await response.json();
+      if (!Array.isArray(motions) || !motions.length) throw new Error('No motions');
+      const groups = [...new Set(motions.map(item => item.group))];
+      for (const name of groups) group.add(new Option(name, name));
+
+      let index = -1;
+      function show(i) {
+        if (i === index) return;
+        index = i;
+        const item = motions[i];
+        group.value = item.group;
+        motion.replaceChildren();
+        motions.forEach(({ id, name, group: category }, j) => {
+          if (category === item.group) motion.add(new Option(`${id} · ${name}`, j));
+        });
+        motion.value = String(i);
+        previous.disabled = i === 0;
+        next.disabled = i === motions.length - 1;
+        get('#position').textContent = `${i + 1} / ${motions.length}`;
+        get('#motion-id').textContent = item.id;
+        get('#name').textContent = item.name;
+        get('#still').href = `clips/${encodeURIComponent(item.id)}.png`;
+        get('#approval').textContent = `Approve ${item.id}`;
+        get('#error').textContent = '';
+        video.src = `clips/${encodeURIComponent(item.id)}.webm`;
+        video.load();
+        video.play().catch(error => {
+          if (index === i && error.name === 'NotAllowedError') get('#error').textContent = 'Tap Play to start the loop.';
+        });
+      }
+
+      function navigate(i) {
+        location.hash = encodeURIComponent(motions[i].id);
+        show(i);
+      }
+
+      function followLink() {
+        const hash = location.hash.slice(1);
+        const i = motions.findIndex(item => encodeURIComponent(item.id) === hash);
+        if (i < 0) {
+          history.replaceState(null, '', `#${encodeURIComponent(motions[0].id)}`);
+          show(0);
+          if (hash) get('#error').textContent = 'Unknown motion ID. Showing the first motion.';
+        } else {
+          show(i);
+        }
+      }
+
+      previous.onclick = () => navigate(index - 1);
+      next.onclick = () => navigate(index + 1);
+      group.onchange = () => navigate(motions.findIndex(item => item.group === group.value));
+      motion.onchange = () => navigate(Number(motion.value));
+      video.onplaying = () => { if (get('#error').textContent === 'Tap Play to start the loop.') get('#error').textContent = ''; };
+      video.onerror = () => { get('#error').textContent = `Could not play ${motions[index].id}. Check your connection and WebM support.`; };
+      window.addEventListener('hashchange', followLink);
+      get('#status').hidden = true;
+      get('main').hidden = false;
+      followLink();
+    }
+
+    start().catch(() => {
+      get('main').hidden = true;
+      get('#status').hidden = false;
+      get('#status').textContent = 'Could not load the motion list. Refresh to retry.';
+    });
+  </script>
+</body>
+</html>

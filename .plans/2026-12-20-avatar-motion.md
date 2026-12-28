@@ -24,7 +24,19 @@ Read each simultaneous pair as right hand + left hand. `DOUBLES` has ten example
 - A: 6→ + 5←, 6← + 5→, 2→ + 1→, 10← + 9←.
 - P: 2↑ + 1↑, 10↓ + 9↓, 2↗ + 1↖, 10↙ + 9↘, 2↗ + 9↙, 10↓ + 1↑.
 - M: every other playable pair. The raw 108 × 108 Cartesian product is not a count of legal pairs.
-- M: continuous same-hand transitions, left and right, between legal successive cells and cuts. Isolated swings separated by idle do not count. Research worker `09093bb8-4d0b-4545-be8d-2aaf70b5fa6f` verified running: check generator and runtime rules for doubles and chains.
+- M: continuous same-hand transitions, left and right, between legal successive cells and cuts. Isolated swings separated by idle do not count.
+
+**Generator coverage, not clip counts.** Research worker `09093bb8-4d0b-4545-be8d-2aaf70b5fa6f` verified running and finished the generator/runtime comparison. Parent reproduced the first three counts below using scalar math on `gambit-bsgen/bsgen/sample.py` and `checks.py`. Use the played events after conversion, not these masks as runtime rejection rules.
+
+|Case|Ordered candidates before history, walls and visibility|Motion coverage|
+|---|---|---|
+|Opposite hands, same instant|10,692 distinct-cell pairs; 8,880 survive the pair conflict mask, 5,100 with the under-five-star uncross rule|M except listed examples where applicable|
+|Same hand, same tick|4,884 per hand: distinct cells, common forehand or backhand, arrows within 45° or dot wildcard|M both hands|
+|Same hand, later tick in one slide|2,420 per hand: also travel within 45° of the first arrow unless dot, through 50 ms rounded down to ticks (minimum one)|M both hands|
+|Longer stacks|Up to four notes per hand at a tick; keep later cells on the line through the first two|M both hands|
+|Fresh alternating swing|7,056 per hand before further filtering; wait at least a quarter beat and the tempo-rounded 85–60 ms floor from 8–12 stars|M both hands|
+
+Opening directions, resets and first-note fallbacks can change these sets. Conversion can swap crossed hands or remove misaligned stacks. Camera remapping has its own filter. Do not sum the rows or subtract all ten editor examples from a generator count.
 
 ### Boxing and Mixed
 

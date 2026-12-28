@@ -22,7 +22,7 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 /** @typedef {{cuePhase:"inactive"|"prepare"|"hold"|"descent"|"recovery"|"complete",sequencePhase:"prepare"|"hold"|"wait"|"descent"|"recovery"|"complete"|"failed"|"cancelled",active:boolean,expectedProgress:number,contactTimeMs:number|null,hands:Partial<Record<"left"|"right",AeroKneeHandView>>}} AeroKneeHandSequenceView */
 /** Caller owns the authored phases, mirrored strike side and actual successful contact. @typedef {{eventId:string,beatCenterMs:number,endpointSide:"left"|"right",phases:AeroKneeHandPhases,ghostStartMs?:number,normalSpawnMs?:number,skyPreludeStartMs?:number,trails:Partial<Record<"left"|"right",readonly AeroKneeHandPoint[]>>,view:AeroKneeHandSequenceView}} AeroKneeHandSequence */
 /** @typedef {{active:boolean,xDeflection:number,yDeflection:number}} AeroDesiredCameraDeflection */
-/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,earlySpawnDistanceWorldUnits?:number,ghostNotes?:boolean,livePreview?:boolean,liveExcludedThroughMs?:number,liveHazardExcludedThroughMs?:number,webcamBoxing?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,flatLane?:Readonly<{farWU:number,widthWU:number,trackY:number}>,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,signCountdown?:{label:string,progress:number}|null,songVideo?:HTMLVideoElement|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,bombExplosions?:readonly AeroBombExplosionEntry[],rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,flowRowY?:readonly number[],kneeEnabled?:boolean,kneePresentation?:Readonly<{sizeScale:number,speedScale:number,flyInHeightWorldUnits:number|null}>,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
+/** @typedef {{presentation:AeroGameplayPresentation,nowMs:number,lanePitch?:number,earlySpawnDistanceWorldUnits?:number,ghostNotes?:boolean,livePreview?:boolean,liveExcludedThroughMs?:number,liveHazardExcludedThroughMs?:number,webcamBoxing?:boolean,gameplayLaneFrame?:Readonly<{pivot:Readonly<{x:number,y:number,z:number}>,yawDegrees:number}>,targets:readonly AeroRenderableTarget[],timingWindowBeforeMs?:number,timingWindowAfterMs?:number,blockedCells?:readonly number[],safeCells?:readonly number[],showGameplayGrid?:boolean,noseMarkerVisible?:boolean,noseMarkerScale?:number,trackExtensionWorldUnits?:number,flatLane?:Readonly<{farWU:number,widthWU:number,trackY:number}>,xrTrackJoin?:AeroXrTrackJoinFrame,guidanceBeatTimestampsMs?:readonly number[],guidanceBandMode?:"off"|"song_beat_grid"|"target_arrivals",countdown?:number|null,signCountdown?:{label:string,progress:number}|null,songVideo?:HTMLVideoElement|null,overlay?:"none"|"paused"|"calibrating"|"tracking_lost",calibrationDim?:number,viewportAspect?:number,cameraDeflection?:AeroDesiredCameraDeflection|null,reducedMotion?:boolean,aftermath?:readonly AeroAftermathEntry[],aftermathFadeByMode?:Readonly<{flow:AeroAftermathFadeSettings,boxing:AeroAftermathFadeSettings}>,hazardContacts?:readonly AeroHazardContactEvent[],hazardContactActive?:AeroHazardContactActive,hazardVignetteParams?:AeroHazardVignetteParams,bombExplosions?:readonly AeroBombExplosionEntry[],rowReach?:Readonly<{topRowReachWU:number,bottomRowReachWU:number}>,flowRowY?:readonly number[],kneeEnabled?:boolean,kneePresentation?:Readonly<{sizeScale:number,speedScale:number,flyInHeightWorldUnits:number|null}>,kneeHandSequences?:readonly AeroKneeHandSequence[],colliderSettings?:Readonly<{colliderVisible:boolean,colliderScale:number,colliderDepthForward:number,colliderDepthBackward:number,colliderDepthBackwardAthleteFacing?:boolean,visibleWristObstacleRadius?:boolean,wristBombColliderScale?:number}>,visibleWristObstacleRadius?:boolean,equipmentColliderAnchors?:Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>,equipmentColliderPoses?:readonly import("@aerobeat/web-contracts/equipment-pose-contracts").AeroResolvedEquipmentPose[],visibleToleranceRange?:boolean,visibleColliderRadius?:boolean,colliderRadius?:number,directionToleranceDegrees?:number,equipmentShadowDirections?:Readonly<{left:Readonly<{x:number,z:number}>|null,right:Readonly<{x:number,z:number}>|null}>}} AeroGameplayFrame */
 /** @typedef {"flow"|"punch"|"guard"|"obstacle"|"bomb"|"safe"} AeroAftermathFamily */
 /** Bounded assembly-owned hit-success aftermath entry; the 7-beat FIFO and eviction marking are assembly-owned. Punch `mode` picks the launch curve: `straight` | `hook` | `uppercut` — hooks take the hand sign toward center (left +X, right -X). Flow `mode` is `single` or `slice` (slice = two complementary side pieces with seeded horizontal separation + independent tumble). Guard `mode` is `bonk` (tiny pop impulse, then falls to the floor). 0.0.56 W2: `shape` carries the hit note's ACTUAL asset shape (`"arrow"` for directional notes, `"orb"` for directionless / any notes) so the "hit corpse" is a cut-in-half of the note's real glyph — not a generic circle for everything. Absent (legacy entries) falls back to the per-family default. m5ix.22: the corpse fill desaturates from the note's HAND colour (the active gameplay theme's note colour); an `appearanceColor` key from older callers is tolerated and ignored. 0.0.63 D5: optional `sliceT` (number 0..1) is the fraction along the glyph's long axis where the saber blade actually crossed at cut time (0 = tail, 1 = tip/head, 0.5 = midpoint); the renderer retains this scored metadata but the visual always splits the authored GLB along local X=0 for its entire tail-to-tip length (or an orb diameter), independent of crossing. @typedef {{targetId:string,hitCommitMs:number,family:AeroAftermathFamily,hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"single"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",sliceT?:number,guardSeparationWU?:number,evictedAtMs?:number,direction?:import("@aerobeat/web-contracts/body-grid-contracts").AeroBodyGridDirection|null}} AeroAftermathEntry */
 /** Assembly-owned bounded hazard-contact event (obstacle head collision, bomb touch); the renderer only derives the vignette envelope. @typedef {{eventId:string,atMs:number}} AeroHazardContactEvent */
@@ -191,11 +191,42 @@ export function worldPositionForCell(cell){
   if(!Number.isInteger(cell)||cell<0||cell>=12)return null;
   return CELL_POSITIONS[cell];
 }
+/** Only lane-spanning geometry changes width. Local art keeps its authored size.
+ * @param {AeroGameplaySceneObject} object @param {number} pitch @returns {AeroGameplaySceneObject} */
+function projectLaneObject(object,pitch){
+  // The follow-through is laid out from the projected note centre, not the origin.
+  if(object.assetId===ASSET.laneChangeOrb||object.kind==="hazard_glow")return object;
+  /** @param {AeroWorldPosition} point */
+  const project=point=>Object.freeze({...point,x:point.x*pitch});
+  const projected={...object,position:project(object.position)};
+  if(["track","track_ramp","lane","cell","obstacle","timing","guidance_band","collider_square"].includes(object.kind))projected.scale=project(object.scale);
+  if(object.feedback)projected.feedback=Object.freeze({...object.feedback,offsetX:object.feedback.offsetX*pitch});
+  if(object.kneeTrailPoints)projected.kneeTrailPoints=Object.freeze(object.kneeTrailPoints.map(project));
+  const visual=object.aftermath;
+  if(visual&&"offsetXWU" in visual)projected.aftermath=Object.freeze({...visual,offsetXWU:visual.offsetXWU*pitch});
+  if(visual&&"positions" in visual){
+    // The debug fan stores absolute vertices, not offsets from its marker.
+    const positions=visual.positions.slice();
+    for(let i=0;i<positions.length;i+=3)positions[i]*=pitch;
+    projected.aftermath=Object.freeze({...visual,positions});
+  }
+  if(object.capsule){
+    const start=project(object.capsule.start),end=project(object.capsule.end);
+    const x=end.x-start.x,y=end.y-start.y,z=end.z-start.z,length=Math.hypot(x,y,z);
+    const saber=object.shape==="capsule";
+    const orientation=length?colliderPartOrientation({x:x/length,y:y/length,z:z/length},saber?"x":"z"):object.capsule.orientation;
+    projected.capsule=Object.freeze({...object.capsule,start,end,orientation});
+    projected.scale=Object.freeze(saber?{...object.scale,x:length+2*object.capsule.radius}:{...object.scale,z:length});
+  }
+  return Object.freeze(projected);
+}
 const CELL_POSITIONS=Object.freeze(Array.from({length:12},(_,cell)=>Object.freeze({x:gameplayWorldGrid.columnX[cell%4],y:gameplayWorldGrid.rowY[Math.floor(cell/4)]})));
 
 /** @param {AeroGameplayFrame} frame @param {AeroRendererThemeTokens} [theme] @param {AeroRendererTuning} [tuning] @param {typeof defaultTestPresentationConfig} [presentationConfig] @param {typeof defaultGameplayVisualExperimentConfig} [experimentConfig] @returns {AeroGameplaySceneModel} */
 export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,tuning=defaultRendererTuning,presentationConfig=defaultTestPresentationConfig,experimentConfig=defaultGameplayVisualExperimentConfig){
   const experiment=normalizeGameplayVisualExperimentConfig(experimentConfig);
+  const pitch=frame?.lanePitch===undefined?1:frame.lanePitch;
+  if(pitch!==1&&pitch!==.85&&pitch!==.7)throw new TypeError("Frame lane pitch is invalid");
   if(!isPresentation(frame?.presentation)||!Number.isFinite(frame.nowMs)||!Array.isArray(frame.targets)||!(frame.showGameplayGrid===undefined||typeof frame.showGameplayGrid==="boolean")||!(frame.reducedMotion===undefined||typeof frame.reducedMotion==="boolean"))throw new TypeError("Gameplay frame is invalid");
   if(frame.ghostNotes!==undefined&&typeof frame.ghostNotes!=="boolean")throw new TypeError("Frame ghost notes must be boolean");
   if(frame.earlySpawnDistanceWorldUnits!==undefined&&(!Number.isFinite(frame.earlySpawnDistanceWorldUnits)||frame.earlySpawnDistanceWorldUnits<=0))throw new TypeError("Early Spawn distance must be positive and finite");
@@ -358,11 +389,13 @@ export function buildGameplaySceneModel(frame,theme=defaultRendererThemeTokens,t
   if(glowObject)objects.push(glowObject);
   objects.sort((a,b)=>a.renderOrder-b.renderOrder||(a.renderOrder===40?(b.feedback?.elapsedMs??0)-(a.feedback?.elapsedMs??0):a.sortDepth-b.sortDepth)||a.id.localeCompare(b.id));
   const overlayKind=frame.overlay??"none";
+  // Keep canonical cell positions and all judge calculations independent of presentation.
+  if(pitch!==1)for(const [index,object] of objects.entries())objects[index]=projectLaneObject(object,pitch);
   return Object.freeze({
     presentation:frame.presentation,nowMs:frame.nowMs,objects:Object.freeze(objects),
     timingZone:Object.freeze({beforeMs:window.beforeMs,afterMs:window.afterMs,startZ,endZ,segments}),
     guidance:Object.freeze({mode:guidanceMode,visibleBandCount:guidance.objects.length,culledBandCount:guidance.culledCount}),
-    camera:defaultGameplayCameraPose,grid:gameplayWorldGrid,
+    camera:defaultGameplayCameraPose,grid:pitch===1?gameplayWorldGrid:Object.freeze({...gameplayWorldGrid,columnX:Object.freeze(gameplayWorldGrid.columnX.map(x=>x*pitch))}),
     overlay:Object.freeze({kind:overlayKind,dim:clamp(frame.calibrationDim??(overlayKind==="none"?0:0.62),0,1),countdown:normalizeCountdown(frame.countdown)}),
     assets:Object.freeze({release:String(gameplayAssetSet.release),identities:Object.freeze(gameplayAssetIds.map(String)),guardCanonicalAsset:String(gameplayAssetSet.constraints.guardCanonicalAsset),guardInstancesPerBeat:gameplayAssetSet.constraints.guardInstancesPerBeat}),
     renderOrder:gameplaySceneRenderOrder,culledTargetIds:Object.freeze(culled),
@@ -510,7 +543,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const icons=aftermathHandoff||ghostAlpha===0?[]:targetVisible?iconPositions.map((p,index)=>{const kindScale=(target.kind==="bomb"||target.family==="bomb"?tuning.bombScaleFactor:tuning.noteScaleFactor)*removalScale;const iconRole=pairKey!==null?(index===0?"left":"right"):role;return sceneObject(`${target.id}:${index}`,"icon",iconRole,target.id,{x:p.x,y:p.y,z},{x:kindScale,y:kindScale,z:kindScale},null,assetId,rotation,liveAlpha*ghostAlpha*(state==="hit"?Math.max(0,1-(removal?.progress??1)):1),state,null,Boolean(removal)||liveAlpha<1,null,null,z,10,pairKey,pairKey===null?null:index,removal,null,iconAppearanceColor);}):[];
   /** @type {AeroGameplaySceneObject[]} */ const feedbackObjects=[];
   // a21gi: three shrinking follow-through orbs beside a lane-change final note, on the turn side.
-  if(laneChange&&icons.length)icons.push(...laneChangeOrbObjects(target,icons[0],laneChange,role,iconAppearanceColor));
+  if(laneChange&&icons.length)icons.push(...laneChangeOrbObjects(target,icons[0],laneChange,role,iconAppearanceColor,frame.lanePitch));
   if(resolved&&target.kind!=="obstacle"&&target.kind!=="bomb"&&positions.length&&elapsedMs<tuning.feedbackDurationMs){
     const hit=state==="hit";
     const tier=hit?normalizeHitTier(target.tier):target.tier==="almost"?"almost":nearContact?"good":"miss";
@@ -853,7 +886,7 @@ function normalizeEquipmentColliderAnchors(value){
  * @param {AeroGameplayFrame} frame @param {Readonly<{left:Readonly<{x:number,y:number,z:number}>|null,right:Readonly<{x:number,y:number,z:number}>|null}>} anchors @returns {AeroGameplaySceneObject[]}
  */
 export function equipmentShadowObjects(frame,anchors){
-  const objects=[];
+  const objects=[],pitch=frame.lanePitch??1;
   for(const hand of ["left","right"]){
     const anchor=anchors[hand];
     if(anchor===null)continue;
@@ -869,7 +902,7 @@ export function equipmentShadowObjects(frame,anchors){
       // Clip the line segment to the playfield bounds.
       const clipped=clipLineToPlayfield(startX,startZ,endX,endZ);
       if(clipped===null)continue; // Entirely off the playfield — no shadow.
-      const{cx,cz,ex:clippedEndX,ez:clippedEndZ}=clipped;
+      const {cz,ez:clippedEndZ}=clipped,cx=clipped.cx*pitch,clippedEndX=clipped.ex*pitch;
       const dx=clippedEndX-cx,dz=clippedEndZ-cz;
       const length=Math.hypot(dx,dz);
       if(length<1e-6){
@@ -882,7 +915,7 @@ export function equipmentShadowObjects(frame,anchors){
       }
     }else{
       // Glove: circular/elliptical floor blob.
-      objects.push(sceneObject(`equipment-shadow-${hand}`,"shadow","neutral",null,{x:anchor.x,y,z:anchor.z},{x:2*EQUIPMENT_GLOVE_SHADOW_RADIUS_WU,y:.012,z:2*EQUIPMENT_GLOVE_SHADOW_RADIUS_WU},null,null,0,SHADOW_ALPHA,null,false,true,null,null,anchor.z,35,null,null,null,null,SHADOW_COLOR));
+      objects.push(sceneObject(`equipment-shadow-${hand}`,"shadow","neutral",null,{x:anchor.x*pitch,y,z:anchor.z},{x:2*EQUIPMENT_GLOVE_SHADOW_RADIUS_WU,y:.012,z:2*EQUIPMENT_GLOVE_SHADOW_RADIUS_WU},null,null,0,SHADOW_ALPHA,null,false,true,null,null,anchor.z,35,null,null,null,null,SHADOW_COLOR));
     }
   }
   return objects;
@@ -1442,8 +1475,9 @@ function laneChangeFinalOf(target){const m=/** @type {{laneChangeFinal?:{turn?:u
 /** @param {AeroRenderableTarget} target */
 function laneChangeJab(target){return target.kind==="punch"&&target.family==="straight"||target.kind==="flow"&&/** @type {{laneChangeFinal?:{any?:unknown}}} */(target).laneChangeFinal?.any===true;}
 /** @param {AeroRenderableTarget} target @param {AeroGameplaySceneObject} icon @param {{turn:"left"|"right"}} marker @param {string} role @param {string|null|undefined} color */
-function laneChangeOrbObjects(target,icon,marker,role,color){
-  const sign=marker.turn==="right"?1:-1,scale=icon.scale.x;
+function laneChangeOrbObjects(target,icon,marker,role,color,pitch=1){
+  // Keep the local gaps: the chevron reaches .43 and the first orb radius is .095.
+  const sign=marker.turn==="right"?1:-1,scale=icon.scale.x,centerX=icon.position.x*pitch;
   return LANE_CHANGE_ORBS.sizes.map((size,i)=>{const offset=LANE_CHANGE_ORBS.first+i*LANE_CHANGE_ORBS.step,s=size*scale;
-    return sceneObject(`${target.id}:lane-orb:${i}`,"icon",role,target.id,{x:icon.position.x+sign*offset*scale,y:icon.position.y,z:icon.position.z},{x:s,y:s,z:s},null,ASSET.laneChangeOrb,0,icon.alpha,icon.state,null,icon.transparent,null,null,icon.sortDepth,10,null,null,icon.removal,null,color);});
+    return sceneObject(`${target.id}:lane-orb:${i}`,"icon",role,target.id,{x:centerX+sign*offset*scale,y:icon.position.y,z:icon.position.z},{x:s,y:s,z:s},null,ASSET.laneChangeOrb,0,icon.alpha,icon.state,null,icon.transparent,null,null,icon.sortDepth,10,null,null,icon.removal,null,color);});
 }

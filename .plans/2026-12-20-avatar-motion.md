@@ -1,5 +1,61 @@
 # Settings Avatar: authored Boxing and Flow
 
+## Dec 28 — motion checklist (6mp, owner 4e22)
+
+Derrick approved parametric blending via bb75 at 11:09 AM ET. After 6wvii → l9h7v → error UI → mpop7, show a single downward diagonal and the finished jab, cross, hooks and uppercuts in both stances on both bodies in Latest Game → Settings → Avatar. No mockups. First inspect the current equipped loop, then change only what is needed. Check both bodies in flat and stereo, review independently, request bb75 GO and 81cf installation for changes, verify Latest and update README. No replay or multiplayer integration in this step.
+
+A = approved finished motion, P = animated but pending motion review, M = missing. Count each motion once across bodies; verify both. A pose approval is not a motion approval. The checklist describes coverage, not installed-test results.
+
+### Flow singles
+
+Cells run 0–3 across the top, 4–7 middle and 8–11 bottom. Each row applies to every listed cell separately. From `tools/flow_notes.py:pairs`: 216 entries, 12 A, 42 P, 162 M. Dot means free direction.
+
+|Hand|Cells|←|→|↑|↓|↖|↗|↙|↘|Dot|
+|---|---|---|---|---|---|---|---|---|---|---|
+|Left|1,5,9|A|A|P|P|P|P|P|P|P|
+|Left|0,2,3,4,6,7,8,10,11|M|M|M|M|M|M|M|M|M|
+|Right|2,6,10|A|A|P|P|P|P|P|P|P|
+|Right|0,1,3,4,5,7,8,9,11|M|M|M|M|M|M|M|M|M|
+
+### Flow doubles and chains
+
+Read each simultaneous pair as right hand + left hand. `DOUBLES` has ten examples:
+
+- A: 6→ + 5←, 6← + 5→, 2→ + 1→, 10← + 9←.
+- P: 2↑ + 1↑, 10↓ + 9↓, 2↗ + 1↖, 10↙ + 9↘, 2↗ + 9↙, 10↓ + 1↑.
+- M: every other playable pair. The raw 108 × 108 Cartesian product is not a count of legal pairs.
+- M: continuous same-hand transitions, left and right, between legal successive cells and cuts. Isolated swings separated by idle do not count. Research worker `09093bb8-4d0b-4545-be8d-2aaf70b5fa6f` verified running: check generator and runtime rules for doubles and chains.
+
+### Boxing and Mixed
+
+`tools/export-avatar-motion.py` defines these 17 pose-approved sequences. Each item in a row has the indicated finished-motion status in each stance: 34 P, zero A.
+
+|Moves|Orthodox|Southpaw|
+|---|---|---|
+|Jab, cross, lead hook, rear hook, lead uppercut, rear uppercut|P|P|
+|Body jab, body cross, lead body hook, rear body hook|P|P|
+|Lead knee, rear knee|P|P|
+|High, middle, low block|P|P|
+|Squat, weave|P|P|
+|Mixed: Flow → Boxing guard, Boxing → Flow ready|M|M|
+
+Mixed must carry the outgoing hand and weight into the next preparation without snapping the feet or displaying both sets of equipment. Check both directions with either leading foot. Stance switches within Boxing are P in both directions.
+
+### Obstacles and simultaneous strikes
+
+These are obstacle-timed responses, not standalone pose reviews. Each status covers one action in one stance. Left/right means direction of escape, not wall side.
+
+|Mode and stance|Lean left|Lean right|Duck|Left + strike|Right + strike|Duck + strike|
+|---|---|---|---|---|---|---|
+|Flow orthodox|M|M|M|M|M|M|
+|Flow southpaw|M|M|M|M|M|M|
+|Boxing orthodox|M|M|M|M|M|M|
+|Boxing southpaw|M|M|M|M|M|M|
+
+- Left/right: shift weight over the escape leg, using the matching part of the Boxing weave. Keep the head clear through the wall. Duck: bend both knees using the squat and stay low through the overhead span. Adapt each to Flow ready rather than copying the gloves’ guard.
+- For each lean and duck, solve the strike from the displaced shoulders. Flow keeps each blade on its cut through contact, including doubles. Boxing keeps the punch line and opposite cheek guard. Recover into the following beat, not a forced idle.
+- Extend `pose(hand, cell, direction)` coverage to every column. Interpolate preparation, contact and follow-through with planted feet and shared torso. Check reach, wrist limits, head, hand and saber clearance throughout on both rigs. Preserve approved horizontals. Hand-author exceptions only where a blend fails.
+
 **Dec 28, 11:03 AM ET — horizontal Flow swings approved.** Derrick via bb75: “We also approved the flow single arm horizontal swings as well as the double arm horizontal swings.” At 11:00 AM ET he also asked to continue the avatar animations, to unblock multiplayer and ghost replays, and expects to review more Flow swings and the Boxing moves. Still to review in Flow: vertical, diagonal and dot swings, singles and doubles. For Boxing, his recorded approvals cover the poses that were then animated; no sign-off on the finished Boxing motion is recorded here. Recorded by ticket steward 839 for owner 4e22.
 
 **Dec 26, 7:03 PM ET — 6vu.2 passed on installed Latest Game 393ef96+ / 1VxBbRDA.** With Cookie on hold, bb75 allowed B or D. Publisher 81cf handed over Spark B slot 4. Chromium used a 488 px synthetic athlete via `feed-b.py`, not a recording. Guest Webcam Setup PASS (01–03), measured T-pose calibration and automatic Home PASS (04–06, fresh and tracking true), first song PASS (07–11, Flow Easy advanced 1.494 to 4.020 seconds). See Pico `.review/avatar-6mp/webcam/run2.log` and `run2/`. Both saber handles and blades are visible in 10–11. Reviewer 70aa2a85 independently confirmed all three checks. No threshold or product change. Browser processes cleared, scratch removed and slot returned. Coordinator accepted this build without repeating for the flat layout update.

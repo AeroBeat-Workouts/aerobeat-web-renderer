@@ -2,6 +2,8 @@
 
 ## Dec 28 — motion checklist (6mp, owner 4e22)
 
+**12:21 PM ET — mobile gallery delivered.** 1916 published [Avatar motion review](https://www.aerobeat-workouts.com/review/avatar-motion/). Hosted touch Chromium at 360×740 played 82/82 motions with matching labels, linked stills, dimensions, durations, hash navigation, lazy first load and final loop. Inspected `published-review/F01.png` under Pico `.review/avatar-6mp`. Sent the link to bb75. No Latest change or physical phone claim. Await Derrick’s motion decisions; unfinished poses remain open.
+
 **12:13 PM ET — ready for standalone publication.** Fresh reviewer b82b3911 gave media GO after decoding 3,210 frames and checking all contact stills. Chip Chromium at 360×740 played all 82 IDs with correct labels, dimensions, duration, hash navigation and one initial video request. Final clip looped. See `built-review/F01.png` and `gallery-sheet.jpg`. Sent the 21 MiB gallery to 1916 for scoped publication. Await their URL and a hosted browser window before sharing with bb75.
 
 **12:08 PM ET — review clips ready for mobile checks.** Installed Guest Settings → Avatar, CosVPlMQ: captured 1,950 distinct sample positions per body. All four motion files matched the source hashes. All 82 silent paired clips decoded with the expected frame counts. Singles share their connected two-cut sequence; the green bar marks the selected cut. Source page and manifest generator: `00b6f41`. Evidence: Pico `.review/avatar-6mp/frames-CosVPlMQ`, `gallery` and `encode28.log`. Fresh QA `b82b3911-33f7-4692-a437-c5f95ff6ffb4` verified running to inspect actual decoded clips, contact marks and labels. Next: portrait browser check, then publisher 1916 and hosted check. Tracker keys `gallery-built`, `gallery-installed`.

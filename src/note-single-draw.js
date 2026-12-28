@@ -89,6 +89,7 @@ export function createSingleDrawNote(device,entity,records,meshCache,prepare){
   const chunks=material.shaderChunks.glsl;
   chunks.set("litUserDeclarationVS",vertexDeclaration);chunks.set("litUserMainStartVS",vertexStart);
   chunks.set("diffusePS",diffuseChunk);chunks.set("emissivePS",emissiveChunk);chunks.set("glossPS",glossChunk);
+  material.shaderChunksVersion=pc.CHUNKAPI_2_8;
   const node=records[0].meshInstance.node;
   if(records.some((record)=>record.meshInstance.node!==node))return null;
   const parts=records.map((record)=>new pc.MeshInstance(record.meshInstance.mesh,record.material,node));

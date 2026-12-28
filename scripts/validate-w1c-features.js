@@ -211,6 +211,28 @@ for (const [row, expected] of [[0, 1.25], [1, 1], [2, 0.75]]) {
   const live = buildGameplaySceneModel({ presentation: "boxing_spatial_grid", nowMs: 1000, targets: [{ ...liveTarget, judgement: "pending" }] }).objects.filter((o) => o.targetId === "pair" && o.kind === "icon");
   assert.deepEqual(live.map((o) => [o.role, o.guardPairIndex, o.assetId]), [["left", 0, "guard/outlined-shield-v1"], ["right", 1, "guard/outlined-shield-v1"]]);
   assert.throws(() => buildGameplaySceneModel({ presentation: "boxing_spatial_grid", nowMs: 1100, targets: [], aftermath: [{ ...entry, guardSeparationWU: 3 }] }), TypeError);
+
+  for (const presentation of ["boxing_collider", "boxing_spatial_grid", "boxing_lanes"]) {
+    const frame = { presentation, nowMs: 1000, timingWindowBeforeMs: 120, timingWindowAfterMs: 240 };
+    const crossed = { ...liveTarget, judgement: "pending", cells: [6, 5] };
+    const objects = (targets, aftermath = []) => buildGameplaySceneModel({ ...frame, targets, aftermath }).objects.filter(o => o.targetId === target.id);
+    const pair = objects([crossed]).filter(o => o.kind === "icon");
+    for (const hand of ["left", "right"]) {
+      const single = { ...crossed, hand };
+      const expected = pair.find(o => o.role === hand);
+      const icons = objects([single]).filter(o => o.kind === "icon");
+      assert.deepEqual(icons.map(o => [o.role, o.assetId, o.position, o.appearanceColor]), [[hand, expected.assetId, expected.position, null]]);
+      const hit = { ...single, judgement: "hit", feedbackProgress: 0.25 };
+      const bonk = { ...noSpacing, hand, activeGuardOnly: true, spawn: expected.position };
+      const resolved = objects([hit], [bonk]);
+      assert.deepEqual(resolved.filter(o => o.kind === "feedback").map(o => o.position.x), [expected.position.x]);
+      const after = resolved.filter(o => o.kind === "aftermath");
+      assert.deepEqual(after.map(o => [o.role, o.assetId, o.position]), [[hand, expected.assetId, expected.position]]);
+      assert.deepEqual(objects([], [bonk]), after, "culling must not restore the other shield or shift the active one");
+      assert.deepEqual(objects([], [{ ...noSpacing, hand }]), objects([], [noSpacing]), "unmarked hand does not opt into single-shield spawns");
+    }
+    assert.throws(() => objects([], [{ ...noSpacing, activeGuardOnly: true }]), TypeError);
+  }
 }
 
 // Flow slice: two halves with distinct offsets.

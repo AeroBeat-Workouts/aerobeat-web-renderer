@@ -18,6 +18,8 @@ The preview and `GhostActor` use the same fitted outfit loader. Each optional kn
 
 ## Public API
 
+For a one-arm Boxing guard, keep `cells` in `[leftHand, rightHand]` order even for crossed shields. Set the target `hand` to `left` or `right` to show just that shield. For its `bonk` aftermath, pass the same `hand`, `activeGuardOnly: true` and the selected shield’s world `spawn`, not the midpoint. Without that marker the aftermath remains paired. Two-arm targets keep `hand: "both"`.
+
 - `createAeroPlayCanvasRenderer()` / `AeroPlayCanvasRenderer` create independent renderer instances with service identity `aero.renderer.playcanvas`.
 - `attach`, `resize`, `detach`, and `destroy` own the canvas lifecycle.
 - `isXrAvailable(mode = "vr")` and `startXrPresentation({...options, mode: "vr" | "ar"})` select the XR session type; VR remains the default. AR requires an actual alpha-blended immersive AR session. Hosted mode joins only a matching host-owned session and never silently switches or falls back. Switching VR/AR requires ending the old session and a fresh user action. The host owns Pro policy, session choice, menu theme visibility and transparent clear.

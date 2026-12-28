@@ -126,7 +126,7 @@ assert.equal(EQUIPMENT_SWAP_MS,500,"Derrick's Dec 28 choice: Retract + Glow at a
   frame(both("boxing"),16);frame(both("flow"),32);assert.equal(swap(r).active,true,"ordinary cut swaps");
   frame(both("flow"),32);near(swap(r).progress,STEP/EQUIPMENT_SWAP_MS,"an equal song timestamp holds");
   frame(both("flow"),150);assert.ok(overrideCount(r)>0);
-  // Host pause/seek stop the frame loop, which settles the camera tween and the swap.
+  // Host pause/seek stop the frame loop (stopFrameLoop -> resetProductionCameraParallax), which settles the camera tween and the swap.
   r.resetProductionCameraParallax();
   const p=parts("left_wrist");
   assert.equal(swap(r).active,false,"pause settles the swap");assert.equal(overrideCount(r),0,"pause removes the overrides");
@@ -159,6 +159,27 @@ assert.equal(EQUIPMENT_SWAP_MS,500,"Derrick's Dec 28 choice: Retract + Glow at a
   near(worldScale(parts("left_wrist").glove)/gloveScale,1-(STEP/EQUIPMENT_SWAP_MS/.6)**2,"leaving VR glove keeps its VR size",1e-4);
   for(let t=64;t<=548;t+=STEP)frame(both("flow",1.5,1),t);
   assert.equal(swap(r).active,false);assert.equal(overrideCount(r),0,"VR overrides cleared");assert.equal(parts("left_wrist").glove.enabled,false);
+}
+
+{ // VR regression: renderGameplayScene resets the camera parallax every frame while XR presents
+  // (syncProductionCameraParallax). That per-frame reset must not settle the swap, or VR snaps.
+  const {r,frame,parts}=renderer();
+  // @ts-ignore minimal presenting XR state
+  r.xr={presenting:true,effectiveMode:"vr"};r.xrRigState=/** @type {never} */({scale:2.5});
+  /** One presented VR frame: renderGameplayScene's parallax step, then equipment staging. */
+  const xrFrame=(records,nowMs)=>{r.syncProductionCameraParallax(null);return frame(records,nowMs);};
+  for(let t=0;t<=32;t+=STEP)xrFrame(both("boxing"),t);
+  const progress=[];
+  for(let t=48;t<=48+STEP*20;t+=STEP){xrFrame(both("flow"),t);progress.push(swap(r).progress);}
+  assert.ok(progress.every((value,i)=>value>0&&value<1&&(i===0||value>progress[i-1])),`VR swap advances through intermediate progress across presented frames: ${progress.join(",")}`);
+  assert.equal(swap(r).active,true,"VR swap still running after 20 presented frames");assert.ok(overrideCount(r)>0,"VR mid-swap overrides applied");
+  near(progress[9],10*STEP/EQUIPMENT_SWAP_MS,"VR progress follows song time");
+  for(let t=48+STEP*21;t<=600;t+=STEP)xrFrame(both("flow"),t);
+  assert.equal(swap(r).active,false,"VR swap lands");assert.equal(overrideCount(r),0,"VR overrides cleared");assert.equal(parts("left_wrist").glove.enabled,false);
+  // XR end (finishXrPresentation -> resetProductionCameraParallax) and XR start still settle a running swap.
+  xrFrame(both("boxing"),616);xrFrame(both("boxing"),632);assert.equal(swap(r).active,true);
+  r.resetProductionCameraParallax();assert.equal(swap(r).active,false,"XR start/end settle lands the swap");assert.equal(overrideCount(r),0);
+  assert.equal(parts("left_wrist").saber.enabled,false,"XR settle hides the leaving saber");
 }
 
 { // No per-frame allocation: after warm-up, a mid-swap frame allocates nothing in equipment-swap.js,

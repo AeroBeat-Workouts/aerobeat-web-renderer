@@ -118,6 +118,34 @@ assert.equal(EQUIPMENT_SWAP_MS,500,"Derrick's Dec 28 choice: Retract + Glow at a
   assert.equal(end.blade.node,end.saber.children[0],"blade on its own node");
 }
 
+{ // Flow -> Boxing with the root turning after the cut (Chip, Dec 28: the arriving Boxing grip orientation settles one
+  // frame after the cut). The leaving saber must not swing around the wrist: it keeps its own world rotation and
+  // follows only the wrist position, in both directions.
+  for(const [from,to] of [["flow","boxing"],["boxing","flow"]]){
+    const {r,frame,parts}=renderer();
+    const a=equipmentEulerDegreesToQuaternion({x:10,y:20,z:-15}),b=equipmentEulerDegreesToQuaternion({x:-40,y:55,z:30}),c=equipmentEulerDegreesToQuaternion({x:25,y:-60,z:80});
+    for(let t=0;t<=32;t+=STEP)frame(both(from,1.5,from==="flow"?1:.75,a),t);
+    const leave=(role="left_wrist")=>from==="flow"?parts(role).saber:parts(role).glove;
+    const tip=(role)=>worldPoint(leave(role),0,0,-.5),before={left_wrist:tip("left_wrist"),right_wrist:tip("right_wrist")};
+    // Cut frame: the arriving mode's root has orientation b and a different anchor.
+    frame(both(to,1.2,to==="flow"?1:.75,b),48);assert.equal(swap(r).active,true);
+    for(const role of ROLES)nearVec(tip(role),before[role],`${from}->${to} ${role}: cut frame keeps the last world pose`,1e-3);
+    // Next frame, same song time: the root turns about 66 deg (b -> c). No jump.
+    frame(both(to,1.2,to==="flow"?1:.75,c),48);
+    for(const role of ROLES)nearVec(tip(role),before[role],`${from}->${to} ${role}: root rotation after the cut does not swing the leaving set`,1e-3);
+    // Next advancing frame (leaving set still full size early in the swap): still no jump.
+    frame(both(to,1.2,to==="flow"?1:.75,c),64);
+    // (The saber is still full size at u 0.1; the glove has started shrinking toward the wrist, under 1 cm.)
+    for(const role of ROLES)assert.ok(tip(role).distance(before[role])<(from==="flow"?1e-3:.01),`${from}->${to} ${role}: still no jump on the next song-time frame`);
+    const anchor=worldPoint(leave(),0,0,0);
+    // The wrist moves 0.3 along x: the leaving set moves with it, keeping its rotation.
+    frame(both(to,1.5,to==="flow"?1:.75,c),80);
+    near(worldPoint(leave(),0,0,0).x-anchor.x,.3,`${from}->${to}: leaving set follows the wrist position`,2e-3);
+    for(let t=96;t<=600;t+=STEP)frame(both(to,1.5,to==="flow"?1:.75,c),t);
+    assert.equal(swap(r).active,false);assert.equal(overrideCount(r),0);
+  }
+}
+
 { // Seek, restart and pause land exactly; nothing eases across them.
   const {r,frame,parts}=renderer();
   frame(both("boxing"),5000);frame(both("boxing"),5016);
@@ -198,7 +226,7 @@ assert.equal(EQUIPMENT_SWAP_MS,500,"Derrick's Dec 28 choice: Retract + Glow at a
   // once-per-pool-entity creations are gearFor and the per-record uniform buffer, both guarded.
   const source=readFileSync(new URL("../src/equipment-swap.js",import.meta.url),"utf8");
   const body=(name)=>{const at=source.indexOf(`function ${name}(`);assert.ok(at>=0,name);let depth=0,i=source.indexOf("{",source.indexOf(")",at));const from=i;for(;i<source.length;i+=1){if(source[i]==="{")depth+=1;else if(source[i]==="}"&&--depth===0)break;}return source.slice(from+1,i);};
-  for(const name of ["restoreEquipmentSwapFrame","advanceEquipmentSwap","applyEquipmentSwap","placeChild","bladeLength","retractSaber","tint","save","endRole","clearGearOverrides","settleEquipmentSwap"]){
+  for(const name of ["restoreEquipmentSwapFrame","advanceEquipmentSwap","applyEquipmentSwap","placeChild","followLeaving","bladeLength","retractSaber","tint","save","endRole","clearGearOverrides","settleEquipmentSwap"]){
     let code=body(name).replace(/\/\/[^\n]*/gu,"");
     if(name==="tint")code=code.replace("if (!buf) { buf = { a: new Float32Array(3), b: new Float32Array(3) }; swap.buffers.set(record, buf); }","");
     assert.doesNotMatch(code,/\bnew\b|=>|\.\.\.|`|\[\s*\]|=\s*\{|\(\s*\{|\b(?:map|filter|slice|concat|from|of|bind)\(/u,`${name}: no per-frame allocation`);

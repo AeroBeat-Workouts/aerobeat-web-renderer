@@ -58,26 +58,26 @@ const atLeast = (x) => (x < .001 ? .001 : x);
 /** @typedef {{mode:SwapMode,glb:import("playcanvas").Entity,records:ReadonlyArray<SwapMaterialRecord>,glbSlot:SwapSlot,glow:import("playcanvas").Entity|null,glowSlot:SwapSlot|null,glowMi:import("playcanvas").MeshInstance|null,blade:SwapBlade|null}} SwapGear */
 /**
  * @typedef {{mode:SwapMode|null,active:boolean,from:SwapMode,to:SwapMode,startMs:number,progress:number,pendingRel:boolean,lastStagedMs:number,
- *   hasWorld:boolean,lastWorld:import("playcanvas").Mat4,rel:import("playcanvas").Mat4,relRot:import("playcanvas").Quat,relScale:number,
+ *   hasWorld:boolean,lastWorld:import("playcanvas").Mat4,leaveWorld:import("playcanvas").Mat4,cutRootPos:import("playcanvas").Vec3,rel:import("playcanvas").Mat4,relRot:import("playcanvas").Quat,relScale:number,
  *   gears:{flow:SwapGear|null,boxing:SwapGear|null}}} SwapRoleState
  */
 /**
  * @typedef {{durationMs:number,lastNowMs:number,swaps:number,roles:{left_wrist:SwapRoleState,right_wrist:SwapRoleState},
  *   touched:(SwapSlot|null)[],touchedCount:number,blades:(SwapBlade|null)[],bladeCount:number,
- *   inverse:import("playcanvas").Mat4,rot:import("playcanvas").Quat,pos:import("playcanvas").Vec3,scaleScratch:import("playcanvas").Vec3,
+ *   inverse:import("playcanvas").Mat4,follow:import("playcanvas").Mat4,rot:import("playcanvas").Quat,pos:import("playcanvas").Vec3,scaleScratch:import("playcanvas").Vec3,
  *   buffers:WeakMap<object,{a:Float32Array,b:Float32Array}>}} EquipmentSwapState
  */
 
 /** @returns {SwapRoleState} */
 function createRoleState() {
   return { mode: null, active: false, from: "flow", to: "boxing", startMs: 0, progress: 1, pendingRel: false, lastStagedMs: NaN,
-    hasWorld: false, lastWorld: new pc.Mat4(), rel: new pc.Mat4(), relRot: new pc.Quat(), relScale: 1, gears: { flow: null, boxing: null } };
+    hasWorld: false, lastWorld: new pc.Mat4(), leaveWorld: new pc.Mat4(), cutRootPos: new pc.Vec3(), rel: new pc.Mat4(), relRot: new pc.Quat(), relScale: 1, gears: { flow: null, boxing: null } };
 }
 /** Preallocated swap state; frames only write into it. @returns {EquipmentSwapState} */
 export function createEquipmentSwapState() {
   return { durationMs: EQUIPMENT_SWAP_MS, lastNowMs: NaN, swaps: 0, roles: { left_wrist: createRoleState(), right_wrist: createRoleState() },
     touched: new Array(16).fill(null), touchedCount: 0, blades: new Array(4).fill(null), bladeCount: 0,
-    inverse: new pc.Mat4(), rot: new pc.Quat(), pos: new pc.Vec3(), scaleScratch: new pc.Vec3(), buffers: new WeakMap() };
+    inverse: new pc.Mat4(), follow: new pc.Mat4(), rot: new pc.Quat(), pos: new pc.Vec3(), scaleScratch: new pc.Vec3(), buffers: new WeakMap() };
 }
 
 /** @param {import("playcanvas").Entity} entity @returns {SwapSlot} */
@@ -224,7 +224,7 @@ export function keepEquipmentSwapLeaving(swap, pools, accepted, used) {
 
 /**
  * A direct child of the wrist root: its staged local transform, scaled by k about the root (position
- * too when scalePosition), then, for the leaving set, carried by the cut-frame offset `rel`.
+ * too when scalePosition), then, for the leaving set, carried by this frame's follow offset `rel` (followLeaving).
  * @param {EquipmentSwapState} swap @param {SwapRoleState} rs @param {SwapSlot} s @param {number} k @param {boolean} scalePosition @param {boolean} leaving
  */
 function placeChild(swap, rs, s, k, scalePosition, leaving) {
@@ -294,6 +294,20 @@ function tint(swap, g, flash, opacity, haloLength) {
 }
 
 /**
+ * The leaving set's offset from the root for this frame. It keeps its own last drawn world rotation and
+ * scale and follows only the wrist position (the root's movement since the cut frame). The shared root's
+ * rotation is never applied to it: the arriving mode's root orientation (the Boxing grip turn, or one
+ * that settles a frame after the cut) would otherwise swing the leaving set around the wrist.
+ * @param {EquipmentSwapState} swap @param {SwapRoleState} rs @param {import("playcanvas").Entity} root
+ */
+function followLeaving(swap, rs, root) {
+  const world = root.getWorldTransform(), f = swap.follow.copy(rs.leaveWorld).data, w = world.data;
+  f[12] += w[12] - rs.cutRootPos.x; f[13] += w[13] - rs.cutRootPos.y; f[14] += w[14] - rs.cutRootPos.z;
+  swap.inverse.copy(world).invert(); rs.rel.mul2(swap.inverse, swap.follow);
+  rs.relRot.setFromMat4(rs.rel); rs.relScale = Math.abs(rs.rel.getScale(swap.scaleScratch).x) || 1;
+}
+
+/**
  * After staging: draw each swapping hand's leaving set (u 0 shown → 1 gone) and arriving set (v 0 not
  * yet there → 1 as staged), then remember each staged root's world transform for the next cut.
  * @param {EquipmentSwapState} swap @param {SwapPools} pools @param {ReadonlyMap<string,{mode:string}>} accepted
@@ -307,10 +321,10 @@ export function applyEquipmentSwap(swap, pools, accepted) {
       if (!leaving || !arriving || !arriving.glb.enabled) endRole(rs);
       else {
         if (rs.pendingRel) {
-          // Cut frame: the leaving set keeps its last drawn world pose, expressed in the root's new frame.
-          swap.inverse.copy(root.getWorldTransform()).invert(); rs.rel.mul2(swap.inverse, rs.lastWorld);
-          rs.relRot.setFromMat4(rs.rel); rs.relScale = Math.abs(rs.rel.getScale(swap.scaleScratch).x) || 1; rs.pendingRel = false;
+          // Cut frame: the leaving set starts at its last drawn world pose; from here it follows the wrist position.
+          rs.leaveWorld.copy(rs.lastWorld); root.getWorldTransform().getTranslation(rs.cutRootPos); rs.pendingRel = false;
         }
+        followLeaving(swap, rs, root);
         const p = rs.progress, u = clamp01(p / OUT), v = clamp01((p - IN_AT) / IN);
         if (u < 1 && leaving.glb.enabled) {
           const flash = smooth(u / .5), opacity = 1 - smooth((u - .35) / .65);

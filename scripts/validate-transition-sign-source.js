@@ -299,7 +299,7 @@ try{
 console.log('PASS exact shared leaf compatibility identities/no web-ui root imports; all-theme shared geometry/native adapter positions/triangle-order/linear-RGBA parity; final-tint linear frame vertex encoding/display-byte roundtrip (3792 vertices, all V6 shades); native artwork/palette/labels parity; facade atomic configuration/hide/detach; recorded production update absolute-time pause/seek/lane/depth/outline/resource disposal; one atlas upload per kind+theme and none during full cues, theme change and disposal release. Source-only, no browser/GPU acceptance.');
 
 {
- // xkj71: the signs' sabers and gloves follow the gameplay theme's note colours.
+ // xkj71/aq3a7: the signs' sabers, gloves, stance feet and turn arrows follow the gameplay theme's note colours.
  const facade=createAeroPlayCanvasRenderer(),hands=[],saved=globalThis.document;globalThis.document=/** @type {any} */({});
  try{
   facade.app={graphicsDevice:{}};facade.transitionSign={hide(){},setHandColors(value){hands.push(value);},prepare(){return false;},warmPrograms(){},dispose(){}};
@@ -311,7 +311,7 @@ console.log('PASS exact shared leaf compatibility identities/no web-ui root impo
  const destroyed=[],atlas=key=>[key,{theme:'aqua',texture:{destroy(){destroyed.push(key);}}}];
  const sign=Object.assign(Object.create(TransitionSignComponent.prototype),{hands:null,drawnKey:'x',atlases:new Map(['aqua/flow','aqua/boxing','aqua/left','aqua/stance'].map(atlas))});
  sign.setHandColors({left:'#112233',right:'#445566'});
- assert.deepEqual(destroyed,['aqua/flow','aqua/boxing']);assert.deepEqual([...sign.atlases.keys()],['aqua/left','aqua/stance']);
- sign.setHandColors({left:'#112233',right:'#445566'});assert.equal(destroyed.length,2,'same colours repaint nothing');
+ assert.deepEqual(destroyed,['aqua/flow','aqua/boxing','aqua/left','aqua/stance']);assert.equal(sign.atlases.size,0);
+ sign.setHandColors({left:'#112233',right:'#445566'});assert.equal(destroyed.length,4,'same colours repaint nothing');
  sign.setHandColors({left:'#112233',right:'#112233'});assert.equal(sign.hands,null,'equal hands keep the sign palette');
 }

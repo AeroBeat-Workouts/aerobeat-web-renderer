@@ -141,13 +141,14 @@ export class TransitionSignComponent{
   /** @type {{texture:pc.Texture,panel:ReturnType<typeof createVideoPanel>|null,frame:number,aspect:number,layout:ReturnType<typeof videoPanelLayout>,media:HTMLVideoElement|null,presented:number,callback:number|null}|null} */this.video=null;
   /** @type {pc.Mesh|null} */this.mesh=null;/** @type {HandColors|null} */this.hands=null;this.theme='';this.drawnKey='';this.active=null;this.disposed=false;
  }
- /** Colour the sabers and gloves like the notes; null keeps the sign palette. Parts are told apart by colour, so
+ /** Colour the sabers, gloves, stance feet and turn arrows like the notes; null keeps the sign palette. Parts are told apart by colour, so
   * equal hands also keep it. @param {HandColors|null} hands */
  setHandColors(hands){
   const next=hands&&hands.left!==hands.right?hands:null;
   if(this.hands?.left===next?.left&&this.hands?.right===next?.right)return;
   this.hands=next;this.drawnKey='';
-  for(const [key,atlas] of this.atlases)if(key.endsWith('/flow')||key.endsWith('/boxing')){atlas.texture.destroy();this.atlases.delete(key);}
+  // Every sign kind paints with the hand colours (sabers, gloves, feet, turn arrows).
+  for(const atlas of this.atlases.values())atlas.texture.destroy();this.atlases.clear();
  }
  /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
   * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null,destinationLane?:SignLane|null,countdown?:{label:string,progress:number}|null,video?:HTMLVideoElement|null}|null} [xrPlacement] */

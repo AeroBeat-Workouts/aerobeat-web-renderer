@@ -118,7 +118,36 @@ const flow=(role,anchor,euler,scale=1)=>({role,mode:"flow",anchor,scale,orientat
   near(parameter().data,burstParticleLoopSeconds(SABER_CLASH_SPARKS,1140),"u_time from frame nowMs",1e-12);
   assert.equal(parameter(),firstParameter,"uniform record reused");assert.equal(renderer.saberClash,stateRecord,"clash state object reused");assert.equal(renderer.saberClashScratch,scratch,"scratch reused");
   assert.equal(renderer.saberClashEmitter,emitter,"single emitter");
+  // cg4q6: the glow material is rebuilt only for a new colour or alpha, or when the material itself is new.
+  {
+    const key="equipment/flow-saber-v1:left_wrist",updated=[],update=pc.ShaderMaterial.prototype.update;
+    pc.ShaderMaterial.prototype.update=function(){updated.push(this);update.call(this);};
+    try{
+      const glow=()=>renderer.equipmentPools.get(key).find((entity)=>entity.name==="equipment-left_wrist-glow");
+      const material=()=>renderer.entityMaterials.get(glow());
+      const acquire=(color,alpha)=>{updated.length=0;renderer.acquireSaberGlow(key,"left_wrist",color,alpha);return updated.filter((entry)=>entry===material()).length;};
+      stage([leftCross]);
+      const first=material();
+      acquire("#2693FF",1);
+      assert.equal(acquire("#2693FF",1),0,"unchanged colour and alpha: no material.update()");
+      assert.equal(acquire("#FF4B4B",1),1,"new colour updates once");
+      assert.equal(acquire("#FF4B4B",.5),1,"new alpha updates once");
+      assert.equal(acquire("#FF4B4B",.5),0,"and is then unchanged");
+      assert.equal(material(),first,"same material throughout");
+      renderer.destroyEquipmentPools();updated.length=0;stage([leftCross]);
+      const recreated=material();
+      assert.notEqual(recreated,first,"pool destruction recreates the glow material");
+      assert.equal(updated.filter((entry)=>entry===recreated).length,1,"the recreated material is updated once");
+      assert.ok(recreated.getParameter("u_haloColor")&&recreated.getParameter("u_haloGain"),"and has its parameters");
+      updated.length=0;stage([leftCross]);assert.equal(updated.length,0,"restaging it is unchanged");
+      // The very colour and alpha the destroyed material had must not count as applied to the new one.
+      const applied=renderer.haloInputs.get(recreated);
+      renderer.destroyEquipmentPools();stage([leftCross]);
+      assert.deepEqual(renderer.haloInputs.get(material()),applied,"same inputs as before");
+      assert.equal(updated.filter((entry)=>entry===material()).length,1,"and still updated");
+    }finally{pc.ShaderMaterial.prototype.update=update;}
+  }
   renderer.destroySaberClashEmitter();assert.equal(renderer.saberClashEmitter,null);assert.equal(renderer.saberClashActive(),false);
   renderer.xr=null;renderer.app=null;app.root.destroy();
 }
-console.log("Saber clash: segment closest points (crossing/parallel/apart/degenerate), hysteresis, 40-spark looping emitter at the blade midpoint via real staging, enable/disable, saberClashActive() and describe().equipment.saberClash passed (source-only; no GPU/VR/rumble claim).");
+console.log("Saber clash: segment closest points (crossing/parallel/apart/degenerate), hysteresis, 40-spark looping emitter at the blade midpoint via real staging, enable/disable, saberClashActive(), describe().equipment.saberClash and the glow-material update cache passed (source-only; no GPU/VR/rumble claim).");

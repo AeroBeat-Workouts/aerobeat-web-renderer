@@ -14,12 +14,18 @@ const eulers={identity:[0,0,0],up:[0,0,90],away:[0,90,0],toward:[0,-90,0],skew:[
 const cases=[];
 for(const mode of /** @type {const} */(["flow","boxing"]))for(const role of /** @type {const} */(["left_wrist","right_wrist"]))for(const [name,[x,y,z]] of Object.entries(eulers))
   cases.push({name:`${mode}-${role}-${name}`,mode,role,pose:createResolvedEquipmentPose({role,mode,anchor:{x:role==="left_wrist"?1.2:1.8,y:1,z:.45},scale:2,orientation:equipmentEulerDegreesToQuaternion({x,y,z}),geometryIdentity:mode==="flow"?saberCapsuleGeometry.identity:gloveObbGeometry.identity,configIdentity})});
+// Two hands at once. A merged model sorts as one object at its blade (or glove body) depth, so anything whose depth
+// falls between a model's parts is where the merged and authored frames could differ.
+const pairEulers={vertical:[0,0,90],diagonalA:[0,0,45],diagonalB:[0,0,135],flat:[0,0,0],tilted:[35,-20,55],toward30:[0,-30,10],toward60:[0,-60,15],toward75:[0,-75,-20],away60:[0,60,15]};
+const templates=Object.fromEntries(/** @type {const} */(["left_wrist","right_wrist"]).flatMap((role)=>/** @type {const} */(["flow","boxing"]).flatMap((mode)=>Object.entries(pairEulers).map(([name,[x,y,z]])=>
+  [`${mode}-${role}-${name}`,createResolvedEquipmentPose({role,mode,anchor:{x:1.5,y:1,z:.45},scale:2,orientation:equipmentEulerDegreesToQuaternion({x,y,z}),geometryIdentity:mode==="flow"?saberCapsuleGeometry.identity:gloveObbGeometry.identity,configIdentity})]))));
 const colors=[{left:"#2693FF",right:"#FF4B4B"},{left:"#35D07F",right:"#B45CFF"}];
 
 const root=process.cwd();
 const server=createServer(async(request,response)=>{try{const relative=new URL(request.url??"/","http://127.0.0.1").pathname.slice(1),branding=relative.startsWith("branding/"),base=branding?resolve(root,"../aerobeat-branding/icons/web-gameplay"):root,file=resolve(base,branding?relative.slice(9):relative);if(!file.startsWith(`${base}/`))throw Error("outside root");const bytes=await readFile(file);response.writeHead(200,{"content-type":({".js":"text/javascript",".glb":"model/gltf-binary",".html":"text/html",".json":"application/json",".svg":"image/svg+xml"})[extname(file)]??"application/octet-stream","cache-control":"no-store"}).end(bytes);}catch{response.writeHead(404).end();}});
 await new Promise((done)=>server.listen(0,"127.0.0.1",()=>done(undefined)));const address=server.address();if(!address||typeof address==="string")throw Error("testbed listen failed");
 const browser=await chromium.launch({headless:true});
+const failedPairs=[];
 try{
   for(const query of ["","?shadows=1"]){
     const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1}),errors=[];
@@ -27,7 +33,7 @@ try{
     page.on("console",(message)=>{if(message.type()==="error"&&!message.location().url.endsWith("/favicon.ico"))errors.push(`${message.text()} ${message.location().url}`);});
     await page.goto(`http://127.0.0.1:${address.port}/.testbed/demo/index.html${query}`,{waitUntil:"networkidle"});
     await page.waitForFunction(()=>Reflect.get(globalThis,"__AERO_RENDERER_TEST__")?.renderers[0].describe().gameplayAssets.state==="ready");
-    const result=await page.evaluate(({cases,colors})=>{
+    const result=await page.evaluate(({cases,colors,templates})=>{
       const renderer=Reflect.get(globalThis,"__AERO_RENDERER_TEST__").renderers[0],canvas=/** @type {HTMLCanvasElement} */(document.querySelector("#primary canvas"));
       renderer.resize({widthCssPx:1280,heightCssPx:720,devicePixelRatio:1});renderer.setEnvironmentVisible(false);
       const gl=renderer.app.graphicsDevice.gl;let draws=0,lateLinks=0;
@@ -68,10 +74,76 @@ try{
         for(let i=0;i<4;i++)stage([boxing],now+=200);
         swaps.push({role,before,during,after:state(gear("boxing",role))});
       }
-      return{rows,swaps,lateLinks};
-    },{cases,colors});
+      // Two hands. Runs after the swaps have finished, on a song time of its own that never changes.
+      renderer.setGameplayTheme({noteColors:colors[0],playfieldColor:"#2693FF"});
+      const roles=["left_wrist","right_wrist"],other=(role)=>role===roles[0]?roles[1]:roles[0];
+      let presentation="flow";
+      const frame=(poses,targets=[])=>renderer.renderGameplayFrameWithCursorsAndEquipment({presentation,nowMs:30000,timingWindowBeforeMs:180,timingWindowAfterMs:180,overlay:"none",targets},[],null,poses,null);
+      // A template pose with its anchor given in world (presentation) space.
+      const placed=(mode,role,euler,point)=>({...templates[`${mode}-${role}-${euler}`],anchor:{x:point.x+1.5,y:point.y,z:point.z}});
+      // The pose's local +X in world space.
+      const axis=({orientation:{x,y,z,w}})=>({x:1-2*(y*y+z*z),y:2*(x*y+w*z),z:2*(x*z-w*y)});
+      // The point at depth z that the camera sees in front of or behind `target`.
+      const onRay=(target,z)=>{const eye=renderer.cameraEntity.getPosition(),t=(z-eye.z)/(target.z-eye.z);return{x:eye.x+(target.x-eye.x)*t,y:eye.y+(target.y-eye.y)*t,z};};
+      // Anchor that puts the point `along` metres down the saber at `point`.
+      const reaching=(role,euler,point,along)=>{const v=axis(templates[`flow-${role}-${euler}`]);return placed("flow",role,euler,{x:point.x-v.x*along,y:point.y-v.y*along,z:point.z-v.z*along});};
+      const centre=(mode,role,part)=>gear(mode,role).records.find((record)=>record.name===part).meshInstance.aabb.center.clone();
+      const glowCentre=(role)=>renderer.equipmentPools.get(`equipment/flow-saber-v1:${role}`).find((entity)=>entity.name===`equipment-${role}-glow`).render.meshInstances[0].aabb.center.clone();
+      const depth=(point)=>renderer.cameraEntity.getPosition().z-point.z;
+      const compare=(a,b)=>{let count=0,largest=0,left=Infinity,top=Infinity,right=-1,bottom=-1;for(let i=0;i<a.length;i+=4){let d=0;for(let c=0;c<4;c++)d=Math.max(d,Math.abs(a[i+c]-b[i+c]));if(!d)continue;count++;largest=Math.max(largest,d);const x=(i/4)%copy.width,y=Math.floor(i/4/copy.width);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}return{differing:count,largest,box:count?[left,top,right,bottom]:null};};
+      const shared=(a,b,empty)=>{let count=0;const changed=(p,i)=>p[i]!==empty[i]||p[i+1]!==empty[i+1]||p[i+2]!==empty[i+2];for(let i=0;i<empty.length;i+=4)if(changed(a,i)&&changed(b,i))count++;return count;};
+      const pairs=[];
+      // Stage both hands (and any note), then compare the merged frame with the same frame drawn from authored parts.
+      const pair=(name,first,second,targets=[],extra={})=>{
+        const shown=()=>{renderer.manualTick();return sample();};
+        presentation=first.mode==="boxing"?"boxing_collider":"flow";
+        frame([]);const empty=shown();
+        frame([first]);const alone=shown();
+        frame(second?[second]:[],second?[]:targets);const beside=shown();
+        frame(second?[first,second]:[first],targets);
+        const held=(second?[first,second]:[first]).map((pose)=>gear(pose.mode,pose.role));
+        const merged=held.every((g)=>state(g).merged&&state(g).parts===0),mergedPixels=shown();
+        for(const {single,records} of held){single.meshInstance.visible=false;for(const record of records)record.meshInstance.visible=true;}
+        const partPixels=shown();
+        for(const {single,records} of held){single.meshInstance.visible=true;for(const record of records)record.meshInstance.visible=false;}
+        pairs.push({name,merged,overlap:shared(alone,beside,empty),...compare(mergedPixels,partPixels),...extra});
+      };
+      for(const front of roles){
+        const back=other(front),side=front.split("_")[0];
+        // Crossed in an X, at three depths.
+        for(const dz of [-.12,0,.12])pair(`sabers-x-${side}-dz${dz}`,placed("flow",front,"diagonalA",{x:-.6,y:.5,z:dz}),placed("flow",back,"diagonalB",{x:.6,y:.5,z:0}));
+        // One saber points towards (or away from) the camera; the other's blade and glow cross its hilt on screen,
+        // behind the whole saber, between its hilt and blade in depth, or in front of it.
+        for(const angle of ["toward30","toward60","toward75","away60"]){
+          const under=placed("flow",back,angle,{x:-.2,y:.85,z:0});
+          frame([under]);const hilt=centre("flow",back,"mat/saber_hilt"),blade=centre("flow",back,"mat/saber_blade");
+          for(const [where,z] of [["behind",Math.min(hilt.z,blade.z)-.15],["between",(hilt.z+blade.z)/2],["front",Math.max(hilt.z,blade.z)+.15]]){
+            const over=reaching(front,"vertical",onRay(hilt,z),.96);
+            frame([over]);const glow=depth(glowCentre(front));
+            pair(`sabers-${angle}-${side}Glow-${where}`,over,under,[],{between:(glow-depth(hilt))*(glow-depth(blade))<0,expectBetween:where==="between"});
+          }
+        }
+        for(const euler of ["flat","tilted"])for(const dz of [-.15,-.04,0,.04,.15])pair(`gloves-${euler}-${side}-dz${dz}`,placed("boxing",front,euler,{x:-.04,y:1,z:dz}),placed("boxing",back,euler,{x:.04,y:1,z:0}));
+        // One saber across a visible note.
+        const targets=[{id:"a",kind:"flow",hand:side,family:"flow",cell:front===roles[0]?5:6,cells:[],lane:null,beatCenterMs:30000,direction:"up"}];
+        presentation="flow";
+        frame([],targets);
+        const notes=[...renderer.assetPools.values()].flat().filter((entity)=>entity.enabled&&renderer.singleDrawNotes.has(entity));
+        if(!notes.length){pairs.push({name:`note-${side}`,merged:false,overlap:0,differing:0});continue;}
+        const note=renderer.assetMaterials.get(notes[0])[0].meshInstance.aabb.center.clone();
+        for(const [where,dz] of [["behindSaber",.15],["inFrontOfSaber",-.15]])pair(`note-${side}-${where}`,reaching(front,"vertical",onRay(note,note.z+dz),.96),null,targets);
+        pair(`note-${side}-hiltBehindBladeInFront`,reaching(front,"toward60",onRay(note,note.z-.3),.18),null,targets);
+      }
+      return{rows,pairs,swaps,lateLinks};
+    },{cases,colors,templates});
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({query,...result}));
+    const {pairs,...single}=result;
+    console.log(JSON.stringify({query,...single}));
+    for(const row of pairs){
+      console.log(`${query}${row.name}: differing=${row.differing} largestChannel=${row.largest} box=${JSON.stringify(row.box)} overlap=${row.overlap}`);
+      // Asserted after both runs, so one failing case does not hide the others.
+      if(row.differing||!row.merged||!(row.overlap>20)||row.expectBetween&&!row.between)failedPairs.push({name:`${query}${row.name}`,...row});
+    }
     assert.equal(result.lateLinks,0,"equipment frames must not link single-draw programs after prewarm");
     for(const row of result.rows){
       assert.ok(!row.missing,`${row.name}: no merged draw was built`);
@@ -89,5 +161,6 @@ try{
     }
     await page.close();
   }
+  assert.deepEqual(failedPairs,[],"two-hand cases: merged and authored parts must match, and each case must overlap as described");
   console.log("Single-draw equipment pixel and draw-count evidence passed.");
 }finally{await browser.close();server.close();}

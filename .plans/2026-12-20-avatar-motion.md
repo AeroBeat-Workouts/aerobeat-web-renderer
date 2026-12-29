@@ -4,7 +4,11 @@
 
 The four-view selector is pushed in `277e7e3`. Chip built the private Avatar preview `BRVhbegD` at 1:01 AM ET using staged game assets under a 3 GB cap (peak load 1.35). This checks compilation, not appearance or hosted playback.
 
-Next: use Chip slot 2 from 3:30 to 4:10 AM ET for F01 and B01 only. Check both bodies from front, behind, side and three-quarter. Inspect framing, note approach and contact, return to guard and the label “dodges/ducks not built yet”. Return the slot by 4:10 AM ET. Keep captures private. No publication by 1916 until bb75 explicitly clears it; fresh review and hosted verification remain required.
+Dec 29, 3:05 AM ET: the Coordinator moved private capture earlier. First review of BRVhbegD found side notes edge-on, rear targets obscured and the jab approach clipped. In the private capture helper, face the artwork toward the camera around its contact point, show rear targets translucently and widen the side and three-quarter jab framing. Use the actor’s mode in the render tick. Mouse now enters Home directly.
+
+Fresh independent review passed all 16 DnQV_8Gr sample sheets (Pico scratch `.review/avatar-6mp/angles29-1798531422`). F01 and B01, both bodies, front, behind, side and three-quarter. Arrows readable at 208/232, circles at 45, guard restored by 59. Green captions mark contact. All show “dodges/ducks not built yet”. Slot 2 returned at 3:05 AM ET.
+
+Hold here: these are private stills only. Full gallery, continuous playback, selector and installed checks remain open. No batch or publication until bb75 clears it. Only 1916 republishes.
 
 ## Dec 28 — motion checklist (6mp, owner 4e22)
 

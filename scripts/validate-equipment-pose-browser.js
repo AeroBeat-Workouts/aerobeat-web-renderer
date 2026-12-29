@@ -32,14 +32,14 @@ try{
       for(const assetMode of["glb","fallback"]){loader.describe=assetMode==="glb"?originalDescribe:()=>({state:"fallback"});renderer.renderGameplayFrameWithCursorsAndEquipment(frame,[],null,[],null);const baseline=sample();
         for(const {name,pose} of poseCases){
           renderer.renderGameplayFrameWithCursorsAndEquipment(frame,[],null,[pose],null);const entries=renderer.equipmentPools.get("equipment/flow-saber-v1:left_wrist"),root=entries[0],model=entries.find((entity)=>entity.name==="equipment-left_wrist-model"),coreEntity=assetMode==="glb"?model:entries.find((entity)=>entity.name==="equipment-left_wrist-core"),glow=entries.find((entity)=>entity.name==="equipment-left_wrist-glow");
-          for(const entity of entries.slice(1))entity.enabled=false;if(assetMode==="glb"){for(const record of renderer.assetMaterials.get(model)??[])record.meshInstance.visible=record.name==="mat/saber_blade";}coreEntity.enabled=true;renderer.manualTick();const corePixels=sample(),core=mask(corePixels,baseline);
+          for(const entity of entries.slice(1))entity.enabled=false;const merged=model?.findByName("equipment-single-draw");if(merged)merged.enabled=false;if(assetMode==="glb"){for(const record of renderer.assetMaterials.get(model)??[])record.meshInstance.visible=record.name==="mat/saber_blade";}coreEntity.enabled=true;renderer.manualTick();const corePixels=sample(),core=mask(corePixels,baseline);
           coreEntity.enabled=false;glow.enabled=true;renderer.manualTick();const haloPixels=sample(),halo=mask(haloPixels,baseline),oracle=haloOracle(baseline,haloPixels,core);
           coreEntity.enabled=true;renderer.manualTick();const combined=sample(),combinedMask=mask(combined,baseline),rootScale=root.getLocalScale(),rootRotation=root.getLocalRotation(),coreEnergy=core.reduce((sum,index)=>sum+signal(corePixels,baseline,index*4),0),combinedCoreEnergy=core.reduce((sum,index)=>sum+signal(combined,baseline,index*4),0);
           rows.push({background:background.name,assetMode,rotation:name,rootScale:[rootScale.x,rootScale.y,rootScale.z],rootRotation:[rootRotation.x,rootRotation.y,rootRotation.z,rootRotation.w],shared:coreEntity.parent===root&&glow.parent===root,core:metrics(core),glow:metrics(halo),combined:metrics(combinedMask),coreEnergy,combinedCoreEnergy,overlap:overlap(core,halo),oracle,poolCount:entries.length});
           if(!negativeControl&&background.name==="dark"&&assetMode==="glb"&&name==="z90"){
             const softMaterial=renderer.entityMaterials.get(glow),solid=renderer.makeMaterial();solid.diffuse.set(.149,.576,1);solid.emissive.set(.149,.576,1);solid.opacity=1;solid.blendType=1;solid.depthTest=true;solid.depthWrite=false;solid.cull=0;solid.update();for(const component of glow.findComponents("render"))for(const meshInstance of component.meshInstances)meshInstance.material=solid;coreEntity.enabled=false;renderer.manualTick();const solidPixels=sample();negativeControl=haloOracle(baseline,solidPixels,core);for(const component of glow.findComponents("render"))for(const meshInstance of component.meshInstances)meshInstance.material=softMaterial;
           }
-          for(const entity of entries.slice(1))entity.enabled=false;
+          for(const entity of entries.slice(1))entity.enabled=false;if(merged)merged.enabled=true;
         }
       }
     }

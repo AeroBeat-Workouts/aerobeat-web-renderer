@@ -73,13 +73,15 @@ try{
     const saberEntries=renderer.equipmentPools.get("equipment/flow-saber-v1:left_wrist")??[],solidModel=saberEntries.find((candidate)=>candidate.name==="equipment-left_wrist-model");
     if(!solidModel?.enabled)throw new Error("No authored solid Flow saber GLB in browser scene");
     const solidRecords=renderer.assetMaterials.get(solidModel)??[];
+    // Blade-only captures need the authored parts, not the merged model draw.
+    const mergedDraw=(model,on)=>{const merged=model.findByName("equipment-single-draw");if(merged)merged.enabled=on;};mergedDraw(solidModel,false);
     for(const record of solidRecords)record.meshInstance.visible=record.name==="mat/saber_blade";
     for(const entry of saberEntries)if(entry.name.includes("glow"))entry.enabled=false;
     renderer.manualTick();
     const solidImage=pixels(),solidPoints=silhouette(solidImage,base).filter((point)=>point.y<205);
     const solidBlade={count:solidPoints.length,box:{minX:Math.min(...solidPoints.map((point)=>point.x)),maxX:Math.max(...solidPoints.map((point)=>point.x)),minY:Math.min(...solidPoints.map((point)=>point.y)),maxY:Math.max(...solidPoints.map((point)=>point.y))}};
     snapshots.solidBlade=canvas.toDataURL("image/png");
-    for(const record of solidRecords)record.meshInstance.visible=true;
+    for(const record of solidRecords)record.meshInstance.visible=true;mergedDraw(solidModel,true);
     // Same-frame blade-only, outline-only, and combined captures share a camera, pose root,
     // and active named collider; do not compare independent staging/pool histories.
     const sameFrame=renderer.renderGameplayFrameWithCursorsAndEquipment({...frame,equipmentColliderPoses:[up]},[],null,[up],null).model;
@@ -99,7 +101,7 @@ try{
       const index=bladeDraw.indexed?bladeIndices[i]:i;
       const offset=index*bladeBuffer.format.size+bladeElement.offset;const local=new (liveBlade.getPosition().constructor)(bladeView.getFloat32(offset,true),bladeView.getFloat32(offset+4,true),bladeView.getFloat32(offset+8,true));const point=glbWorld.transformPoint(local);bladeVertices.push({x:point.x,y:point.y,z:point.z});}
     bladeBuffer.unlock();
-    const glbAll=(renderer.assetMaterials.get(liveBlade)??[]);for(const record of glbAll)record.meshInstance.visible=record===bladeRecord;
+    mergedDraw(liveBlade,false);const glbAll=(renderer.assetMaterials.get(liveBlade)??[]);for(const record of glbAll)record.meshInstance.visible=record===bladeRecord;
     for(const entry of renderer.equipmentPools.get("equipment/flow-saber-v1:left_wrist")??[])if(entry.name.includes("glow"))entry.enabled=false;
     const sameCamera=renderer.cameraEntity.camera,vec=(p)=>new (liveBlade.getPosition().constructor)(p.x,p.y,p.z),screen=(p)=>{const value=sameCamera.worldToScreen(vec(p));return{x:value.x,y:value.y};};
     const bounds=(points)=>({count:points.length,minX:Math.min(...points.map((p)=>p.x)),maxX:Math.max(...points.map((p)=>p.x)),minY:Math.min(...points.map((p)=>p.y)),maxY:Math.max(...points.map((p)=>p.y))});
@@ -113,6 +115,7 @@ try{
     // Test-style equipment preview: compare Show on/off on the SAME authored
     // GLB frame, not a collider-only scene or a comparison across pose histories.
     const previewCases=[];
+    mergedDraw(liveBlade,true);
     for(const [name,pose] of [["left-up",up],["left-diagonal",diagonal],["right-diagonal",right]]){
       for(const record of glbAll)record.meshInstance.visible=true;
       renderer.renderGameplayFrameWithCursorsAndEquipment({...frame,colliderSettings:{...settings,colliderVisible:false},equipmentColliderPoses:[pose]},[],null,[pose],null);

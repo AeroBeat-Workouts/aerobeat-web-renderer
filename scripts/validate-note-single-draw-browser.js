@@ -44,7 +44,7 @@ try{
       };
       const rows=[];
       for(const [scene,targets] of Object.entries(scenes))for(const faded of [false,true]){
-        const frame={presentation:"flow",nowMs:1000,timingWindowBeforeMs:180,timingWindowAfterMs:180,overlay:"none",targets:faded?targets.map((t)=>({...t,judgement:"hit",tier:"great",feedbackProgress:.06})):targets};
+        const frame={presentation:scene==="guard"?"boxing_spatial_grid":"flow",nowMs:1000,timingWindowBeforeMs:180,timingWindowAfterMs:180,overlay:"none",targets:faded?targets.map((t)=>({...t,judgement:"hit",tier:"great",feedbackProgress:.06})):targets};
         renderer.renderGameplayFrame(frame);renderer.renderGameplayFrame(frame);
         draws=0;renderer.manualTick();const frameDraws=draws,pixels=sample();draws=0;
         const notes=[...renderer.assetPools.values()].flat().filter((entity)=>entity.enabled&&renderer.singleDrawNotes?.has(entity)).map((entity)=>({entity,held:renderer.singleDrawNotes.get(entity),records:renderer.assetMaterials.get(entity)}));

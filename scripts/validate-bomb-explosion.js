@@ -144,6 +144,13 @@ for(const [label,extra] of [["flat flow",{presentation:"flow"}],["VR flow rows",
   const built=builds;
   assert.equal(early.sceneVisuals,early.sceneVisuals);assert.equal(builds,built,"built once per frame");
   assert.ok(Object.isFrozen(early)&&Object.keys(early).includes("sceneVisuals")&&JSON.stringify(early).includes('"sceneVisuals"'));
+  // A late read equals an immediate one for guard pairs, removals and feedback too.
+  const guard={id:"g",kind:"guard",family:"guard",hand:"both",cell:null,cells:[1,2],lane:null,beatCenterMs:1200};
+  const busy=buildGameplaySceneModel({presentation:"boxing_spatial_grid",nowMs:1200,targets:[guard,{...guard,id:"h",judgement:"hit",tier:"great",feedbackProgress:.06}]});
+  renderer.updateSceneObjects(busy.objects,busy.guidance);const immediate=renderer.describe().sceneVisuals;
+  renderer.updateSceneObjects(busy.objects,busy.guidance);const late=renderer.describe();renderer.clearSceneObjects();
+  assert.ok(immediate.guardPairs.length&&immediate.removals.length&&immediate.feedback.length,"fixture covers each list");
+  assert.deepEqual(late.sceneVisuals,immediate);
   renderer.destroyBombExplosionPool();renderer.destroyHazardGlow();
   assert.equal(renderer.bombExplosionPool.length,0);
   renderer.app=null;app.root.destroy();

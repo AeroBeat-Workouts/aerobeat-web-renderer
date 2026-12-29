@@ -2,6 +2,8 @@
 
 ## Dec 29 — revised Flow cuts (aerobeat-web-renderer-6mp, owner 4e22)
 
+3:31 PM ET: Hosted revision ea69ee35f. Publisher verified playback of eight inline clips in phone emulation and matched four new silent Flow MP4s and eight sheets to staging. I matched the public HTML hash 7bbb035c11e967ecfb557e7202f5d9b5d0f0a00b5924c7e6a66c2c33df476b03, all four new Flow paths (9tero), unchanged Boxing paths (6ahfz) and the missing-moves label. This covers the opener pair, not all 82 motions or physical-device review.
+
 3:22 PM ET: Independent QA GO. The reviewer decoded all four revised clips and the original rear view, compared 16 frames per clip and checked all eight sheets. The right hand cuts through frames 28 and 52 and follows through while the opposite hand stays close. The second side arrow enters partly cropped at frame 38 but is fully visible by 45. Sent 1916 the four Flow clips and eight sheets for Flow-only replacement. Hosted playback pending.
 
 3:18 PM ET: Guest → Settings → Avatar on private build CKtPSEtd captured both bodies and all four views. The first build check correctly rejected the feature branch’s older outfit loader. Kept the pinned host capture adapter and added only the Flow import and call from 179af3469. All four paired 616×446 silent VP8 clips played through four seconds in Chromium. Eight still sheets and logs are in `.review/avatar-6mp/flow29-revised` on Pico, run 1798575459. Fresh QA 235580a5-96d1-4c7c-8e74-ed2a0aba3fb5 verified running: compare both swings and off-hand stability with the original rear view and inspect all angles before handoff. No Boxing changes or hosted replacement yet.

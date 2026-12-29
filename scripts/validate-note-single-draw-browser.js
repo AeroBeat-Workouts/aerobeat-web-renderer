@@ -37,6 +37,8 @@ try{
         arrow:[note("a",5,1350,"right"),note("b",2,1600,"up")],
         circle:[note("c",6,1350,null),note("d",1,1600,null)],
         laneChange:[note("e",5,1350,"right",{laneChangeFinal:{turn:"right"}}),note("f",2,1700,"left",{laneChangeFinal:{turn:"left"}})],
+        // Guard icons: two per guard, green fill (aerobeat-web-assembly-cg4q6).
+        guard:[[1,2,1350],[5,6,1600]].map(([a,b,beat],i)=>({id:`g${i}`,kind:"guard",family:"guard",hand:"both",cell:null,cells:[a,b],lane:null,beatCenterMs:beat})),
         // 13 notes, overlapping in depth.
         dense:Array.from({length:13},(_,i)=>note(`n${i}`,i%12,1150+i*90,i%3===0?null:["up","down","left","right"][i%4]))
       };

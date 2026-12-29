@@ -1,13 +1,13 @@
 // @ts-check
-// One opaque draw per note (aerobeat-web-assembly-t4ia3). The pinned note GLBs hold charcoal, white and tintable fill as
+// One opaque draw per note (aerobeat-web-assembly-t4ia3). The pinned note and guard GLBs hold charcoal, white and tintable fill as
 // three index lists over one vertex buffer. A fully opaque note draws one merged mesh, indices in that same order, whose
 // per-vertex part id picks the diffuse, emissive and gloss each part's own material would have used. A faded note keeps
 // the three authored parts, so blending order is unchanged.
 
 import * as pc from "playcanvas";
 
-export const singleDrawNoteAssets=new Set(["directional-arrow/rounded-outline-v1","lane-change-arrow/double-chevron-v1","lane-change-orb/outlined-orb-v1","any-note/outlined-circle-v1"]);
-const partIds=new Map([["mat/charcoal",0],["mat/white",1],["mat/tint_base",2]]);
+export const singleDrawNoteAssets=new Set(["directional-arrow/rounded-outline-v1","lane-change-arrow/double-chevron-v1","lane-change-orb/outlined-orb-v1","any-note/outlined-circle-v1","guard/outlined-shield-v1"]);
+const partIds=new Map([["mat/charcoal",0],["mat/white",1],["mat/tint_base",2],["mat/green",2]]); // the guard's fill is named mat/green
 const sharedValues=Object.freeze(["emissiveIntensity","metalness","useMetalness","opacity","cull","blendType","depthWrite","depthTest","useLighting","twoSidedLighting"]);
 const maps=Object.freeze(["diffuseMap","emissiveMap","opacityMap","glossMap","metalnessMap","normalMap"]);
 
@@ -77,7 +77,7 @@ export function createSingleDrawNote(device,entity,records,meshCache,prepare){
   const components=/** @type {import("playcanvas").RenderComponent[]} */(entity.findComponents?.("render")??[]),component=components[0];
   if(!device||components.length!==1||records.length<2||component.meshInstances.length!==records.length)return null;
   const ids=records.map((record)=>partIds.get(record.name)??-1),fill=records[records.length-1];
-  if(fill.name!=="mat/tint_base"||ids.some((id,i)=>id<0||i>0&&id<=ids[i-1]))return null;
+  if(partIds.get(fill.name)!==2||ids.some((id,i)=>id<0||i>0&&id<=ids[i-1]))return null;
   if(records.some((record)=>!(record.material instanceof pc.StandardMaterial)||maps.some((name)=>record.material[name])||sharedValues.some((name)=>record.material[name]!==fill.material[name])))return null;
   const source=records[0].meshInstance.mesh;
   let mesh=meshCache.get(source);

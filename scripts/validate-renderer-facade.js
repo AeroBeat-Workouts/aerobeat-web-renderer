@@ -1,12 +1,14 @@
 // @ts-check
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as pc from "playcanvas";
 import { defaultGameplayCameraPose } from "../src/gameplay-camera-pose.js";
 import {
   aeroPlayCanvasRendererServiceId,buildGameplaySceneModel,compactRendererVisualProfile,createAeroPlayCanvasRenderer,CURSOR_LOST_DIM_ALPHA,defaultRendererTuning,equipmentPoseContractsCommit,gameplayIconIds,
   gameplayWorldGrid,normalizeBrandingIconManifest,normalizeIconAtlasData,rasterizeBrandingIconAtlas,timestampToWorldZ,worldPositionForCell,colorTokenToRgba
 } from "../src/index.js";
+import { createSingleDrawNote, singleDrawNoteAssets, syncSingleDrawNote } from "../src/note-single-draw.js";
 
 assert.equal(aeroPlayCanvasRendererServiceId,"aero.renderer.playcanvas");
 assert.equal(equipmentPoseContractsCommit,"9544415ee5e42deaa4de99967c961d158d6720d7","renderer cylinder and pose semantics must remain pinned to the shared contracts owner commit");
@@ -19,6 +21,33 @@ for(const [supportedFrameRates,expected] of [[[72,90,120],[90]],[[90],[90]],[[72
   assert.deepEqual(requests,expected,`XR target for ${supportedFrameRates}`);
   renderer.applyXrPerformance(false);
   assert.deepEqual(requests,expected,"XR exit must not request a frame rate");
+}
+// cg4q6: the approved guard GLB (charcoal, white, green fill) merges to one opaque draw and falls back to its parts.
+{
+  const device=new pc.NullGraphicsDevice({width:8,height:8});
+  const bytes=readFileSync(new URL("../assets/gameplay/0.0.13/guard/outlined-shield-v1.glb",import.meta.url));
+  const jsonLength=bytes.readUInt32LE(12),gltf=JSON.parse(bytes.subarray(20,20+jsonLength).toString()),bin=bytes.subarray(28+jsonLength);
+  const read=(index,Type,size)=>{const accessor=gltf.accessors[index],view=gltf.bufferViews[accessor.bufferView],start=(view.byteOffset??0)+(accessor.byteOffset??0);return new Type(Uint8Array.from(bin.subarray(start,start+accessor.count*size*Type.BYTES_PER_ELEMENT)).buffer);};
+  const primitives=gltf.meshes[0].primitives,whole=new pc.Mesh(device);
+  assert.ok(primitives.every((primitive)=>Object.keys(primitive.attributes).sort().join()==="NORMAL,POSITION"&&primitive.attributes.POSITION===primitives[0].attributes.POSITION),"guard parts share one position/normal buffer");
+  whole.setPositions(read(primitives[0].attributes.POSITION,Float32Array,3));whole.setNormals(read(primitives[0].attributes.NORMAL,Float32Array,3));whole.update();
+  const node=new pc.GraphNode(),records=primitives.map((primitive)=>{
+    const mesh=new pc.Mesh(device),indices=read(primitive.indices,Uint16Array,1),indexBuffer=new pc.IndexBuffer(device,pc.INDEXFORMAT_UINT16,indices.length,pc.BUFFER_STATIC,indices.slice().buffer);
+    mesh.vertexBuffer=whole.vertexBuffer;mesh.indexBuffer[0]=indexBuffer;mesh.primitive[0]={type:pc.PRIMITIVE_TRIANGLES,base:0,count:indices.length,indexed:true};
+    const material=new pc.StandardMaterial(),name=gltf.materials[primitive.material].name;material.update();
+    return{name,material,sourceMaterial:material,meshInstance:new pc.MeshInstance(mesh,material,node)};
+  });
+  assert.deepEqual(records.map((record)=>record.name),["mat/charcoal","mat/white","mat/green"]);
+  const component={meshInstances:records.map((record)=>record.meshInstance)},entity=/** @type {any} */({findComponents:()=>[component]});
+  assert.ok(singleDrawNoteAssets.has("guard/outlined-shield-v1"));
+  const note=createSingleDrawNote(device,entity,records,new Map(),(material)=>material);
+  assert.ok(note,"guard qualifies for the single draw");
+  assert.equal(note.meshInstance.mesh.primitive[0].count,primitives.reduce((sum,primitive)=>sum+gltf.accessors[primitive.indices].count,0));
+  const shown=()=>[note.meshInstance.visible,...records.map((record)=>record.meshInstance.visible)];
+  assert.deepEqual(shown(),[true,false,false,false],"opaque guard draws once");
+  for(const record of records){record.material.blendType=pc.BLEND_NORMAL;record.material.depthWrite=false;record.material.opacity=.4;}
+  syncSingleDrawNote(note,records);
+  assert.deepEqual(shown(),[false,true,true,true],"a fading or removed guard draws its authored parts");
 }
 const motionFrame=Object.freeze({presentation:"flow",nowMs:0,targets:[]});
 const approximate=(actual,expected,message,tolerance=1e-9)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${message}: ${actual} != ${expected}`);

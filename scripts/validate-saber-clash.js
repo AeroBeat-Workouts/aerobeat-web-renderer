@@ -147,6 +147,10 @@ const flow=(role,anchor,euler,scale=1)=>({role,mode:"flow",anchor,scale,orientat
       assert.equal(updated.filter((entry)=>entry===material()).length,1,"and still updated");
     }finally{pc.ShaderMaterial.prototype.update=update;}
   }
+  // cg4q6: the two hands' interleave decision from the facade's own pooled entities and camera.
+  camera.setPosition(0,1,5);stage([flow("left_wrist",{x:1.16,y:.66,z:0},{x:0,y:0,z:45}),flow("right_wrist",{x:1.84,y:.66,z:0},{x:0,y:0,z:135})]);assert.equal(renderer.equipmentHandsMayInterleave(),true,"sabers crossed at one depth may interleave");
+  stage([leftCross,flow("right_wrist",{x:2.6,y:1,z:0},{x:0,y:0,z:0})]);assert.equal(renderer.equipmentHandsMayInterleave(),false,"sabers apart stay merged");
+  stage([leftCross]);assert.equal(renderer.equipmentHandsMayInterleave(),false,"one hand stays merged");
   renderer.destroySaberClashEmitter();assert.equal(renderer.saberClashEmitter,null);assert.equal(renderer.saberClashActive(),false);
   renderer.xr=null;renderer.app=null;app.root.destroy();
 }

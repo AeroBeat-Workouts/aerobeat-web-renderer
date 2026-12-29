@@ -94,7 +94,7 @@ try{
       const shared=(a,b,empty)=>{let count=0;const changed=(p,i)=>p[i]!==empty[i]||p[i+1]!==empty[i+1]||p[i+2]!==empty[i+2];for(let i=0;i<empty.length;i+=4)if(changed(a,i)&&changed(b,i))count++;return count;};
       const pairs=[];
       // Stage both hands (and any note), then compare the merged frame with the same frame drawn from authored parts.
-      const pair=(name,first,second,targets=[],extra={})=>{
+      const pair=(name,first,second,targets=[],extra={},separate=false)=>{
         const shown=()=>{renderer.manualTick();return sample();};
         presentation=first.mode==="boxing"?"boxing_collider":"flow";
         frame([]);const empty=shown();
@@ -102,11 +102,12 @@ try{
         frame(second?[second]:[],second?[]:targets);const beside=shown();
         frame(second?[first,second]:[first],targets);
         const held=(second?[first,second]:[first]).map((pose)=>gear(pose.mode,pose.role));
-        const merged=held.every((g)=>state(g).merged&&state(g).parts===0),mergedPixels=shown();
+        const forms=held.map((g)=>state(g).merged&&state(g).parts===0?"merged":!state(g).merged&&state(g).parts===state(g).total?"split":"mixed");
+        const form=forms.every((f)=>f===forms[0])?forms[0]:"mixed",chosenPixels=shown(),was=held.map(({single})=>single.meshInstance.visible);
         for(const {single,records} of held){single.meshInstance.visible=false;for(const record of records)record.meshInstance.visible=true;}
         const partPixels=shown();
-        for(const {single,records} of held){single.meshInstance.visible=true;for(const record of records)record.meshInstance.visible=false;}
-        pairs.push({name,merged,overlap:shared(alone,beside,empty),...compare(mergedPixels,partPixels),...extra});
+        held.forEach(({single,records},i)=>{single.meshInstance.visible=was[i];for(const record of records)record.meshInstance.visible=!was[i];});
+        pairs.push({name,form,separate,overlap:shared(alone,beside,empty),...compare(chosenPixels,partPixels),...extra});
       };
       for(const front of roles){
         const back=other(front),side=front.split("_")[0];
@@ -124,12 +125,18 @@ try{
           }
         }
         for(const euler of ["flat","tilted"])for(const dz of [-.15,-.04,0,.04,.15])pair(`gloves-${euler}-${side}-dz${dz}`,placed("boxing",front,euler,{x:-.04,y:1,z:dz}),placed("boxing",back,euler,{x:.04,y:1,z:0}));
+        // Hands apart, and side by side at one depth, must keep the merged draws.
+        const sign=front===roles[0]?-1:1;
+        for(const mode of ["flow","boxing"])for(const [where,x,dz] of [["apart",.8,.2],["sideBySide",mode==="flow"?.3:.45,0]]){
+          const euler=mode==="flow"?"vertical":"flat";
+          pair(`${mode}-${where}-${side}`,placed(mode,front,euler,{x:sign*x,y:.8,z:dz}),placed(mode,back,euler,{x:-sign*x,y:.8,z:0}),[],{},true);
+        }
         // One saber across a visible note.
         const targets=[{id:"a",kind:"flow",hand:side,family:"flow",cell:front===roles[0]?5:6,cells:[],lane:null,beatCenterMs:30000,direction:"up"}];
         presentation="flow";
         frame([],targets);
         const notes=[...renderer.assetPools.values()].flat().filter((entity)=>entity.enabled&&renderer.singleDrawNotes.has(entity));
-        if(!notes.length){pairs.push({name:`note-${side}`,merged:false,overlap:0,differing:0});continue;}
+        if(!notes.length){pairs.push({name:`note-${side}`,form:"missing",overlap:0,differing:0});continue;}
         const note=renderer.assetMaterials.get(notes[0])[0].meshInstance.aabb.center.clone();
         for(const [where,dz] of [["behindSaber",.15],["inFrontOfSaber",-.15]])pair(`note-${side}-${where}`,reaching(front,"vertical",onRay(note,note.z+dz),.96),null,targets);
         pair(`note-${side}-hiltBehindBladeInFront`,reaching(front,"toward60",onRay(note,note.z-.3),.18),null,targets);
@@ -140,9 +147,11 @@ try{
     const {pairs,...single}=result;
     console.log(JSON.stringify({query,...single}));
     for(const row of pairs){
-      console.log(`${query}${row.name}: differing=${row.differing} largestChannel=${row.largest} box=${JSON.stringify(row.box)} overlap=${row.overlap}`);
+      console.log(`${query}${row.name}: ${row.form} differing=${row.differing} largestChannel=${row.largest} box=${JSON.stringify(row.box)} overlap=${row.overlap}`);
       // Asserted after both runs, so one failing case does not hide the others.
-      if(row.differing||!row.merged||!(row.overlap>20)||row.expectBetween&&!row.between)failedPairs.push({name:`${query}${row.name}`,...row});
+      // Separate hands stay merged and share no pixels; a lone saber (note cases) is always merged.
+      const wrong=row.separate?row.form!=="merged"||!query&&row.overlap!==0:!(row.overlap>20)||row.form!=="merged"&&row.form!=="split"||row.name.startsWith("note-")&&row.form!=="merged";
+      if(row.differing||wrong||row.expectBetween&&(!row.between||row.form!=="split"))failedPairs.push({name:`${query}${row.name}`,...row});
     }
     assert.equal(result.lateLinks,0,"equipment frames must not link single-draw programs after prewarm");
     for(const row of result.rows){

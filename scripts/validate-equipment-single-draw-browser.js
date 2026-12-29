@@ -19,6 +19,8 @@ for(const mode of /** @type {const} */(["flow","boxing"]))for(const role of /** 
 const pairEulers={vertical:[0,0,90],diagonalA:[0,0,45],diagonalB:[0,0,135],flat:[0,0,0],tilted:[35,-20,55],toward30:[0,-30,10],toward60:[0,-60,15],toward75:[0,-75,-20],away60:[0,60,15]};
 const templates=Object.fromEntries(/** @type {const} */(["left_wrist","right_wrist"]).flatMap((role)=>/** @type {const} */(["flow","boxing"]).flatMap((mode)=>Object.entries(pairEulers).map(([name,[x,y,z]])=>
   [`${mode}-${role}-${name}`,createResolvedEquipmentPose({role,mode,anchor:{x:1.5,y:1,z:.45},scale:2,orientation:equipmentEulerDegreesToQuaternion({x,y,z}),geometryIdentity:mode==="flow"?saberCapsuleGeometry.identity:gloveObbGeometry.identity,configIdentity})]))));
+// Slow in software rendering: AERO_SHADOWS=0|1 and AERO_FRONT=left_wrist|right_wrist each run a part. Unset runs everything.
+const only={queries:process.env.AERO_SHADOWS?[process.env.AERO_SHADOWS==="1"?"?shadows=1":""]:["","?shadows=1"],hands:process.env.AERO_FRONT?[process.env.AERO_FRONT]:["left_wrist","right_wrist"]};
 const colors=[{left:"#2693FF",right:"#FF4B4B"},{left:"#35D07F",right:"#B45CFF"}];
 
 const root=process.cwd();
@@ -27,13 +29,13 @@ await new Promise((done)=>server.listen(0,"127.0.0.1",()=>done(undefined)));cons
 const browser=await chromium.launch({headless:true});
 const failedPairs=[];
 try{
-  for(const query of ["","?shadows=1"]){
+  for(const query of only.queries){
     const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1}),errors=[];
     page.on("pageerror",(error)=>errors.push(error.message));
     page.on("console",(message)=>{if(message.type()==="error"&&!message.location().url.endsWith("/favicon.ico"))errors.push(`${message.text()} ${message.location().url}`);});
     await page.goto(`http://127.0.0.1:${address.port}/.testbed/demo/index.html${query}`,{waitUntil:"networkidle"});
     await page.waitForFunction(()=>Reflect.get(globalThis,"__AERO_RENDERER_TEST__")?.renderers[0].describe().gameplayAssets.state==="ready");
-    const result=await page.evaluate(({cases,colors,templates})=>{
+    const result=await page.evaluate(({cases,colors,templates,hands})=>{
       const renderer=Reflect.get(globalThis,"__AERO_RENDERER_TEST__").renderers[0],canvas=/** @type {HTMLCanvasElement} */(document.querySelector("#primary canvas"));
       renderer.resize({widthCssPx:1280,heightCssPx:720,devicePixelRatio:1});renderer.setEnvironmentVisible(false);
       const gl=renderer.app.graphicsDevice.gl;let draws=0,lateLinks=0;
@@ -120,7 +122,7 @@ try{
         held.forEach(({single,records},i)=>{single.meshInstance.visible=was[i];for(const record of records)record.meshInstance.visible=!was[i];});
         pairs.push({name,form,separate,overlap:shared(alone,beside,empty),...compare(chosenPixels,partPixels),...extra});
       };
-      for(const front of roles){
+      for(const front of roles.filter((role)=>hands.includes(role))){
         const back=other(front),side=front.split("_")[0];
         // Crossed in an X, at three depths.
         for(const dz of [-.12,0,.12])pair(`sabers-x-${side}-dz${dz}`,placed("flow",front,"diagonalA",{x:-.6,y:.5,z:dz}),placed("flow",back,"diagonalB",{x:.6,y:.5,z:0}));
@@ -175,7 +177,7 @@ try{
         pair(`note-${side}-hiltBehindBladeInFront`,reaching(front,"toward60",onRay(note,note.z-.3),.18),null,targets);
       }
       return{rows,pairs,swaps,lateLinks};
-    },{cases,colors,templates});
+    },{cases,colors,templates,hands:only.hands});
     assert.deepEqual(errors,[]);
     const {pairs,...single}=result;
     console.log(JSON.stringify({query,...single}));

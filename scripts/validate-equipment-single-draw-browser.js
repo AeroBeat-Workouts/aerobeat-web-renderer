@@ -92,6 +92,17 @@ try{
       const depth=(point)=>renderer.cameraEntity.getPosition().z-point.z;
       const compare=(a,b)=>{let count=0,largest=0,left=Infinity,top=Infinity,right=-1,bottom=-1;for(let i=0;i<a.length;i+=4){let d=0;for(let c=0;c<4;c++)d=Math.max(d,Math.abs(a[i+c]-b[i+c]));if(!d)continue;count++;largest=Math.max(largest,d);const x=(i/4)%copy.width,y=Math.floor(i/4/copy.width);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}return{differing:count,largest,box:count?[left,top,right,bottom]:null};};
       const shared=(a,b,empty)=>{let count=0;const changed=(p,i)=>p[i]!==empty[i]||p[i+1]!==empty[i+1]||p[i+2]!==empty[i+2];for(let i=0;i<empty.length;i+=4)if(changed(a,i)&&changed(b,i))count++;return count;};
+      // How far the staged hands are from each half of the split rule: the gap between their piece depth ranges, and
+      // the smallest gap between their projected boxes beyond the eye margin, in pixels. Positive means clear.
+      const thresholdDistance=()=>{
+        const {hands:[a,b],view}=renderer.equipmentInterleave,scale=360/Math.tan(renderer.cameraEntity.camera.fov*Math.PI/360);
+        const dot=(p,q)=>p.x*q.x+p.y*q.y+p.z*q.z;
+        const project=(box)=>box.corners.map((c)=>{const o={x:c.x-view.position.x,y:c.y-view.position.y,z:c.z-view.position.z},d=dot(o,view.forward);return{x:dot(o,view.right)/d,y:dot(o,view.up)/d,d};});
+        const gap=(p,q)=>{let best=-Infinity;for(const from of [p,q])for(let i=0;i<8;i++)for(const bit of [1,2,4]){if(i&bit)continue;const x=from[i].y-from[i|bit].y,y=from[i|bit].x-from[i].x,length=Math.hypot(x,y);if(length<1e-9)continue;const on=(point)=>(point.x*x+point.y*y)/length,u=p.map(on),v=q.map(on);best=Math.max(best,Math.min(...v)-Math.max(...u),Math.min(...u)-Math.max(...v));}return best;};
+        let screen=Infinity;
+        for(const first of a.boxes.slice(0,a.count))for(const second of b.boxes.slice(0,b.count)){const p=project(first),q=project(second),depths=[...p,...q].map((point)=>point.d);screen=Math.min(screen,gap(p,q)-view.eyeOffset*(1/Math.min(...depths)-1/Math.max(...depths)));}
+        return{depthGapMm:+(1000*Math.max(a.near-b.far,b.near-a.far)).toFixed(2),screenGapPx:+(screen*scale).toFixed(2)};
+      };
       const pairs=[];
       // Stage both hands (and any note), then compare the merged frame with the same frame drawn from authored parts.
       const pair=(name,first,second,targets=[],extra={},separate=false)=>{
@@ -131,6 +142,27 @@ try{
           const euler=mode==="flow"?"vertical":"flat";
           pair(`${mode}-${where}-${side}`,placed(mode,front,euler,{x:sign*x,y:.8,z:dz}),placed(mode,back,euler,{x:-sign*x,y:.8,z:0}),[],{},true);
         }
+        // Just outside the split threshold: the only merged rows where a wrong decision could show. Bisect from a split
+        // placement to a merged one, then stage 2 mm past the last split placement.
+        const decided=(poses)=>{presentation=poses[0].mode==="boxing"?"boxing_collider":"flow";frame(poses);return renderer.equipmentHandsMayInterleave();};
+        const justOutside=(name,kind,at)=>{
+          let split=0,merged=1.5;
+          if(!decided(at(split))||decided(at(merged))){pairs.push({name,form:"no-threshold",near:kind,overlap:0,differing:0});return;}
+          for(let i=0;i<20;i++){const middle=(split+merged)/2;if(decided(at(middle)))split=middle;else merged=middle;}
+          const [first,second]=at(merged+.002);
+          pair(name,first,second,[],{near:kind});
+          Object.assign(pairs[pairs.length-1],thresholdDistance());
+        };
+        // Depth: the hands cover each other on screen; the front one moves towards the camera along its view ray.
+        // z0 starts the front hand where the ranges overlap: an angled saber's pieces sit well in front of its anchor.
+        for(const [mode,a,b,z0] of /** @type {const} */([["flow","vertical","vertical",0],["flow","diagonalA","diagonalB",0],["flow","toward30","vertical",-.25],["flow","vertical","toward60",.4],["boxing","flat","flat",0],["boxing","tilted","tilted",0],["boxing","toward30","flat",0]])){
+          const base={x:0,y:mode==="flow"?.7:1,z:0},diagonal=a==="diagonalA";
+          const under=placed(mode,back,b,diagonal?{x:.6,y:.5,z:0}:base),start=diagonal?{x:-.6,y:.5,z:0}:{...base,z:z0};
+          justOutside(`${mode}-depthGap-${a}-${b}-${side}`,"depth",(d)=>[placed(mode,front,a,onRay(start,d)),under]);
+        }
+        // Screen: the depth ranges overlap; the hands move apart sideways, the front one dz nearer.
+        for(const [mode,euler,dz] of /** @type {const} */([["flow","vertical",0],["flow","diagonalA",0],["flow","toward30",.05],["flow","toward60",.05],["boxing","flat",.05],["boxing","tilted",.05],["boxing","toward30",.05]]))
+          justOutside(`${mode}-screenGap-${euler}-${side}`,"screen",(x)=>[placed(mode,front,euler,{x:sign*x,y:.8,z:dz}),placed(mode,back,euler,{x:-sign*x,y:.8,z:0})]);
         // One saber across a visible note.
         const targets=[{id:"a",kind:"flow",hand:side,family:"flow",cell:front===roles[0]?5:6,cells:[],lane:null,beatCenterMs:30000,direction:"up"}];
         presentation="flow";
@@ -147,11 +179,13 @@ try{
     const {pairs,...single}=result;
     console.log(JSON.stringify({query,...single}));
     for(const row of pairs){
-      console.log(`${query}${row.name}: ${row.form} differing=${row.differing} largestChannel=${row.largest} box=${JSON.stringify(row.box)} overlap=${row.overlap}`);
+      console.log(`${query}${row.name}: ${row.form} differing=${row.differing} largestChannel=${row.largest} box=${JSON.stringify(row.box)} overlap=${row.overlap}${row.near?` near=${row.near} depthGapMm=${row.depthGapMm} screenGapPx=${row.screenGapPx}`:""}`);
       // Asserted after both runs, so one failing case does not hide the others.
       // Separate hands stay merged and share no pixels; a lone saber (note cases) is always merged.
       const wrong=row.separate?row.form!=="merged"||!query&&row.overlap!==0:!(row.overlap>20)||row.form!=="merged"&&row.form!=="split"||row.name.startsWith("note-")&&row.form!=="merged";
-      if(row.differing||wrong||row.expectBetween&&(!row.between||row.form!=="split"))failedPairs.push({name:`${query}${row.name}`,...row});
+      // Near-threshold rows stay merged, clear on the named half of the rule only.
+      const wrongNear=row.form!=="merged"||(row.near==="depth"?!(row.depthGapMm>0&&row.screenGapPx<0&&row.overlap>20):!(row.screenGapPx>0&&row.depthGapMm<=0));
+      if(row.differing||(row.near?wrongNear:wrong)||row.expectBetween&&(!row.between||row.form!=="split"))failedPairs.push({name:`${query}${row.name}`,...row});
     }
     assert.equal(result.lateLinks,0,"equipment frames must not link single-draw programs after prewarm");
     for(const row of result.rows){

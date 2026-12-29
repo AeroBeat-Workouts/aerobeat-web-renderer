@@ -142,22 +142,23 @@ try{
           const euler=mode==="flow"?"vertical":"flat";
           pair(`${mode}-${where}-${side}`,placed(mode,front,euler,{x:sign*x,y:.8,z:dz}),placed(mode,back,euler,{x:-sign*x,y:.8,z:0}),[],{},true);
         }
-        // Just outside the split threshold: the only merged rows where a wrong decision could show. Bisect from a split
-        // placement to a merged one, then stage 2 mm past the last split placement.
+        // Just outside the split threshold: the only merged rows where a wrong decision could show. Scan for the last split
+        // placement, bisect to the merged one after it, then stage 2 mm past the last split placement.
         const decided=(poses)=>{presentation=poses[0].mode==="boxing"?"boxing_collider":"flow";frame(poses);return renderer.equipmentHandsMayInterleave();};
         const justOutside=(name,kind,at)=>{
-          let split=0,merged=1.5;
-          if(!decided(at(split))||decided(at(merged))){pairs.push({name,form:"no-threshold",near:kind,overlap:0,differing:0});return;}
+          let split=NaN;
+          for(let i=-60;i<=75;i++)if(decided(at(i/50)))split=i/50;
+          let merged=split+.02;
+          if(Number.isNaN(split)||decided(at(merged))){pairs.push({name,form:"no-threshold",near:kind,overlap:0,differing:0});return;}
           for(let i=0;i<20;i++){const middle=(split+merged)/2;if(decided(at(middle)))split=middle;else merged=middle;}
           const [first,second]=at(merged+.002);
           pair(name,first,second,[],{near:kind});
           Object.assign(pairs[pairs.length-1],thresholdDistance());
         };
         // Depth: the hands cover each other on screen; the front one moves towards the camera along its view ray.
-        // z0 starts the front hand where the ranges overlap: an angled saber's pieces sit well in front of its anchor.
-        for(const [mode,a,b,z0] of /** @type {const} */([["flow","vertical","vertical",0],["flow","diagonalA","diagonalB",0],["flow","toward30","vertical",-.25],["flow","vertical","toward60",.4],["boxing","flat","flat",0],["boxing","tilted","tilted",0],["boxing","toward30","flat",0]])){
+        for(const [mode,a,b] of /** @type {const} */([["flow","vertical","vertical"],["flow","diagonalA","diagonalB"],["flow","toward30","vertical"],["flow","vertical","toward60"],["boxing","flat","flat"],["boxing","tilted","tilted"],["boxing","toward30","flat"]])){
           const base={x:0,y:mode==="flow"?.7:1,z:0},diagonal=a==="diagonalA";
-          const under=placed(mode,back,b,diagonal?{x:.6,y:.5,z:0}:base),start=diagonal?{x:-.6,y:.5,z:0}:{...base,z:z0};
+          const under=placed(mode,back,b,diagonal?{x:.6,y:.5,z:0}:base),start=diagonal?{x:-.6,y:.5,z:0}:base;
           justOutside(`${mode}-depthGap-${a}-${b}-${side}`,"depth",(d)=>[placed(mode,front,a,onRay(start,d)),under]);
         }
         // Screen: the depth ranges overlap; the hands move apart sideways, the front one dz nearer.

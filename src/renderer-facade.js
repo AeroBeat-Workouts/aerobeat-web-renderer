@@ -137,6 +137,10 @@ function setScaleIfChanged(entity,x,y,z){const s=entity.localScale;if(!s||s.x!==
 const appliedRoll=new WeakMap();
 /** Z-only rotation; compares the live quaternion so lane posing or a warm-up in between is still overwritten. */
 function setRollIfChanged(entity,degrees){const q=entity.localRotation,last=appliedRoll.get(entity);if(q&&last&&last.degrees===degrees&&q.x===0&&q.y===0&&q.z===last.z&&q.w===last.w)return;entity.setLocalEulerAngles(0,0,degrees);if(!q)return;const next=entity.localRotation;if(last){last.degrees=degrees;last.z=next.z;last.w=next.w;}else appliedRoll.set(entity,{degrees,z:next.z,w:next.w});}
+/** @type {WeakMap<object,{degrees:number,y:number,w:number}>} */
+const appliedYaw=new WeakMap();
+/** Y-only rotation, compared with the live quaternion like setRollIfChanged. */
+function setYawIfChanged(entity,degrees){const q=entity.localRotation,last=appliedYaw.get(entity);if(last&&last.degrees===degrees&&q.x===0&&q.z===0&&q.y===last.y&&q.w===last.w)return;entity.setLocalEulerAngles(0,degrees,0);const next=entity.localRotation;appliedYaw.set(entity,{degrees,y:next.y,w:next.w});}
 const boxingCameraPresentations=Object.freeze(["boxing_collider","boxing_spatial_grid","boxing_lanes"]);
 /** @param {string|null} presentation */
 function gameplayCameraModeForPresentation(presentation){return boxingCameraPresentations.includes(presentation)?"boxing":presentation;}
@@ -445,7 +449,8 @@ export class AeroPlayCanvasRenderer {
     const pivot=lane?.pivot??{x:0,y:0,z:0},yaw=lane?.yawDegrees??0;
     if((lane!==undefined&&(!lane||!lane.pivot||typeof lane.yawDegrees!=='number'))||![pivot.x,pivot.y,pivot.z,yaw].every(Number.isFinite))throw new TypeError('Gameplay lane frame invalid');
     if(!this.app)return;const root=this.gameplayRoot,a=yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-    root.setLocalPosition(pivot.x-c*pivot.x-s*pivot.z,0,pivot.z+s*pivot.x-c*pivot.z);root.setLocalEulerAngles(0,yaw,0);root.setLocalScale(1,1,1);
+    // Every write dirties the whole lane subtree, so identical poses are not written again (aerobeat-web-assembly-cg4q6).
+    setPositionIfChanged(root,pivot.x-c*pivot.x-s*pivot.z,0,pivot.z+s*pivot.x-c*pivot.z);setYawIfChanged(root,yaw);setScaleIfChanged(root,1,1,1);
   }
   destroyGameplayLaneRoot(){this.gameplayLaneRoot?.destroy();this.gameplayLaneRoot=null;this.guidanceBatches=new Map();}
   attach(canvas,options=this.contextAttributes){

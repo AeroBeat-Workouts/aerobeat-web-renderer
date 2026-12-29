@@ -819,8 +819,13 @@ export class AeroPlayCanvasRenderer {
       if(previous&&this.ownedMaterials.delete(previous))previous.destroy();this.ownedMaterials.add(material);this.entityMaterials.set(glow,material);
     }
     glow.enabled=true;this.equipmentUsed?.add(glow);this.applyLocalCylinder(glow,0.48,0.60,saberModel.haloRadius);
-    const rgba=colorTokenToRgba(color,[1,1,1,1]),material=this.entityMaterials.get(glow);if(!material)return glow;
+    const material=this.entityMaterials.get(glow);if(!material)return glow;
+    // Rebuilding the material every frame costs frame time in VR; only a new colour or alpha needs it.
+    const applied=(this.haloInputs??=new WeakMap()).get(material);
+    if(applied?.color===color&&applied.alpha===alpha)return glow;
+    const rgba=colorTokenToRgba(color,[1,1,1,1]);
     material.setParameter("u_haloColor",new Float32Array([rgba[0],rgba[1],rgba[2]]));material.setParameter("u_haloGain",Math.min(1,Math.max(0,alpha))*.42);material.update();
+    this.haloInputs.set(material,{color,alpha});
     return glow;
   }
   /** 0.0.62 L-C (r2lb): acquire (or lazily create) a GLB-backed equipment entity for the flow saber.

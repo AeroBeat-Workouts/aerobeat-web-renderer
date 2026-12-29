@@ -22,6 +22,8 @@
     strong { user-select: all; }
     label { display: block; margin-top: .9rem; color: #b4c6df; }
     select { display: block; width: 100%; margin-top: .25rem; color: #fff; }
+    .camera { display: flex; align-items: center; gap: .75rem; margin-top: .5rem; }
+    #angle { width: auto; margin: 0; }
     p { margin: .75rem 0; }
     #error { color: #ffbaaa; }
     @media (min-width: 42rem) {
@@ -36,6 +38,14 @@
   <main hidden>
     <h1 id="title" aria-live="polite" aria-atomic="true"><span id="motion-id"></span> <span id="name"></span></h1>
     <video muted loop playsinline controls preload="none" aria-labelledby="title"></video>
+    <label class="camera">Camera
+      <select id="angle">
+        <option value="front">Front</option>
+        <option value="behind">Behind</option>
+        <option value="side">Side</option>
+        <option value="three-quarter">Three-quarter</option>
+      </select>
+    </label>
     <p id="error" role="alert"></p>
     <p>The green bar marks the strike to review.<br>To approve both bodies, reply <strong id="approval"></strong></p>
     <nav aria-label="Review motions">
@@ -80,15 +90,22 @@
         get('#position').textContent = `${i + 1} / ${motions.length}`;
         get('#motion-id').textContent = item.id;
         get('#name').textContent = item.name;
-        get('#still').href = `clips/${encodeURIComponent(item.id)}.png`;
         get('#approval').textContent = `Approve ${item.id}`;
+        loadView();
+      }
+
+      const angle = get('#angle');
+      function loadView() {
+        const base = `${angle.value}/clips/${encodeURIComponent(motions[index].id)}`;
+        get('#still').href = `${base}.png`;
         get('#error').textContent = '';
-        video.src = `clips/${encodeURIComponent(item.id)}.webm`;
+        video.src = `${base}.webm`;
         video.load();
         video.play().catch(error => {
-          if (index === i && error.name === 'NotAllowedError') get('#error').textContent = 'Tap Play to start the loop.';
+          if (video.getAttribute('src') === `${base}.webm` && error.name === 'NotAllowedError') get('#error').textContent = 'Tap Play to start the loop.';
         });
       }
+      angle.onchange = loadView;
 
       function navigate(i) {
         location.hash = encodeURIComponent(motions[i].id);

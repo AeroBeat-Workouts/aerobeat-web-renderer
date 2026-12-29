@@ -2,6 +2,8 @@
 
 ## Dec 29 — private capture only (aerobeat-web-renderer-6mp, owner 4e22)
 
+Dec 29, 11:20 AM ET: Coordinator approved eight private clips only. Chip DnQV_8Gr captured both bodies in all four views. Pico `.review/avatar-6mp/private-frames29-1798561090` has eight silent VP8 clips. Each decoded at 616×446, 30 fps, and played to the end in Chromium. F01: 120 frames, strikes at 28 and 52. B01: 30 frames, strike at 15. See private-capture29.log, encode-private29.log and playclips29.log. Fresh QA 7f28616f-fe3c-46ec-8d11-04bd69bc9263, verified running, inspected paired contacts and disclaimer in all eight and returned GO. Female side Flow second arrow briefly enters from outside the frame, fully visible before contact. Private sample sent for Coordinator review. No wider capture or publication. Tracker: gallery-private-clips.
+
 The four-view selector is pushed in `277e7e3`. Chip built the private Avatar preview `BRVhbegD` at 1:01 AM ET using staged game assets under a 3 GB cap (peak load 1.35). This checks compilation, not appearance or hosted playback.
 
 Dec 29, 3:05 AM ET: the Coordinator moved private capture earlier. First review of BRVhbegD found side notes edge-on, rear targets obscured and the jab approach clipped. In the private capture helper, face the artwork toward the camera around its contact point, show rear targets translucently and widen the side and three-quarter jab framing. Use the actor’s mode in the render tick. Mouse now enters Home directly.

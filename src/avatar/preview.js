@@ -1,6 +1,7 @@
 // @ts-check
 import * as pc from 'playcanvas';
 import { GhostActor } from './ghost-actor.js';
+import { shapeFlowOpener } from './flow-opener.js';
 
 // Authored clips are 30 fps; keep the menu's 15 fps render budget.
 const IDLE_FRAMES_PER_MS = 0.015;
@@ -71,6 +72,7 @@ export function createActorPreview(redraw, { createApp = createPreviewApp } = {}
     next.body.setPropMode(mode);
     for (const wrist of next.wrists) wrist.enabled = false;
     next.root.enabled = true;
+    if (mode === 'flow') shapeFlowOpener(clip);
     frames = clip;
     start = performance.now(); last = -1; dirty = true;
     tick(start);

@@ -82,6 +82,19 @@ for(const hosted of [false,true]){
   fixed.forEach((entity,i)=>near(matrix(entity),before[i],`${entity.name} unchanged`));
   renderer.applyGameplayLaneFrame(turn);
   near(localMatrix(lane),Array.from(expected.data),'repeated absolute turn does not accumulate');
+  // cg4q6: an identical pose writes nothing; a changed or externally overwritten one is written again.
+  const writes=[],spied=['setLocalPosition','setLocalEulerAngles','setLocalScale'];
+  for(const name of spied)lane[name]=(...args)=>{writes.push(name);return pc.Entity.prototype[name].apply(lane,args);};
+  renderer.applyGameplayLaneFrame(turn);renderer.applyGameplayLaneFrame({pivot:{...pivot},yawDegrees:90});
+  assert.deepEqual(writes,[],'identical lane pose is not rewritten');
+  renderer.applyGameplayLaneFrame({pivot,yawDegrees:45});
+  assert.deepEqual(writes.splice(0),['setLocalPosition','setLocalEulerAngles'],'a new yaw is written');
+  pc.Entity.prototype.setLocalEulerAngles.call(lane,0,12,0);pc.Entity.prototype.setLocalScale.call(lane,2,2,2);
+  renderer.applyGameplayLaneFrame({pivot,yawDegrees:45});
+  assert.deepEqual(writes.splice(0),['setLocalEulerAngles','setLocalScale'],'an outside write is overwritten');
+  for(const name of spied)delete lane[name];
+  renderer.applyGameplayLaneFrame(turn);
+  near(localMatrix(lane),Array.from(expected.data),'returning to the turn restores the pose');
   renderer.applyGameplayLaneFrame({pivot,yawDegrees:-90});
   for(const root of roots)near(values(root.getPosition()),worldPoint([9,2,4]),'seek to opposite turn replaces, not adds');
   renderer.applyGameplayLaneFrame(turn);

@@ -130,6 +130,20 @@ for(const [label,extra] of [["flat flow",{presentation:"flow"}],["VR flow rows",
   renderer.clearSceneObjects();
   assert.ok(pool.every((slot)=>!slot.entity.enabled),"clear disables every burst");
   assert.deepEqual(renderer.describe().sceneVisuals.bombExplosions,{active:0,poolSize:4});
+  // cg4q6: staging and describe() build no scene diagnostics; a late read returns that frame's values.
+  let builds=0;
+  const watched=model.objects.map((object)=>Object.defineProperty({...object},"guardPairKey",{enumerable:true,get(){builds++;return object.guardPairKey;}}));
+  renderer.updateSceneObjects(watched,model.guidance);
+  const early=renderer.describe();
+  assert.equal(builds,0,"diagnostics are not built until read");
+  renderer.clearSceneObjects();
+  assert.deepEqual(renderer.describe().sceneVisuals.bombExplosions,{active:0,poolSize:4});
+  assert.equal(builds,0);
+  assert.deepEqual(early.sceneVisuals.bombExplosions,{active:2,poolSize:4},"an earlier snapshot keeps its own frame");
+  assert.ok(builds>0);
+  const built=builds;
+  assert.equal(early.sceneVisuals,early.sceneVisuals);assert.equal(builds,built,"built once per frame");
+  assert.ok(Object.isFrozen(early)&&Object.keys(early).includes("sceneVisuals")&&JSON.stringify(early).includes('"sceneVisuals"'));
   renderer.destroyBombExplosionPool();renderer.destroyHazardGlow();
   assert.equal(renderer.bombExplosionPool.length,0);
   renderer.app=null;app.root.destroy();

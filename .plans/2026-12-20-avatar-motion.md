@@ -1,5 +1,11 @@
 # Settings Avatar: authored Boxing and Flow
 
+## Dec 29 — private capture only (aerobeat-web-renderer-6mp, owner 4e22)
+
+The four-view selector is pushed in `277e7e3`. Chip built the private Avatar preview `BRVhbegD` at 1:01 AM ET using staged game assets under a 3 GB cap (peak load 1.35). This checks compilation, not appearance or hosted playback.
+
+Next: use Chip slot 2 from 3:30 to 4:10 AM ET for F01 and B01 only. Check both bodies from front, behind, side and three-quarter. Inspect framing, note approach and contact, return to guard and the label “dodges/ducks not built yet”. Return the slot by 4:10 AM ET. Keep captures private. No publication by 1916 until bb75 explicitly clears it; fresh review and hosted verification remain required.
+
 ## Dec 28 — motion checklist (6mp, owner 4e22)
 
 **10:25 PM ET — gallery revision underway.** Webcam comparison handed off. Coder `4b01e59a-6afe-4afb-b8ae-40f7dbe57624` verified running: add the lazy four-view selector to the existing page, keeping motion links. Parent owns the paired capture and contact checks.

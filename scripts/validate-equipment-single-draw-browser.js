@@ -37,7 +37,7 @@ try{
       const sample=()=>{context.clearRect(0,0,copy.width,copy.height);context.drawImage(canvas,0,0);return context.getImageData(0,0,copy.width,copy.height).data;};
       const differing=(a,b)=>{let count=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])count++;return count;};
       const tick=()=>{draws=0;renderer.manualTick();return{draws,pixels:sample()};};
-      const stage=(poses,nowMs)=>renderer.renderGameplayFrameWithCursorsAndEquipment({presentation:"flow",nowMs,targets:[]},[],null,poses,null);
+      const stage=(poses,nowMs)=>renderer.renderGameplayFrameWithCursorsAndEquipment({presentation:poses[0]?.mode==="boxing"?"boxing_collider":"flow",nowMs,targets:[]},[],null,poses,null);
       const gear=(mode,role)=>{const entity=renderer.equipmentGlbEntities.get(`equipment/${mode==="flow"?"flow-saber":"boxing-glove"}-v1:${role}`);return{single:renderer.equipmentSingleDraws.get(entity),records:renderer.assetMaterials.get(entity)};};
       const state=({single,records})=>({merged:single.meshInstance.visible,parts:records.filter((record)=>record.meshInstance.visible).length,total:records.length});
       const rows=[];

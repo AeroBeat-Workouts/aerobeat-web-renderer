@@ -657,6 +657,24 @@ export class AeroPlayCanvasRenderer {
     try{const sign=this.ensureTransitionSign();sign.setHandColors(this.gameplayTheme?.noteColors??null);if(sign.prepare(this.transitionCueTimeline))sign.warmPrograms();}
     catch(error){console.warn("transition sign preparation failed:",String(error));}
   }
+  /** The pool warm-up's turn: link the sign's programs in the background, before the many pool programs, so pressing Start
+   * does not wait for them (66iaw). @param {()=>boolean} current @returns {Promise<void>} */
+  async warmTransitionSign(current){
+    if(typeof document==='undefined')return;
+    try{
+      const sign=this.ensureTransitionSign();sign.setHandColors(this.gameplayTheme?.noteColors??null);
+      if(!sign.prepare(this.transitionCueTimeline))return;
+      /** @type {Set<pc.Shader>} */const shaders=new Set();
+      sign.warmPrograms((composition)=>{for(const shader of prepareWarmupComposition(/** @type {pc.AppBase} */(this.app),composition))shaders.add(shader);});
+      if(!await waitWarmupPrograms(shaders,current))return;
+      await yieldGameplayWarmup();
+      // Start may have posed or replaced the sign meanwhile; then its own first draw finishes the job.
+      const idle=()=>current()&&this.transitionSign===sign&&!sign.disposed&&!sign.root.enabled;
+      if(idle())sign.warmPrograms();
+      // Mixed songs use all four signs: paint each one in its own task, not together in the press on Start.
+      for(const kind of ['boxing','flow','left','right']){await yieldGameplayWarmup();if(!idle())return;sign.atlas(this.transitionCueTimeline,kind);}
+    }catch(error){console.warn("transition sign preparation failed:",String(error));}
+  }
   ensureTransitionSign(){return this.transitionSign??=new TransitionSignComponent(/** @type {import("playcanvas").AppBase} */(this.app),this.gameplayRoot,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD);}
   /** @param {import('./gameplay-scene-model.js').AeroGameplayFrame} frame @param {import('./gameplay-scene-model.js').AeroGameplaySceneModel} model */
   syncTransitionSign(frame,model){
@@ -1857,6 +1875,7 @@ export class AeroPlayCanvasRenderer {
         if(!this.hazardGlowEntity)this.createHazardGlowQuad();
         if(!this.bombExplosionPool.length)this.createBombExplosionPool();
         if(!this.saberClashEmitter)this.createSaberClashEmitter();
+        await this.warmTransitionSign(current);if(!current())return false;
         // Spare sliced halves come first: this one warmup is the only one a parked world gets.
         for(const [assetId,count] of Object.entries(gameplayAftermathSpares))for(let index=0;index<count;index++){
           await yieldGameplayWarmup();if(!current())return false;

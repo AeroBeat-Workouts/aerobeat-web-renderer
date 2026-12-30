@@ -206,8 +206,9 @@ export class TransitionSignComponent{
   for(const {kind} of timeline.cues)this.atlas(timeline,kind);
   return before!==`${this.theme}/${[...this.atlases.keys()].join()}`;
  }
- /** Link the ink and both frame programs (opaque and fading) with one offscreen draw, not on a cue's first frame. */
- warmPrograms(){
+ /** Link the ink and both frame programs (opaque and fading) with one offscreen draw, not on a cue's first frame.
+  * @param {(composition:pc.LayerComposition)=>void} [render] Replaces the draw, e.g. to only start the links. */
+ warmPrograms(render=(composition)=>this.app.renderComposition(composition)){
   const app=this.app,device=app.graphicsDevice;
   const texture=new pc.Texture(device,{name:'aero-transition-sign-warmup',width:4,height:4,format:pc.PIXELFORMAT_RGBA8,mipmaps:false,minFilter:pc.FILTER_NEAREST,magFilter:pc.FILTER_NEAREST});
   const target=new pc.RenderTarget({colorBuffer:texture,depth:true,samples:1,name:'aero-transition-sign-warmup'});
@@ -225,7 +226,7 @@ export class TransitionSignComponent{
   try{
    for(const mesh of meshes)mesh.cull=false;
    layer.addMeshInstances(meshes);
-   for(const alpha of[.5,this.alpha]){this.fade(alpha);app.root.syncHierarchy();app.renderComposition(composition);}
+   for(const alpha of[.5,this.alpha]){this.fade(alpha);app.root.syncHierarchy();render(composition);}
   }finally{
    meshes.forEach((mesh,index)=>{mesh.cull=culled[index];});
    layer.removeMeshInstances(meshes);layer.removeCamera(camera.camera);camera.destroy();target.destroy();texture.destroy();device.setRenderTarget(renderTarget);

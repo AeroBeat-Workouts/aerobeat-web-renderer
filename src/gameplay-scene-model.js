@@ -475,7 +475,9 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const trajectoryStart=obstacleNormalSpawnMs!==null?(presentationConfig.skyMode==="prelude"?obstacleSkyStartMs:obstacleNormalSpawnMs):Number.isFinite(target.bounceStartMs)&&Number.isFinite(target.normalSpawnMs)&&Number.isFinite(target.skyPreludeStartMs)?(presentationConfig.skyMode==="prelude"?Number(target.skyPreludeStartMs):Number(target.normalSpawnMs)):null;
   // Early Spawn can exceed the default ten-second cull, including bombs
   // and notes without a beat mapper. Use their explicit lane entry time.
-  const entryMs = frame.earlySpawnDistanceWorldUnits === undefined ? trajectoryStart : target.normalSpawnMs ?? trajectoryStart;
+  const entryMs = frame.earlySpawnDistanceWorldUnits === undefined ? trajectoryStart
+    : presentationConfig.skyMode === 'prelude' ? target.skyPreludeStartMs ?? trajectoryStart ?? target.normalSpawnMs ?? null
+    : target.normalSpawnMs ?? trajectoryStart;
   if(frame.nowMs>latest||(entryMs===null?interval.startMs-frame.nowMs>tuning.futureCullMs:frame.nowMs<entryMs))return{objects:[],feedback:[]};
   const state=targetState(target,frame.nowMs,interval,window);
   const guardHand=singleGuardHand(frame,target);
@@ -491,7 +493,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
     // Reveal the wall from the lane end rather than through the video. Never
     // shift its leading face or shorten the authored contact interval.
     const tailZ=timestampToWorldZ(interval.endMs,frame.nowMs,tuning.worldUnitsPerMs);
-    const z1=frame.earlySpawnDistanceWorldUnits === undefined ? tailZ : Math.max(tailZ,-frame.earlySpawnDistanceWorldUnits-.5);
+    // During descent the front is still beyond lane entry. Cull the tail behind it, never ahead of it.
+    const z1=frame.earlySpawnDistanceWorldUnits === undefined ? tailZ : Math.max(tailZ,Math.min(z0,-frame.earlySpawnDistanceWorldUnits)-.5);
     const center=(z0+z1)/2,depth=Math.abs(z1-z0);
     const pulse=target.contactPulseProgress===undefined?0:1-clamp(Number(target.contactPulseProgress),0,1);
     const wallLiftY=obstacleNormalSpawnMs!==null&&presentationConfig.skyMode==="prelude"&&state!=="hit"&&state!=="miss"?testPresentationSkyOffsetY(frame.nowMs,obstacleSkyStartMs,obstacleNormalSpawnMs,presentationConfig):0;

@@ -57,7 +57,7 @@ function prepareWarmupComposition(app,composition){
   const device=app.graphicsDevice,original=device.draw,shaders=new Set();
   const selection=["shader","shaderValid","shaderAsyncCompile"].map(key=>[key,Reflect.get(device,key)]);
   device.draw=function(){const shader=Reflect.get(device,"shader");if(shader)shaders.add(shader);};
-  try{app.renderComposition(composition);}finally{device.draw=original;for(const [key,value] of selection)Reflect.set(device,key,value);}
+  try{app.renderComposition(composition);}finally{device.draw=original;device.clearVertexBuffer?.();for(const [key,value] of selection)Reflect.set(device,key,value);}
   return shaders;
 }
 /** Give submitted stock links cooperative completion opportunities before normal

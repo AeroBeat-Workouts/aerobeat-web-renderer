@@ -22,7 +22,7 @@ function frameMesh(device,theme){
 // Sign ink: one quad. Each moving part of the art and its caption is painted once per kind+theme into a small atlas;
 // every frame only poses them. Layers composite in the shader in the art's draw order, so overlaps and the fade
 // alpha behave as one flat picture. INK_SIZE is that picture's size; the quad spans 8x8 sign units (128 px each).
-const INK_SIZE=1024,INK_LAYERS=3,INK_PAD=2;
+const INK_SIZE=1024,INK_LAYERS=3,INK_PAD=2,MEASURE=4;
 const INK_VS='attribute vec3 a_position;uniform mat4 matrix_model;uniform mat4 matrix_viewProjection;varying vec2 vInk;void main(){vInk=(a_position.xz+0.5)*1024.0;gl_Position=matrix_viewProjection*(matrix_model*vec4(a_position,1.0));}';
 const INK_FS=`uniform sampler2D uAtlas;uniform vec2 uSize;uniform float uAlpha;uniform vec4 uMatrix[3];uniform vec4 uOffset[3];uniform vec4 uRect[3];varying vec2 vInk;
 void main(){
@@ -74,23 +74,33 @@ export function transitionSignParts(measure,kind,phase,theme,boxingMs,hands=null
  return parts;
 }
 
-/** @param {CanvasRenderingContext2D} context @param {ReturnType<typeof transitionSignParts>[number]} part @param {number} x @param {number} y */
-function drawPart(context,part,x,y){
- const [a,b,c,d,e,f]=part.matrix;context.setTransform(a,b,c,d,e+x,f+y);
+/** @param {CanvasRenderingContext2D} context @param {ReturnType<typeof transitionSignParts>[number]} part @param {number} x @param {number} y @param {number} [scale] */
+function drawPart(context,part,x,y,scale=1){
+ const [a,b,c,d,e,f]=part.matrix;context.setTransform(a*scale,b*scale,c*scale,d*scale,(e+x)*scale,(f+y)*scale);
  for(const {name,args,state} of part.ops){Object.assign(context,state);Reflect.apply(context[name],context,args);}
 }
 
 /** Measure every part at phase 0 (its largest size), pack their boxes and paint them into one atlas canvas.
  * @param {string} kind @param {'aqua'|'winter'|'newyear'} theme @param {number} boxingMs @param {HandColors|null} hands */
 function paintAtlas(kind,theme,boxingMs,hands){
+ // A full-size read-back per part stutters: find each part roughly at quarter size, then read only that box at full size.
  // A read-back canvas only measures; the atlas itself is painted on a default canvas, rasterized as before.
  const scratch=document.createElement('canvas');scratch.width=scratch.height=INK_SIZE;
  const context=scratch.getContext('2d',{willReadFrequently:true});if(!context)throw new Error('Transition sign Canvas2D unavailable');
+ /** @param {number} x0 @param {number} y0 @param {number} w @param {number} h */
+ const inkBox=(x0,y0,w,h)=>{
+  const {data}=context.getImageData(x0,y0,w,h);let left=w,top=h,right=0,bottom=0;
+  for(let y=0,index=3;y<h;y++)for(let x=0;x<w;x++,index+=4)if(data[index]){if(x<left)left=x;if(x>=right)right=x+1;if(y<top)top=y;bottom=y+1;}
+  return{left:x0+left,top:y0+top,right:x0+right,bottom:y0+bottom};
+ };
+ const clear=()=>{context.setTransform(1,0,0,1,0,0);context.clearRect(0,0,INK_SIZE,INK_SIZE);};
  const crops=transitionSignParts(context,kind,0,theme,boxingMs,hands).map(part=>{
-  context.setTransform(1,0,0,1,0,0);context.clearRect(0,0,INK_SIZE,INK_SIZE);drawPart(context,part,0,0);
-  const {data}=context.getImageData(0,0,INK_SIZE,INK_SIZE);
-  let left=INK_SIZE,top=INK_SIZE,right=0,bottom=0;
-  for(let y=0,index=3;y<INK_SIZE;y++)for(let x=0;x<INK_SIZE;x++,index+=4)if(data[index]){if(x<left)left=x;if(x>=right)right=x+1;if(y<top)top=y;bottom=y+1;}
+  clear();drawPart(context,part,0,0,1/MEASURE);
+  const rough=inkBox(0,0,INK_SIZE/MEASURE,INK_SIZE/MEASURE);
+  if(rough.right<=rough.left)throw new Error(`Transition sign part is empty: ${kind}`);
+  clear();drawPart(context,part,0,0);
+  const x0=Math.max(0,(rough.left-1)*MEASURE),y0=Math.max(0,(rough.top-1)*MEASURE);
+  let {left,top,right,bottom}=inkBox(x0,y0,Math.min(INK_SIZE,(rough.right+1)*MEASURE)-x0,Math.min(INK_SIZE,(rough.bottom+1)*MEASURE)-y0);
   if(right<=left)throw new Error(`Transition sign part is empty: ${kind}`);
   left=Math.max(0,left-INK_PAD);top=Math.max(0,top-INK_PAD);right=Math.min(INK_SIZE,right+INK_PAD);bottom=Math.min(INK_SIZE,bottom+INK_PAD);
   return{part,key:part.key,matrix:part.matrix,left,top,width:right-left,height:bottom-top,x:0,y:0};

@@ -504,7 +504,7 @@ try {
   assert.equal(direct.readyPoolGeneration, direct.beforeGeneration, "GLB-ready corpse pool generation must match loaded assets before any scored frame");
   assert.equal(direct.poolIdentityPreserved, true, "first scored cut must reuse exact GLB-ready arrow and Any corpse entities");
   assert.equal(direct.materialIdentityPreserved, true, "first scored cut must reuse exact GLB-ready mesh material identities");
-  assert.equal(direct.readyVariantCount, 96, "GLB-ready pool must have exactly ninety-six bounded materials (16 halves, three parts, solid and fading)");
+  assert.equal(direct.readyVariantCount, 48, "GLB-ready pool must have exactly forty-eight bounded materials (16 halves, three parts)");
   assert.equal(direct.afterVariantCount, direct.readyVariantCount, "first scored cut must not insert/reclone complementary material variants");
   assert.equal(direct.variantIdentityPreserved, true, "first scored cut must preserve every complementary variant key and material object identity");
   assert.equal(direct.afterPoolGeneration, direct.beforeGeneration, "first scored cut must not rebuild asset generation");

@@ -107,15 +107,26 @@ const shaderStableMaterials=new WeakSet();
  * PlayCanvas 2.21 StandardMaterial colour getters set `_dirtyShader` on every read, and updateUniforms reads them, so every
  * material.update() (a tint or fade change) discards all shader variants and rebuilds them on the next render. On Quest that
  * is ~20 variant rebuilds per frame in a dense chart. Renderer-owned materials change shader-affecting state only through
- * PlayCanvas setters (which still mark the shader dirty) plus blendType, which is tracked explicitly here; colour reads no
- * longer invalidate. Same programs, so identical pixels.
+ * PlayCanvas setters (which still mark the shader dirty) plus blendType and opacity, which are handled explicitly here;
+ * colour reads no longer invalidate. Same programs, so identical pixels.
  * @template {import("playcanvas").Material} T @param {T} material @returns {T}
  */
 function stabilizeShaderVariants(material){
   if(!(material instanceof pc.StandardMaterial)||shaderStableMaterials.has(material))return material;
   for(const name of shaderStableColorProps){const proto=Object.getOwnPropertyDescriptor(pc.StandardMaterial.prototype,name);if(!proto?.set)continue;const field=`_${name}`;Object.defineProperty(material,name,{configurable:true,enumerable:false,get(){return Reflect.get(this,field);},set:proto.set});}
+  // Solid and fading need different programs. Keep each blend's variants when switching instead of rebuilding them: a cut or
+  // missed note otherwise costs a long frame when its fade starts and again when its pooled slot is reused (66iaw).
+  /** @type {Map<number,typeof material.variants>} */const otherBlends=new Map();
   const blend=Object.getOwnPropertyDescriptor(pc.Material.prototype,"blendType");
-  if(blend?.get&&blend.set){const get=blend.get,set=blend.set;Object.defineProperty(material,"blendType",{configurable:true,enumerable:false,get,set(value){const before=get.call(this);set.call(this,value);if(get.call(this)!==before)Reflect.set(this,"_dirtyShader",true);}});}
+  if(blend?.get&&blend.set){const get=blend.get,set=blend.set;Object.defineProperty(material,"blendType",{configurable:true,enumerable:false,get,set(value){
+    const before=get.call(this);set.call(this,value);const after=get.call(this);if(after===before)return;
+    otherBlends.set(before,this.variants);this.variants=otherBlends.get(after)??new Map();otherBlends.delete(after);
+    for(const mesh of this.meshInstances)mesh.clearShaders();
+  }});}
+  Object.defineProperty(material,"clearVariants",{configurable:true,enumerable:false,value(){otherBlends.clear();pc.StandardMaterial.prototype.clearVariants.call(this);}});
+  // Opacity is only a uniform in 2.21, but its setter discards the variants whenever it enters or leaves 0 or 1.
+  const opacity=Object.getOwnPropertyDescriptor(pc.StandardMaterial.prototype,"opacity");
+  if(opacity?.set)Object.defineProperty(material,"opacity",{configurable:true,enumerable:false,get(){return Reflect.get(this,"_opacity");},set(value){Reflect.set(this,"_opacity",value);}});
   shaderStableMaterials.add(material);return material;
 }
 const bandVertex=new pc.Vec3();
@@ -1880,7 +1891,7 @@ export class AeroPlayCanvasRenderer {
         for(const [assetId,count] of Object.entries(gameplayAftermathSpares))for(let index=0;index<count;index++){
           await yieldGameplayWarmup();if(!current())return false;
           const entity=this.acquireAftermathAssetEntity(assetId,index);if(!entity)throw new Error(`Gameplay warmup aftermath unavailable: ${assetId}`);
-          if(!entity.enabled)for(const alpha of [.5,1])this.applyAftermathAppearance({assetId,role:"left",alpha,aftermath:{sliceSign:index%2===0?-1:1}},entity);
+          if(!entity.enabled)this.applyAftermathAppearance({assetId,role:"left",alpha:1,aftermath:{sliceSign:index%2===0?-1:1}},entity);
         }
         // Program warmup can outlast a song on slow devices, so create the spares alongside it.
         const programsWarm=this.warmPooledPrograms();void this.growGameplayPools(current);
@@ -2000,24 +2011,16 @@ export class AeroPlayCanvasRenderer {
         return true;
       };
       const passes=[{faded:false,unlit:false},{faded:true,unlit:false},{faded:false,unlit:true},{faded:true,unlit:true}];
-      // Spare halves share the first pair's programs: they only need their own two materials drawn once.
+      // Spare halves share the first pair's programs: they only need their own solid and fading variants looked up once.
       const spareHalves=new Set(Object.keys(gameplayAftermathSpares).flatMap((assetId)=>(this.aftermathAssetPools.get(assetId)??[]).slice(2)));
       for(const entity of entities){
         // Both the current signed-slice and the whole-corpse/base material need
         // all lit/unlit + opaque/faded variants. Keep the original complete set.
-        if(!spareHalves.has(entity))for(const base of [false,true])for(const state of passes){await yieldGameplayWarmup();if(!current()||!await warmDraw(entity,base,state))return false;}
+        const spare=spareHalves.has(entity);
+        for(const base of spare?[false]:[false,true])for(const state of spare?passes.slice(-1):passes){await yieldGameplayWarmup();if(!current()||!await warmDraw(entity,base,state))return false;}
         await yieldGameplayWarmup();if(!current())return false;
         // Rebuild restored-current variants from cache before first gameplay use.
         if(!await warmDraw(entity,false,null))return false;
-        // A sliced half fades on its own material: warm that one too, then put the solid one back.
-        const fading=(this.assetMaterials.get(entity)??[]).flatMap((record)=>{const solid=record.meshInstance.material,sign=[-1,1].find((side)=>this.sliceVariantMaterials.get(this.sliceVariantKey(record,side,false))===solid);return sign===undefined?[]:[{record,solid,sign}];});
-        if(fading.length){
-          await yieldGameplayWarmup();if(!current())return false;
-          if(!entity.enabled){
-            for(const {record,sign} of fading){const material=this.sliceVariantMaterial(record,sign,true);material.useLighting=false;material.blendType=pc.BLEND_NORMAL;material.depthWrite=false;material.update();record.meshInstance.material=material;}
-            try{draw(entity,false,null);}finally{for(const {record,solid} of fading)record.meshInstance.material=solid;}
-          }
-        }
       }
       // Clip-space hazard glow has a distinct shader and must also submit.
       await yieldGameplayWarmup();if(!current())return false;
@@ -2284,7 +2287,7 @@ export class AeroPlayCanvasRenderer {
     for(const record of records){
       const role=gameplayAssetMaterialRole(object.assetId??"",record.name);
       const baseRgba=this.aftermathCorpsePartColor(role,object,record);
-      const variant=this.sliceVariantMaterial(record,sliceSign,baseRgba[3]*object.alpha<1);
+      const variant=this.sliceVariantMaterial(record,sliceSign);
       // The engine's material setter drops the mesh's shader lookups even for the same material.
       if(record.meshInstance.material!==variant)record.meshInstance.material=variant;
       const state={kind:"aftermath-slice",sliceSign,part:role,diffuseR:baseRgba[0],diffuseG:baseRgba[1],diffuseB:baseRgba[2],emissiveR:baseRgba[0]*.32,emissiveG:baseRgba[1]*.32,emissiveB:baseRgba[2]*.32,opacity:baseRgba[3]*object.alpha,blendType:baseRgba[3]*object.alpha<1?pc.BLEND_NORMAL:record.blendType,depthWrite:baseRgba[3]*object.alpha<1?false:record.depthWrite,depthTest:true,useLighting:false,cull:record.cull,diffuseMap:record.diffuseMap,emissiveMap:record.emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};
@@ -2343,12 +2346,9 @@ export class AeroPlayCanvasRenderer {
     // Any other / unrecognized part: keep the authored source appearance unchanged.
     return [record.diffuse.r,record.diffuse.g,record.diffuse.b,1];
   }
-  sliceVariantKey(record,sliceSign,faded){return `${sliceSign}:${faded?"fade":"solid"}:${this.assetPoolGeneration}:${record.materialUid}`;}
-  /** One fixed mask per sign, solid/fading state and pooled material; the set grows with bounded entity slots, never with scored
-   *  crossings or direction. Solid and fading halves need separate materials: changing blend on one material makes the engine
-   *  drop and rebuild its shader variants, a long frame at every cut and again when its fade starts (aerobeat-web-assembly-66iaw). */
-  sliceVariantMaterial(record,sliceSign,faded=false){
-    const key=this.sliceVariantKey(record,sliceSign,faded);
+  /** One fixed mask per sign and pooled material; the set grows with bounded entity slots, never with scored crossings or direction. */
+  sliceVariantMaterial(record,sliceSign){
+    const key=`${sliceSign}:${this.assetPoolGeneration}:${record.materialUid}`;
     let variant=this.sliceVariantMaterials.get(key);
     if(!variant){variant=stabilizeShaderVariants(record.material.clone());this.installSliceClipBlocks(variant,sliceSign);this.ownedMaterials.add(variant);this.sliceVariantMaterials.set(key,variant);}
     return variant;

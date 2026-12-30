@@ -6,7 +6,7 @@ import {createAeroPlayCanvasRenderer} from '../src/index.js';
 
 const canvas={id:'slice-reuse',width:64,height:64,style:{},addEventListener(){},removeEventListener(){}};
 const app=new pc.AppBase(canvas);
-app.init({graphicsDevice:new pc.NullGraphicsDevice(canvas),componentSystems:[pc.RenderComponentSystem],resourceHandlers:[]});
+app.init({graphicsDevice:new pc.NullGraphicsDevice(canvas),componentSystems:[pc.RenderComponentSystem,pc.CameraComponentSystem],resourceHandlers:[]});
 const assetId='directional-arrow/rounded-outline-v1';
 const loader={describe:()=>({state:'ready',generation:1,loadedIds:[],errors:[]}),preload:async()=>loader.describe(),dispose(){},handleContextLost(){},resourceFor:()=>({instantiateRenderEntity(){const entity=new pc.Entity(assetId,app);entity.addComponent('render',{type:'box'});return entity;}})};
 const renderer=createAeroPlayCanvasRenderer({gameplayAssetLoader:loader});
@@ -43,5 +43,14 @@ try{
   pooled.blendType=pc.BLEND_NORMAL;assert.equal(pooled.variants,fading);
   // A real shader change drops both sets.
   pooled.useLighting=!pooled.useLighting;assert.equal(pooled._dirtyShader,true);drawn();pooled.blendType=pc.BLEND_NONE;assert.equal(pooled.variants.size,0,'no stale solid program after a shader change');mesh.clearShaders=clearShaders;
+  // The engine's own lookup: each blend gets its own program, and switching back finds the same one without a new build.
+  const real=mesh.material;let builds=0;const getShaderVariant=real.getShaderVariant;real.getShaderVariant=function(params){builds++;return getShaderVariant.call(this,params);};
+  const viewer=new pc.Entity("viewer",app);viewer.addComponent("camera");const cameraShaderParams=viewer.camera.shaderParams,lookup=()=>{if(real.dirty){real.updateUniforms(app.graphicsDevice,app.scene);real.dirty=false;}return mesh.getShaderInstance(pc.SHADER_FORWARD,0,app.scene,cameraShaderParams,undefined,[[],[],[]]).shader;};
+  const at=(blendType,opacity)=>{real.blendType=blendType;real.opacity=opacity;real.update();return lookup();};
+  const solidShader=at(pc.BLEND_NONE,1),fadingShader=at(pc.BLEND_NORMAL,.5);assert.notEqual(solidShader,fadingShader);assert.equal(builds,2);
+  assert.equal(at(pc.BLEND_NONE,1),solidShader);assert.equal(at(pc.BLEND_NORMAL,.2),fadingShader);assert.equal(at(pc.BLEND_NORMAL,1),fadingShader);assert.equal(builds,2,'switching blend or opacity builds no shader');
+  // A shader change made just before a blend switch, with no draw in between, must not leave the other blend's old program.
+  real.useFog=!real.useFog;real.blendType=pc.BLEND_NONE;real.update();lookup();assert.equal(builds,3,'the solid program is rebuilt');at(pc.BLEND_NORMAL,.5);assert.equal(builds,4,'and so is the fading one');
+  delete real.getShaderVariant;
 }finally{prototype.clearVariants=clearVariants;prototype.update=update;Object.defineProperty(pc.MeshInstance.prototype,'material',material);}
 console.log('Slice material reuse: no shader rebuild per cut or fade.');

@@ -1857,6 +1857,12 @@ export class AeroPlayCanvasRenderer {
         if(!this.hazardGlowEntity)this.createHazardGlowQuad();
         if(!this.bombExplosionPool.length)this.createBombExplosionPool();
         if(!this.saberClashEmitter)this.createSaberClashEmitter();
+        // Spare sliced halves come first: this one warmup is the only one a parked world gets.
+        for(const [assetId,count] of Object.entries(gameplayAftermathSpares))for(let index=0;index<count;index++){
+          await yieldGameplayWarmup();if(!current())return false;
+          const entity=this.acquireAftermathAssetEntity(assetId,index);if(!entity)throw new Error(`Gameplay warmup aftermath unavailable: ${assetId}`);
+          if(!entity.enabled)for(const alpha of [.5,1])this.applyAftermathAppearance({assetId,role:"left",alpha,aftermath:{sliceSign:index%2===0?-1:1}},entity);
+        }
         // Program warmup can outlast a song on slow devices, so create the spares alongside it.
         const programsWarm=this.warmPooledPrograms();void this.growGameplayPools(current);
         if(!await programsWarm){if(current())throw new Error(this.gameplayPoolPrewarmError??"Gameplay pool GPU programs did not warm");return false;}
@@ -1874,10 +1880,6 @@ export class AeroPlayCanvasRenderer {
     for(const [assetId,count] of Object.entries(gameplayPoolSpares))for(let index=1;index<count;index++){
       await yieldGameplayWarmup();if(!current())return;
       try{if(!this.acquireAssetEntity(assetId,index))return;}catch{return;}
-    }
-    for(const [assetId,count] of Object.entries(gameplayAftermathSpares))for(let index=0;index<count;index++){
-      await yieldGameplayWarmup();if(!current())return;
-      try{const entity=this.acquireAftermathAssetEntity(assetId,index);if(!entity)return;if(!entity.enabled)for(const alpha of [.5,1])this.applyAftermathAppearance({assetId,role:"left",alpha,aftermath:{sliceSign:index%2===0?-1:1}},entity);}catch{return;}
     }
   }
   /** Parent-owned Preview/loading request. Call after attaching/configuring the real

@@ -406,7 +406,7 @@ try {
         direct.setEnvironmentVisible(false);
         direct.setBackgroundProjection({ kind: "solid", colors: ["#102030"], angleDeg: 180 });
         const beforeCount = direct.frameCount, beforeLinks = directLinks.filter((link) => link.success).map((link) => link.sign), beforeGeneration = direct.gameplayAssetLoader.describe().generation;
-        const poolSizes = [2, 4];
+        const poolSizes = [8, 8];
         const pools = () => assets.map((asset, assetIndex) => (direct.aftermathAssetPools.get(asset) ?? []).slice(0, poolSizes[assetIndex]));
         const readyPools = pools();
         const readyRecords = readyPools.map((slots) => slots.map((entity) => direct.assetMaterials.get(entity) ?? []));
@@ -498,13 +498,13 @@ try {
   assert.ok(direct, "fresh scored-first renderer evidence must exist");
   assert.equal(direct.beforeCount, 0, "no Flow frame may precede the first scored cut");
   for (const sign of [-1, 1]) assert.ok(direct.beforeLinks.includes(sign), `fresh GLB-ready attachment lacks pre-frame signed GPU program ${sign}`);
-  assert.deepEqual(direct.readyPoolSizes, [2, 4], "GLB-ready pools must prebuild two arrow and four Any corpse halves");
-  assert.deepEqual(direct.afterPoolSizes, [2, 4], "two simultaneous Any hits must not append a corpse slot on their first scored frame");
+  assert.deepEqual(direct.readyPoolSizes, [8, 8], "GLB-ready pools must prebuild eight arrow and eight Any corpse halves");
+  assert.deepEqual(direct.afterPoolSizes, [8, 8], "two simultaneous Any hits must not append a corpse slot on their first scored frame");
   assert.deepEqual(direct.enabledAnySlots, [0, 1, 2, 3], "two simultaneous Any hits must consume exactly four ready-made halves");
   assert.equal(direct.readyPoolGeneration, direct.beforeGeneration, "GLB-ready corpse pool generation must match loaded assets before any scored frame");
   assert.equal(direct.poolIdentityPreserved, true, "first scored cut must reuse exact GLB-ready arrow and Any corpse entities");
   assert.equal(direct.materialIdentityPreserved, true, "first scored cut must reuse exact GLB-ready mesh material identities");
-  assert.equal(direct.readyVariantCount, 18, "GLB-ready pool must have exactly eighteen bounded three-part material variants");
+  assert.equal(direct.readyVariantCount, 96, "GLB-ready pool must have exactly ninety-six bounded materials (16 halves, three parts, solid and fading)");
   assert.equal(direct.afterVariantCount, direct.readyVariantCount, "first scored cut must not insert/reclone complementary material variants");
   assert.equal(direct.variantIdentityPreserved, true, "first scored cut must preserve every complementary variant key and material object identity");
   assert.equal(direct.afterPoolGeneration, direct.beforeGeneration, "first scored cut must not rebuild asset generation");
@@ -550,7 +550,7 @@ try {
     assert.ok(lifecycle.idlePixelDifference < 20, `${lifecycle.label}: no corpse flash/ghost on idle framebuffer`);
     for (const asset of ["directional-arrow/rounded-outline-v1", "any-note/outlined-circle-v1"]) {
       const slots = lifecycle.before.pool[asset] ?? [];
-      assert.equal(slots.length, asset === "any-note/outlined-circle-v1" ? 4 : 2, `${lifecycle.label}: missing bounded prebuilt GLB halves for ${asset}`);
+      assert.equal(slots.length, 8, `${lifecycle.label}: missing bounded prebuilt GLB halves for ${asset}`);
       assert.ok(slots.every((slot) => slot.records.length >= 3 && slot.records.every((record) => record.signed.includes("vAeroSliceLocalX"))), `${lifecycle.label}: ${asset} has missing signed real-GLB material parts`);
       assert.ok(slots.every((slot) => slot.records.every((record) => record.program.some((program) => lifecycle.before.programs.includes(program)))), `${lifecycle.label}: ${asset} has material parts without actual linked WebGL programs`);
       assert.ok(slots.every((slot) => !slot.enabled), `${lifecycle.label}: warmup leaves no visible corpse`);

@@ -111,7 +111,7 @@ async function observe(f,operation,onBoundary=()=>{}){
     // eixjv: plus the one looping saber clash spark emitter.
     assert.ok(f.renderer.saberClashEmitter,'clash spark emitter created by prewarm');assert.equal(f.renderer.saberClashEmitter.entity.enabled,false,'emitter idle after warmup');
     assert.equal(f.draws.filter(draw=>draw.submitted.includes(f.renderer.saberClashEmitter.meshInstance)).length,1,'clash emitter submits exactly once');
-    assert.equal(f.draws.length-procedural,162+1+1+1,'nine state passes for each of 17 asset instances plus feedback, plus vignette, the one shared burst program and the clash emitter');
+    assert.equal(f.draws.length-procedural,162+4*10+12*2+1+1+1,'nine state passes for each of 17 asset instances plus feedback, ten (with the fade) for the first two halves of both sliced notes, two for each spare half, plus vignette, the one shared burst program and the clash emitter');
     const count=f.draws.length;await f.renderer.prewarmGameplayPools();assert.equal(f.draws.length,count,'same completed generation not warmed again');
     const arrows=f.renderer.assetPools.get("directional-arrow/rounded-outline-v1"),before=f.draws.length;arrows[0].enabled=true;f.saved.get(arrows[0]).enabled=true;
     assert.equal(await f.renderer.warmPooledPrograms(),true);

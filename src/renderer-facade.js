@@ -43,6 +43,8 @@ const GUIDANCE_BATCH_CAPACITY=64;
 const gameplayPoolPrewarm=Object.freeze({live:Object.freeze(["track/blue-glass-v1","any-note/outlined-circle-v1","directional-arrow/rounded-outline-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-strike/grabber-v1","knee-strike/target-v1","knee-strike/trail-v1"]),aftermath:Object.freeze(["guard/outlined-shield-v1","wall/red-glass-v1","bomb/urchin-v1"]),feedbackTexts:Object.freeze(["Great","Good","Almost","Miss"])});
 /** Spare notes and bombs for denser songs, so play rarely has to create one. */
 const gameplayPoolSpares=Object.freeze({"any-note/outlined-circle-v1":8,"directional-arrow/rounded-outline-v1":16,"bomb/urchin-v1":6});
+/** Spare sliced-note halves (two per cut), so a run of cuts does not create them in play. */
+const gameplayAftermathSpares=Object.freeze({"directional-arrow/rounded-outline-v1":8,"any-note/outlined-circle-v1":8});
 /** A timer is a real host task: promise-only checkpoints would still block XR updates. */
 const yieldGameplayWarmup=()=>new Promise((resolve)=>setTimeout(resolve,0));
 /** Stock forward AND shadow passes select/link their real programs before device.draw
@@ -1873,6 +1875,10 @@ export class AeroPlayCanvasRenderer {
       await yieldGameplayWarmup();if(!current())return;
       try{if(!this.acquireAssetEntity(assetId,index))return;}catch{return;}
     }
+    for(const [assetId,count] of Object.entries(gameplayAftermathSpares))for(let index=0;index<count;index++){
+      await yieldGameplayWarmup();if(!current())return;
+      try{const entity=this.acquireAftermathAssetEntity(assetId,index);if(!entity)return;if(!entity.enabled)for(const alpha of [.5,1])this.applyAftermathAppearance({assetId,role:"left",alpha,aftermath:{sliceSign:index%2===0?-1:1}},entity);}catch{return;}
+    }
   }
   /** Parent-owned Preview/loading request. Call after attaching/configuring the real
    * hosted app and join this same promise before countdown. No frame, selection,
@@ -1973,13 +1979,24 @@ export class AeroPlayCanvasRenderer {
         return true;
       };
       const passes=[{faded:false,unlit:false},{faded:true,unlit:false},{faded:false,unlit:true},{faded:true,unlit:true}];
+      // Spare halves share the first pair's programs: they only need their own two materials drawn once.
+      const spareHalves=new Set(Object.keys(gameplayAftermathSpares).flatMap((assetId)=>(this.aftermathAssetPools.get(assetId)??[]).slice(2)));
       for(const entity of entities){
         // Both the current signed-slice and the whole-corpse/base material need
         // all lit/unlit + opaque/faded variants. Keep the original complete set.
-        for(const base of [false,true])for(const state of passes){await yieldGameplayWarmup();if(!current()||!await warmDraw(entity,base,state))return false;}
+        if(!spareHalves.has(entity))for(const base of [false,true])for(const state of passes){await yieldGameplayWarmup();if(!current()||!await warmDraw(entity,base,state))return false;}
         await yieldGameplayWarmup();if(!current())return false;
         // Rebuild restored-current variants from cache before first gameplay use.
         if(!await warmDraw(entity,false,null))return false;
+        // A sliced half fades on its own material: warm that one too, then put the solid one back.
+        const fading=(this.assetMaterials.get(entity)??[]).flatMap((record)=>{const solid=record.meshInstance.material,sign=[-1,1].find((side)=>this.sliceVariantMaterials.get(this.sliceVariantKey(record,side,false))===solid);return sign===undefined?[]:[{record,solid,sign}];});
+        if(fading.length){
+          await yieldGameplayWarmup();if(!current())return false;
+          if(!entity.enabled){
+            for(const {record,sign} of fading){const material=this.sliceVariantMaterial(record,sign,true);material.useLighting=false;material.blendType=pc.BLEND_NORMAL;material.depthWrite=false;material.update();record.meshInstance.material=material;}
+            try{draw(entity,false,null);}finally{for(const {record,solid} of fading)record.meshInstance.material=solid;}
+          }
+        }
       }
       // Clip-space hazard glow has a distinct shader and must also submit.
       await yieldGameplayWarmup();if(!current())return false;
@@ -2246,9 +2263,10 @@ export class AeroPlayCanvasRenderer {
     for(const record of records){
       const role=gameplayAssetMaterialRole(object.assetId??"",record.name);
       const baseRgba=this.aftermathCorpsePartColor(role,object,record);
-      const variant=this.sliceVariantMaterial(record,sliceSign);
-      record.meshInstance.material=variant;
-      const state={kind:"aftermath-slice",sliceSign,part:role,baseR:[baseRgba[0],baseRgba[1],baseRgba[2]],opacity:baseRgba[3]*object.alpha,blendType:baseRgba[3]*object.alpha<1?pc.BLEND_NORMAL:record.blendType,depthWrite:baseRgba[3]*object.alpha<1?false:record.depthWrite,depthTest:true,useLighting:false,cull:record.cull,diffuseMap:record.diffuseMap,emissiveMap:record.emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};
+      const variant=this.sliceVariantMaterial(record,sliceSign,baseRgba[3]*object.alpha<1);
+      // The engine's material setter drops the mesh's shader lookups even for the same material.
+      if(record.meshInstance.material!==variant)record.meshInstance.material=variant;
+      const state={kind:"aftermath-slice",sliceSign,part:role,diffuseR:baseRgba[0],diffuseG:baseRgba[1],diffuseB:baseRgba[2],emissiveR:baseRgba[0]*.32,emissiveG:baseRgba[1]*.32,emissiveB:baseRgba[2]*.32,opacity:baseRgba[3]*object.alpha,blendType:baseRgba[3]*object.alpha<1?pc.BLEND_NORMAL:record.blendType,depthWrite:baseRgba[3]*object.alpha<1?false:record.depthWrite,depthTest:true,useLighting:false,cull:record.cull,diffuseMap:record.diffuseMap,emissiveMap:record.emissiveMap,opacityMap:record.opacityMap,diffuseMapChannel:record.diffuseMapChannel,emissiveMapChannel:record.emissiveMapChannel,opacityMapChannel:record.opacityMapChannel};
       if(materialStateIsUnchanged(variant,this.materialStates.get(variant),state))continue;
       variant.diffuse.set(baseRgba[0],baseRgba[1],baseRgba[2]);variant.emissive.set(baseRgba[0]*.32,baseRgba[1]*.32,baseRgba[2]*.32);
       variant.opacity=baseRgba[3]*object.alpha;variant.blendType=state.blendType;variant.depthWrite=state.depthWrite;variant.depthTest=true;variant.useLighting=false;variant.cull=record.cull;
@@ -2304,9 +2322,12 @@ export class AeroPlayCanvasRenderer {
     // Any other / unrecognized part: keep the authored source appearance unchanged.
     return [record.diffuse.r,record.diffuse.g,record.diffuse.b,1];
   }
-  /** One fixed mask per sign and pooled material; the set grows with bounded entity slots, never with scored crossings or direction. */
-  sliceVariantMaterial(record,sliceSign){
-    const key=`${sliceSign}:${this.assetPoolGeneration}:${record.materialUid}`;
+  sliceVariantKey(record,sliceSign,faded){return `${sliceSign}:${faded?"fade":"solid"}:${this.assetPoolGeneration}:${record.materialUid}`;}
+  /** One fixed mask per sign, solid/fading state and pooled material; the set grows with bounded entity slots, never with scored
+   *  crossings or direction. Solid and fading halves need separate materials: changing blend on one material makes the engine
+   *  drop and rebuild its shader variants, a long frame at every cut and again when its fade starts (aerobeat-web-assembly-66iaw). */
+  sliceVariantMaterial(record,sliceSign,faded=false){
+    const key=this.sliceVariantKey(record,sliceSign,faded);
     let variant=this.sliceVariantMaterials.get(key);
     if(!variant){variant=stabilizeShaderVariants(record.material.clone());this.installSliceClipBlocks(variant,sliceSign);this.ownedMaterials.add(variant);this.sliceVariantMaterials.set(key,variant);}
     return variant;

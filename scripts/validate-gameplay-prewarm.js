@@ -33,6 +33,9 @@ function fixture(){
     const original=renderer[name].bind(renderer);
     renderer[name]=(...args)=>{const entity=original(...args);if(entity&&!saved.has(entity))saved.set(entity,{pose:pose(entity),enabled:entity.enabled,records:renderer.assetMaterials.get(entity).map(record=>({record,current:record.meshInstance.material,state:materialState(record.meshInstance.material)}))});return entity;};
   }
+  // Sliced halves get their own material ahead of play on purpose; warmup must restore that one from then on.
+  const applySlice=renderer.applyAftermathAppearance.bind(renderer);
+  renderer.applyAftermathAppearance=(object,entity)=>{applySlice(object,entity);const before=saved.get(entity);if(before)before.records=renderer.assetMaterials.get(entity).map(record=>({record,current:record.meshInstance.material,state:materialState(record.meshInstance.material)}));};
   const createGlyph=renderer.createFeedbackGlyph.bind(renderer);
   renderer.createFeedbackGlyph=()=>{const entry=createGlyph();saved.set(entry.root,{pose:pose(entry.root),enabled:false,records:entry.quad.render.meshInstances.map(meshInstance=>({record:{meshInstance},current:meshInstance.material,state:materialState(meshInstance.material)}))});return entry;};
   const target=new pc.RenderTarget({colorBuffer:new pc.Texture(device,{width:2,height:2}),depth:true});
@@ -81,7 +84,9 @@ async function observe(f,operation,onBoundary=()=>{}){
     assert.ok(samples.some(sample=>sample.acquisitions>0&&sample.acquisitions<11),'real timer must interleave pool acquisition, not just microtasks');
     assert.ok(samples.some(sample=>sample.draws>0&&sample.draws<f.draws.length),'real timer must interleave offscreen draw passes');
     assert.equal(f.renderer.gameplayPoolPrewarmGeneration,1);
-    const spares=new Set([...f.renderer.assetPools.values()].flatMap(entries=>entries.slice(1)));
+    const sliceIds=['directional-arrow/rounded-outline-v1','any-note/outlined-circle-v1'],halves=sliceIds.flatMap(id=>f.renderer.aftermathAssetPools.get(id));
+    assert.deepEqual(sliceIds.map(id=>f.renderer.aftermathAssetPools.get(id).length),[8,8],'spare sliced halves ready');
+    const spares=new Set([...[...f.renderer.assetPools.values()].flatMap(entries=>entries.slice(1)),...halves]);
     assert.equal(f.acquisitions.length-spares.size,17,'nine live, three aftermath, marker and both hands for each equipment model acquired');
     assert.deepEqual(['any-note/outlined-circle-v1','directional-arrow/rounded-outline-v1','bomb/urchin-v1'].map(id=>f.renderer.assetPools.get(id).length),[8,16,6],'spare notes and bombs ready');
     assert.ok([...spares].every(entity=>!entity.enabled),'spares stay invisible');

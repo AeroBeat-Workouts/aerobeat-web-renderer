@@ -60,7 +60,7 @@ const sample=(trail,p)=>{const lengths=trail.slice(1).map((q,i)=>Math.hypot(q.x-
   // Mid-slam the eased dots linger above the steady clock cue, then slam down late.
   for(const side of ["left","right"]){
     const dots=find(at(3700),side,"trail").position,linear=sample(trails[side],.5);
-    near(dots,{...sample(trails[side],.5**1.5),z:0},"eased mid-slam");assert.ok(dots.y>linear.y+.1,"dots trail the linear cue high");
+    near(dots,{...sample(trails[side],.5**1.5),z:timestampToWorldZ(4000,3700)*.5**1.5},"eased mid-slam: dots move from ring depth toward the knee's own depth");assert.ok(dots.y>linear.y+.1,"dots trail the linear cue high");
   }
   assert.equal(kneeGuideProgress(phases,3399),0);assert.equal(kneeGuideProgress(phases,3400),0);
   assert.equal(kneeGuideProgress(phases,3700),.5**1.5);assert.equal(kneeGuideProgress(phases,4000),1);assert.equal(kneeGuideProgress(phases,4500),1);
@@ -68,7 +68,7 @@ const sample=(trail,p)=>{const lengths=trail.slice(1).map((q,i)=>Math.hypot(q.x-
   assert.equal(kneeGuideProgress(phases,3400,{guideStartMs:4000,guideCurve:1}),0);assert.equal(kneeGuideProgress(phases,3700,{guideStartMs:4000,guideCurve:1}),.5);
   assert.equal(kneeGuideProgress(phases,3800,{guideStartMs:200}),0);assert.equal(kneeGuideProgress(phases,3900,{guideStartMs:200,guideCurve:1}),.5);
   const look=extra=>({kneePresentation:{sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,...extra}});
-  near(find(at(3700,sequence,look({guideCurve:1})),"left","trail").position,{...sample(trails.left,.5),z:0},"guideCurve 1 is linear");
+  near(find(at(3700,sequence,look({guideCurve:1})),"left","trail").position,{...sample(trails.left,.5),z:timestampToWorldZ(4000,3700)*.5},"guideCurve 1 is linear");
   near(find(at(3700,sequence,look({guideStartMs:200})),"left","trail").position,{x:-.5,y:2.8,z:0},"a short guide start waits at the ring");
   // The old three-key look and the new five-key look are both accepted; bad guide values are not.
   assert.equal(at(3250,sequence,look({})).length,5);assert.equal(at(3250,sequence,look({guideStartMs:4000,guideCurve:.3})).length,5);
@@ -78,12 +78,12 @@ const sample=(trail,p)=>{const lengths=trail.slice(1).map((q,i)=>Math.hypot(q.x-
 const leftGrab=at(3500,{...sequence,endpointSide:"right",trails:{left:trails.left},view:{...view,hands:{left:view.hands.left}}});
 assert.equal(leftGrab.length,3);
 assert.deepEqual(find(leftGrab,"left","cue"),find(held,"left","cue"));assert.equal(find(leftGrab,"left","trail").kneeHand,"left");
-assert.deepEqual(find(leftGrab,"right","endpoint").position,{x:.5,y:0,z:0});
+assert.deepEqual(find(leftGrab,"right","endpoint").position,{x:.5,y:0,z:timestampToWorldZ(4000,3500)},"the knee keeps flying on its own beat");
 for(const endpointSide of ["left","right","left","right","right","left"]){
   const parts=at(3500,{...sequence,endpointSide});
   const stars=parts.filter(o=>o.assetId==="knee-strike/target-v1");
   assert.equal(stars.length,1);assert.equal(stars[0].kneeHand,endpointSide);
-  assert.deepEqual(stars[0].position,{x:endpointSide==="left"?-.5:.5,y:0,z:0});
+  assert.deepEqual(stars[0].position,{x:endpointSide==="left"?-.5:.5,y:0,z:timestampToWorldZ(4000,3500)});
   assert.equal(stars[0].kneeTiltXRad,Math.PI/4);
 }
 for(const presentation of ["flow","boxing_collider"]){
@@ -94,12 +94,18 @@ for(const presentation of ["flow","boxing_collider"]){
     const appear=skyMode==="prelude"?400:1400;
     assert.equal(parts(appear-1).length,0);
     const first=parts(appear);assert.equal(first.length,5,"rings, dots and knee appear together, with the ordinary note lead before holdStart");
-    assert.equal(new Set(first.map(o=>o.position.z)).size,1,"one shared approach depth");
+    // Same moment, own beats: rings on holdStart (2400), knee on contact (4000), 1600 ms apart on the lane.
+    const ringZ=find(first,"left","cue").position.z,kneeZ=find(first,"left","endpoint").position.z;
+    assert.notEqual(ringZ,kneeZ,"ring beat and knee beat are not collapsed");
+    assert.equal(ringZ,timestampToWorldZ(2400,appear));assert.equal(kneeZ,timestampToWorldZ(4000,appear));
+    assert.ok(Math.abs((ringZ-kneeZ)-(4000-2400)*defaultRendererTuning.worldUnitsPerMs)<1e-9,"spacing is the ring lead (contact - holdStart)");
   }
   for(const nowMs of [1000,2399,2400,3000,3399,3400,3999,4000,4100]){
     const parts=at(nowMs,sequence,{presentation});assert.equal(parts.length,5);
     for(const [side,part] of [["left","cue"],["right","cue"],["left","trail"],["right","trail"],["left","endpoint"]]){
-      const o=find(parts,side,part);assert.equal(o.position.z,nowMs<2400?timestampToWorldZ(2400,nowMs):Math.max(0,timestampToWorldZ(4000,nowMs)));
+      const o=find(parts,side,part),ringZ=nowMs<2400?timestampToWorldZ(2400,nowMs):Math.max(0,timestampToWorldZ(4000,nowMs)),kneeZ=timestampToWorldZ(4000,nowMs);
+      const expected=part==="cue"?ringZ:part==="endpoint"?kneeZ:ringZ+(kneeZ-ringZ)*kneeGuideProgress(phases,nowMs);
+      assert.ok(Math.abs(o.position.z-expected)<1e-9,`${side} ${part} depth at ${nowMs}: ${o.position.z} vs ${expected}`);
       assert.equal(o.alpha,1);assert.equal(o.sortDepth,o.position.z);
     }
   }
@@ -149,7 +155,8 @@ assert.deepEqual(at(3500,{...moving,view:{...moving.view,sequencePhase:"cancelle
   const kneePresentation={sizeScale:2,speedScale:.5,flyInHeightWorldUnits:0};
   assert.equal(find(at(900,sequence,{kneePresentation}),"left","cue").position.y,2.8);
   assert.equal(find(at(3000,sequence,{kneePresentation}),"left","endpoint").scale.x,2);
-  assert.equal(find(at(1000,sequence,{kneePresentation}),"left","endpoint").position.z,find(at(1000,sequence,{kneePresentation}),"left","cue").position.z,"knee waits at the rings' depth");
+  { const r=find(at(1000,sequence,{kneePresentation}),"left","cue").position.z,k=find(at(1000,sequence,{kneePresentation}),"left","endpoint").position.z;
+    assert.equal(r,timestampToWorldZ(2400,1000,defaultRendererTuning.worldUnitsPerMs*.5));assert.equal(k,timestampToWorldZ(4000,1000,defaultRendererTuning.worldUnitsPerMs*.5),"the knee keeps its own beat at any speed"); }
   for(const bad of [null,{},{...kneePresentation,sizeScale:0},{...kneePresentation,flyInHeightWorldUnits:51}])assert.throws(()=>at(3000,sequence,{kneePresentation:bad}),/knee presentation/);
 }
 for(const presentation of ["flow","boxing_collider"])for(const [judgement,tier,extra,text] of [["hit","great",{feedbackProgress:0},"Great"],["hit","good",{feedbackProgress:0},"Good"],["miss","miss",{missCommitMs:3500},"Miss"]]){

@@ -711,7 +711,7 @@ export class AeroPlayCanvasRenderer {
     this.transitionSign.update(this.transitionCueTimeline,frame.nowMs,farthestZ,track?{
       farZ:track.position.z-36*track.scale.z,surfaceY:track.position.y,
       currentLane:frame.gameplayLaneFrame,destinationLane:frame.transitionDestinationLaneFrame,countdown,video
-    }:null);
+    }:null,model.presentation?.startsWith('boxing_'));
     const sign=this.transitionSign,kind=sign.active?.cue.kind;
     if(!kind)return;
     const turn=this.xr?.presenting&&track&&(kind==='left'||kind==='right');

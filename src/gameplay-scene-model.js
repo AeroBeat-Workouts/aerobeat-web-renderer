@@ -805,7 +805,6 @@ export function kneeGuideProgress(phases,nowMs,look){
   if(spanMs<=0)return nowMs>=phases.contactMs?1:0;
   return Math.pow(clamp((nowMs-fromMs)/spanMs,0,1),guideCurve);
 }
-/** Arc-length point on a judge-space trail (the judge's own sampling). @param {readonly AeroKneeHandPoint[]} trail @param {number} progress @returns {AeroKneeHandPoint} */
 /** @param {AeroGameplayFrame} frame @param {readonly AeroKneeHandSequence[]} sequences @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config @returns {AeroGameplaySceneObject[]} */
 function kneeHandSequenceObjects(frame,sequences,tuning,config){
   const objects=[],now=frame.nowMs,look=frame.kneePresentation??defaultKneePresentation;
@@ -866,7 +865,7 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
   return objects;
 }
 /** Knee look settings supplied by the host. Null fly-in height uses the ordinary note height.
- * The guide cluster is a short run of the 21 trail beads (world units along the trail). */
+ * guideStartMs/guideCurve pace kneeGuideProgress, which hosts use for controller rumble. */
 const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,guideStartMs:1500,guideCurve:1.5});
 /** @param {unknown} value */
 function isValidKneePresentation(value){

@@ -139,7 +139,7 @@ export class TransitionSignComponent{
   this.canvas=document.createElement('canvas');this.canvas.width=this.canvas.height=INK_SIZE;
   const context=this.canvas.getContext('2d');if(!context)throw new Error('Transition sign Canvas2D unavailable');this.context=context;
   this.texture=this.inkTexture('aero-transition-sign-v6',INK_SIZE,INK_SIZE);
-  /** @type {Map<string,{theme:string,texture:pc.Texture,size:number[],parts:ReturnType<typeof paintAtlas>['parts']}>} */this.atlases=new Map();
+  /** @type {Map<string,{theme:string,texture:pc.Texture,size:number[],hands:HandColors|null,parts:ReturnType<typeof paintAtlas>['parts']}>} */this.atlases=new Map();
   this.uniforms={matrix:new Float32Array(INK_LAYERS*4),offset:new Float32Array(INK_LAYERS*4),rect:new Float32Array(INK_LAYERS*4)};
   this.material=new pc.ShaderMaterial({uniqueName:'aero-transition-sign-ink',attributes:{a_position:pc.SEMANTIC_POSITION},vertexGLSL:INK_VS,fragmentGLSL:INK_FS});
   this.material.name='aero-transition-sign-ink';this.material.blendType=pc.BLEND_NORMAL;this.material.depthTest=true;this.material.depthWrite=false;this.material.cull=pc.CULLFACE_NONE;
@@ -162,7 +162,7 @@ export class TransitionSignComponent{
  }
  /** @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {number} nowMs @param {number} farthestNoteZ
   * @param {{farZ:number,surfaceY:number,currentLane?:SignLane|null,destinationLane?:SignLane|null,countdown?:{label:string,progress:number}|null,video?:HTMLVideoElement|null}|null} [xrPlacement] */
- update(timeline,nowMs,farthestNoteZ,xrPlacement=null){
+ update(timeline,nowMs,farthestNoteZ,xrPlacement=null,boxing=false){
   if(this.disposed)return;
   const countdown=xrPlacement?.countdown;
   const sample=countdown?{cue:{kind:'countdown'},phase:countdown.progress,elapsedMs:150}:sampleTransitionCue(timeline,nowMs);
@@ -185,7 +185,9 @@ export class TransitionSignComponent{
   this.root.setLocalPosition(localX,localY,depth);this.root.setLocalEulerAngles(0,0,0);this.root.setLocalScale(scale,scale,scale);this.root.enabled=true;
   if(!sample)return;
   this.themeFrame(timeline.theme);
-  const key=countdown?`countdown/${countdown.label}/${countdown.progress}`:`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}`;if(key===this.drawnKey)return;
+  // A Boxing turn is punched across the body. Flow keeps the direction's colour.
+  const punch=boxing&&!!this.hands&&(sample.cue.kind==='left'||sample.cue.kind==='right');
+  const key=countdown?`countdown/${countdown.label}/${countdown.progress}`:`${timeline.theme}/${sample.cue.kind}/${sample.phase}/${timeline.durations.boxing}${punch?'/punch':''}`;if(key===this.drawnKey)return;
   if(countdown){
    const ctx=this.context;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,INK_SIZE,INK_SIZE);
    ctx.save();ctx.translate(512,512);
@@ -196,8 +198,8 @@ export class TransitionSignComponent{
    this.texture.setSource(this.canvas);
    this.poseInk(this.texture,[INK_SIZE,INK_SIZE],[{matrix:[1,0,0,1,0,0],rect:[0,0,INK_SIZE,INK_SIZE]}]);
   }else{
-   const atlas=this.atlas(timeline,sample.cue.kind);
-   this.poseInk(atlas.texture,atlas.size,transitionSignParts(this.context,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing,this.hands).map(part=>{
+   const atlas=this.atlas(timeline,sample.cue.kind,punch);
+   this.poseInk(atlas.texture,atlas.size,transitionSignParts(this.context,sample.cue.kind,sample.phase,timeline.theme,timeline.durations.boxing,atlas.hands).map(part=>{
     const crop=atlas.parts.get(part.key);if(!crop)throw new Error(`Transition sign part unknown: ${part.key}`);
     // Ink pixel -> the pixel painted at phase 0 -> its place in the atlas.
     const matrix=multiply(crop.matrix,invert(part.matrix));matrix[4]+=crop.x-crop.left;matrix[5]+=crop.y-crop.top;
@@ -213,7 +215,10 @@ export class TransitionSignComponent{
   if(this.disposed)return false;
   const before=`${this.theme}/${[...this.atlases.keys()].join()}`;
   this.themeFrame(timeline.theme);
-  for(const {kind} of timeline.cues)this.atlas(timeline,kind);
+  for(const {kind} of timeline.cues){
+   this.atlas(timeline,kind);
+   if(kind==='left'||kind==='right')this.atlas(timeline,kind,true);
+  }
   return before!==`${this.theme}/${[...this.atlases.keys()].join()}`;
  }
  /** Link the ink and both frame programs (opaque and fading) with one offscreen draw, not on a cue's first frame.
@@ -255,14 +260,14 @@ export class TransitionSignComponent{
   this.frame.removeComponent('render');this.mesh?.destroy();this.mesh=frameMesh(this.app.graphicsDevice,theme);this.frame.addComponent('render',{meshInstances:[new pc.MeshInstance(this.mesh,this.frameMaterial)],layers:[this.layer],castShadows:false,receiveShadows:false});
   this.theme=theme;this.drawnKey='';
  }
- /** One upload per kind and theme. @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {string} kind */
- atlas(timeline,kind){
-  const key=`${timeline.theme}/${kind}`;let atlas=this.atlases.get(key);
+ /** One upload per kind, theme and hand mapping. @param {ReturnType<import('./transition-cue-model.js').createTransitionCueTimeline>} timeline @param {string} kind */
+ atlas(timeline,kind,punch=false){
+  const key=`${timeline.theme}/${kind}${punch&&this.hands?'/punch':''}`;let atlas=this.atlases.get(key);
   if(atlas)return atlas;
-  // Phase 0 does not depend on the boxing duration, so one atlas serves every timeline.
-  const {canvas,parts}=paintAtlas(kind,timeline.theme,timeline.durations.boxing,this.hands),texture=this.inkTexture(`aero-transition-sign-${key}`,canvas.width,canvas.height);
+  const hands=punch&&this.hands?{left:this.hands.right,right:this.hands.left}:this.hands;
+  const {canvas,parts}=paintAtlas(kind,timeline.theme,timeline.durations.boxing,hands),texture=this.inkTexture(`aero-transition-sign-${key}`,canvas.width,canvas.height);
   texture.setSource(canvas);
-  atlas={theme:timeline.theme,texture,size:[canvas.width,canvas.height],parts};this.atlases.set(key,atlas);this.drawnKey='';
+  atlas={theme:timeline.theme,texture,size:[canvas.width,canvas.height],parts,hands};this.atlases.set(key,atlas);this.drawnKey='';
   return atlas;
  }
  /** @param {string} name @param {number} width @param {number} height */

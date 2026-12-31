@@ -84,9 +84,10 @@ renderer.setTransitionCueTimeline([]);assert.equal(hidden,1);
  facade.setTransitionCueTimeline(timeline);facade.app={};
  facade.transitionSign={update(...args){updates.push(args);},hide(){}};
  const model={objects:[{id:'track-0',kind:'track',position:{x:0,y:-2,z:-34},scale:{x:1,y:1,z:1}},{targetId:'far-note',kind:'icon',position:{z:-80},scale:{z:2}}]};
- facade.syncTransitionSign({nowMs:1288},model);
- facade.xr={presenting:true};facade.syncTransitionSign({nowMs:1288},model);
- facade.xr.presenting=false;facade.syncTransitionSign({nowMs:1288},model);
+ facade.syncTransitionSign({nowMs:1288},{...model,presentation:'boxing_lanes'});
+ facade.xr={presenting:true};facade.syncTransitionSign({nowMs:1288},{...model,presentation:'boxing_collider'});
+ facade.xr.presenting=false;facade.syncTransitionSign({nowMs:1288},{...model,presentation:'flow'});
+ assert.deepEqual(updates.map(args=>args[4]),[true,true,false],'use the current presentation for turn colours in flat and XR');
  assert.deepEqual(updates.map(args=>args.slice(1,3)),Array(3).fill([1288,-81]),'facade preserves actual target depth and song time');
  assert.deepEqual(updates.map(([, , ,placement])=>placement?[placement.farZ,placement.surfaceY]:null),[null,[-70,-2],null],'only XR forwards the actual track end and floor');
  facade.app=null;facade.setTransitionCueTimeline([]);facade.app={};updates.length=0;
@@ -291,6 +292,22 @@ try{
     }
    }
   }
+  // On a seek to the same phase in Mixed, only Boxing turns change hand.
+  const hands={left:'#112233',right:'#445566'},mixed=createTransitionCueTimeline(cues);
+  sign.setHandColors(hands);sign.prepare(mixed);
+  const warmed=count('upload');
+  sign.material.setParameter=(name,value)=>{if(name==='uAtlas')sign.bound=value;};
+  for(const cue of cues)for(const boxing of [false,true,false]){
+   sign.update(mixed,cue.startMs+150,-56,null,boxing);
+   const atlas=[...sign.atlases.values()].find(item=>item.texture===sign.bound);
+   if(cue.kind==='left'||cue.kind==='right'){
+    const expected=boxing?(cue.kind==='left'?'right':'left'):cue.kind;
+    const ink=[...atlas.parts.keys()].join('');
+    assert.ok(ink.includes(hands[expected])&&!ink.includes(hands[expected==='left'?'right':'left']),`${cue.kind} boxing=${boxing}: ${ink}`);
+   }else assert.deepEqual(atlas.hands,hands);
+  }
+  assert.equal(count('upload'),warmed,'mode changes reuse prepared turn colours');
+  sign.setHandColors(null);sign.prepare(mixed);
   const before=count('destroy-atlas');sign.mesh={destroy(){}};sign.texture={destroy(){}};sign.root={destroy(){}};sign.dispose();
   assert.equal(count('destroy-atlas')-before,5);
   const late=fresh();late.disposed=true;assert.equal(late.prepare(createTransitionCueTimeline(cues)),false);

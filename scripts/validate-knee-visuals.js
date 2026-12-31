@@ -35,44 +35,28 @@ const near=(a,b,what,eps=1e-9)=>{for(const k of ["x","y","z"])assert.ok(Math.abs
 const sample=(trail,p)=>{const lengths=trail.slice(1).map((q,i)=>Math.hypot(q.x-trail[i].x,q.y-trail[i].y));let r=p*lengths.reduce((a,b)=>a+b,0);
   for(let i=0;i<lengths.length;i++){if(r<=lengths[i]){const t=r/lengths[i];return {x:trail[i].x+(trail[i+1].x-trail[i].x)*t-1.5,y:trail[i].y+(trail[i+1].y-trail[i].y)*t};}r-=lengths[i];}
   return {x:trail.at(-1).x-1.5,y:trail.at(-1).y};};
-{ // Guide dots: one short bead cluster per hand at its ring start, then straight down that hand's trail, eased, onto the knee at contact.
-  for(const side of ["left","right"]){
-    const dots=find(held,side,"trail");
-    assert.equal(dots.assetId,"knee-strike/trail-v1");assert.equal(dots.kneeHand,side);
+{ // Guide dots (Derrick 6:33 PM ET Dec 31): one straight, evenly spaced line per hand from its ring to the knee target,
+  // at every moment, across the lane gap while the knee flies in, for any slam time and ring lead.
+  const line=(parts,side)=>{const dots=find(parts,side,"trail"),ring=find(parts,side,"cue"),knee=parts.find(o=>o.assetId==="knee-strike/target-v1");
     const [a,b]=dots.kneeTrailPoints;assert.equal(dots.kneeTrailPoints.length,2);
-    near({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z},{x:0,y:0,z:0},"cluster centred on the dot point");
-    assert.ok(Math.abs(Math.hypot(b.x-a.x,b.y-a.y)-.36)<1e-9,"a short cluster, not the whole path");
-    const end=trails[side].at(-1),start=trails[side][0],len=Math.hypot(end.x-start.x,end.y-start.y);
-    assert.ok(Math.abs((b.x-a.x)/.36-(end.x-start.x)/len)<1e-9&&Math.abs((b.y-a.y)/.36-(end.y-start.y)/len)<1e-9,"cluster lies along the straight ring-to-knee line");
+    near({x:dots.position.x+a.x,y:dots.position.y+a.y,z:dots.position.z+a.z},ring.position,"first dot on the ring");
+    near({x:dots.position.x+b.x,y:dots.position.y+b.y,z:dots.position.z+b.z},knee.position,"last dot on the knee");
+    assert.equal(dots.kneeTrailPhase,0,"no streaming or clustering");return dots;};
+  for(const slamMs of [200,600])for(const ringLeadMs of [1200,1600,2000,3000]){
+    const p={prepareStartMs:4000-ringLeadMs-400,holdStartMs:4000-ringLeadMs,descentStartMs:4000-slamMs,contactMs:4000,recoveryEndMs:4800};
+    const row={...sequence,phases:p,view:{...view,cuePhase:"hold",sequencePhase:"wait"}};
+    let first=p.holdStartMs-3000;while(at(first,row).length===0)first+=10;
+    for(let now=first;now<4000;now+=Math.max(10,Math.round((4000-first)/40))){const parts=at(now,row);assert.equal(parts.length,5,`all parts at ${now}`);for(const side of ["left","right"])line(parts,side);}
   }
-  assert.equal(find(ready,"left","trail").kneeTrailPhase,0);
-  assert.equal(find(at(3475),"left","trail").kneeTrailPhase,.25);
-  assert.equal(find(at(3775),"left","trail").kneeTrailPhase,.25,"second streaming cycle");
-  assert.equal(find(objects({reducedMotion:true}),"left","trail").kneeTrailPhase,0,"reduced motion: no streaming jitter");
-  assert.deepEqual(find(objects({reducedMotion:true}),"left","trail").position,find(held,"left","trail").position,"reduced motion: the dots still move as a cue");
-  // Before the slam the dots wait at each ring's upper position (its trail start), at ring depth.
-  for(const nowMs of [1400,2400,3000,3399,3400])for(const side of ["left","right"]){
-    const parts=at(nowMs),dots=find(parts,side,"trail"),ring=find(parts,side,"cue");
-    near(dots.position,{x:trails[side][0].x-1.5,y:2.8,z:ring.position.z},`dots at ring start at ${nowMs}`);
-  }
-  // Contact: the dots land on the trail end, the knee.
-  for(const side of ["left","right"])near(find(at(4000),side,"trail").position,{...sample(trails[side],1),z:0},"dots on the knee at contact");
-  // Mid-slam the eased dots linger above the steady clock cue, then slam down late.
-  for(const side of ["left","right"]){
-    const dots=find(at(3700),side,"trail").position,linear=sample(trails[side],.5);
-    near(dots,{...sample(trails[side],.5**1.5),z:timestampToWorldZ(4000,3700)*.5**1.5},"eased mid-slam: dots move from ring depth toward the knee's own depth");assert.ok(dots.y>linear.y+.1,"dots trail the linear cue high");
-  }
-  assert.equal(kneeGuideProgress(phases,3399),0);assert.equal(kneeGuideProgress(phases,3400),0);
-  assert.equal(kneeGuideProgress(phases,3700),.5**1.5);assert.equal(kneeGuideProgress(phases,4000),1);assert.equal(kneeGuideProgress(phases,4500),1);
-  // guideStartMs longer than the slam is clamped to the slam start: never leave before descent.
-  assert.equal(kneeGuideProgress(phases,3400,{guideStartMs:4000,guideCurve:1}),0);assert.equal(kneeGuideProgress(phases,3700,{guideStartMs:4000,guideCurve:1}),.5);
-  assert.equal(kneeGuideProgress(phases,3800,{guideStartMs:200}),0);assert.equal(kneeGuideProgress(phases,3900,{guideStartMs:200,guideCurve:1}),.5);
+  // Caught rings: the line starts at the hand-held ring.
+  const caught={...sequence,view:{...view,hands:{left:hand(trails.left[0],{x:1.3,y:2.1},.3),right:hand(trails.right[0],{x:1.7,y:2.0},.3)}}};
+  for(const now of [2500,3300,3700,3990])for(const side of ["left","right"])line(at(now,caught),side);
+  assert.deepEqual(find(objects({reducedMotion:true}),"left","trail").kneeTrailPoints,find(held,"left","trail").kneeTrailPoints,"reduced motion: same line");
+  // The look settings stay accepted (old three-key and five-key); bad values are refused.
   const look=extra=>({kneePresentation:{sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,...extra}});
-  near(find(at(3700,sequence,look({guideCurve:1})),"left","trail").position,{...sample(trails.left,.5),z:timestampToWorldZ(4000,3700)*.5},"guideCurve 1 is linear");
-  near(find(at(3700,sequence,look({guideStartMs:200})),"left","trail").position,{x:-.5,y:2.8,z:0},"a short guide start waits at the ring");
-  // The old three-key look and the new five-key look are both accepted; bad guide values are not.
   assert.equal(at(3250,sequence,look({})).length,5);assert.equal(at(3250,sequence,look({guideStartMs:4000,guideCurve:.3})).length,5);
   for(const bad of [{guideStartMs:199},{guideStartMs:4001},{guideCurve:.29},{guideCurve:4.1},{guideCurve:"1"},{guideStartMs:null},{extra:1}])assert.throws(()=>at(3250,sequence,look(bad)),/knee presentation/,JSON.stringify(bad));
+  assert.equal(kneeGuideProgress(phases,3400),0);assert.equal(kneeGuideProgress(phases,4000),1);
 }
 // The displayed leg uses its canonical cell, not a grabbing hand's trail end; it waits at ring depth below the rings.
 const leftGrab=at(3500,{...sequence,endpointSide:"right",trails:{left:trails.left},view:{...view,hands:{left:view.hands.left}}});
@@ -104,9 +88,9 @@ for(const presentation of ["flow","boxing_collider"]){
     const parts=at(nowMs,sequence,{presentation});assert.equal(parts.length,5);
     for(const [side,part] of [["left","cue"],["right","cue"],["left","trail"],["right","trail"],["left","endpoint"]]){
       const o=find(parts,side,part),ringZ=nowMs<2400?timestampToWorldZ(2400,nowMs):Math.max(0,timestampToWorldZ(4000,nowMs)),kneeZ=timestampToWorldZ(4000,nowMs);
-      const expected=part==="cue"?ringZ:part==="endpoint"?kneeZ:ringZ+(kneeZ-ringZ)*kneeGuideProgress(phases,nowMs);
+      const expected=part==="endpoint"?kneeZ:ringZ;
       assert.ok(Math.abs(o.position.z-expected)<1e-9,`${side} ${part} depth at ${nowMs}: ${o.position.z} vs ${expected}`);
-      assert.equal(o.alpha,1);assert.equal(o.sortDepth,o.position.z);
+      assert.equal(o.alpha,1);if(part!=="trail")assert.equal(o.sortDepth,o.position.z);
     }
   }
   for(const change of [{kneeHandSequences:[]},{kneeHandSequences:undefined},{kneeEnabled:false},{overlay:"tracking_lost"}])assert.deepEqual(objects({...change,presentation}),[]);
@@ -170,7 +154,8 @@ const impact=at(3950,hit),pop=at(4025,hit),fall=at(4450,hit);
 assert.equal(impact.length,5);assert.equal(fall.length,5);
 for(const side of ["left","right"]){
   const dots=find(impact,side,"trail");assert.equal(dots.kneeTrailPhase,0);
-  assert.deepEqual(dots.position,{x:trails[side].at(-1).x-1.5,y:trails[side].at(-1).y,z:0},"a hit lands the dots on the knee");
+  const knee=impact.find(o=>o.assetId==="knee-strike/target-v1"),end=dots.kneeTrailPoints[1];
+  near({x:dots.position.x+end.x,y:dots.position.y+end.y,z:dots.position.z+end.z},knee.position,"on a hit the line still ends on the knee");
   assert.ok(find(fall,side,"trail").alpha===find(fall,"left","endpoint").alpha,"dots fade with the knee");
 }
 for(const side of ["left","right"]){
@@ -236,6 +221,9 @@ for(const side of ["left","right","left"]){
   const [a,b]=trail.kneeTrailPoints;
   for(let i=0;i<21;i++){const p=bead(String(i).padStart(2,"0")),t=i/20,off=Math.hypot(p.x-(a.x+(b.x-a.x)*t),p.y-(a.y+(b.y-a.y)*t));assert.ok(off<.03,`cluster bead ${i} off the line by ${off}`);}
   assert.ok(root.findByName(side).children.every(c=>c.getLocalScale().equals(new Vec3(1,1,1))));
+  // A long ring-to-knee line across the lane gap: 21 beads, first on the ring, last on the knee, evenly spaced, straight.
+  const gap={...trail,kneeTrailPoints:[{x:0,y:0,z:0},{x:.4,y:-2.6,z:-9}],kneeTrailPhase:0};apply(gap);
+  for(let i=0;i<21;i++){const p=bead(String(i).padStart(2,"0")),t=i/20;near({x:p.x,y:p.y,z:p.z},{x:.4*t,y:-2.6*t,z:-9*t},`even bead ${i}`,1e-9);}
 }
 trailScene.destroy();
 // Stage real scene objects through the same native pool slot, including both hidden and visible groups.

@@ -806,15 +806,6 @@ export function kneeGuideProgress(phases,nowMs,look){
   return Math.pow(clamp((nowMs-fromMs)/spanMs,0,1),guideCurve);
 }
 /** Arc-length point on a judge-space trail (the judge's own sampling). @param {readonly AeroKneeHandPoint[]} trail @param {number} progress @returns {AeroKneeHandPoint} */
-function kneeTrailPoint(trail,progress){
-  const lengths=trail.slice(1).map((p,i)=>Math.hypot(p.x-trail[i].x,p.y-trail[i].y));
-  let remaining=clamp(progress,0,1)*lengths.reduce((a,b)=>a+b,0);
-  for(let i=0;i<lengths.length;i++){
-    if(remaining<=lengths[i]){const t=remaining/lengths[i],a=trail[i],b=trail[i+1];return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}
-    remaining-=lengths[i];
-  }
-  return {...trail[trail.length-1]};
-}
 /** @param {AeroGameplayFrame} frame @param {readonly AeroKneeHandSequence[]} sequences @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config @returns {AeroGameplaySceneObject[]} */
 function kneeHandSequenceObjects(frame,sequences,tuning,config){
   const objects=[],now=frame.nowMs,look=frame.kneePresentation??defaultKneePresentation;
@@ -844,12 +835,15 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
     const passingZ=Math.max(0,timestampToWorldZ(beatCenterMs,now,unitsPerMs));
     const alpha=liveAlpha*fade*(frame.ghostNotes===true?ghostNotesAlpha(now,Math.min(phases.holdStartMs,Math.max(joinMs,sequence.ghostStartMs??joinMs)),phases.holdStartMs):1);
     if(alpha===0)continue;
-    // All three wait at the athlete through the ready gap and the slam, then pass together on a miss.
+    // The rings wait at the athlete through the ready gap and the slam; on a miss all three pass together.
     const ringZ=contact===null?timestampToWorldZ(phases.holdStartMs,Math.min(now,phases.holdStartMs),unitsPerMs)+passingZ:0;
     const kneeZ=contact===null?timestampToWorldZ(beatCenterMs,now,unitsPerMs):0;
-    // A real hit lands the dots on the knee; they ride its bonk and fade with it.
-    const guide=contact===null?kneeGuideProgress(phases,now,look):1;
     const bonk=frame.reducedMotion?0:Math.sin(Math.PI*Math.min(1,motion*4)),bonkY=.16*bonk-motion*motion*.45;
+    // Dec9 canonical knee cells are left (1,0) / right (2,0). Exactly one knee
+    // per strike; endpointSide is authored, alternating and already mirrored.
+    // It flies in on its own beat (contact), at its knee cell below the rings.
+    const endpoint=kneeHandPresentationPoint({x:endpointSide==="left"?1:2,y:0});
+    const target=sceneObject(`knee-hand-${eventId}-${endpointSide}-endpoint`,"icon",endpointSide,eventId,{x:endpoint.x,y:endpoint.y+liftY+bonkY,z:kneeZ+motion*.2},{x:noteScale*(1+.22*bonk),y:noteScale*(1-.28*bonk),z:noteScale},null,"knee-strike/target-v1",motion*.55,alpha,null,false,liveAlpha<1,null,null,kneeZ,10,null,null,null,null,missed?MISS_COLOR:null);
     for(const hand of /** @type {const} */(["left","right"])){
       const handView=view.hands[hand],trail=trails[hand];if(!handView||!trail)continue;
       const id=`knee-hand-${eventId}-${hand}`;
@@ -859,21 +853,13 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
       const ringSize=noteScale*(1+.18*Math.sin(Math.PI*Math.min(1,motion*5)));
       const ring=sceneObject(`${id}-cue`,"icon",hand,eventId,{x:ringPosition.x+(hand==="left"?-1:1)*motion*.3,y:ringPosition.y+liftY-motion*motion*1.4,z:ringZ+motion*.25},{x:ringSize,y:ringSize,z:ringSize},null,"knee-strike/grabber-v1",motion===0?0:motion*(hand==="left"?-1:1)*1.2,alpha,null,false,liveAlpha<1,null,null,ringZ,10,null,null,null,null,missed?MISS_COLOR:contact===null?null:"#808080");
       objects.push(Object.freeze({...ring,kneeHand:hand,kneeTiltXRad:motion*.7}));
-      // This hand's short bead cluster sits at the ring start, then rides straight down
-      // its trail to the knee on the eased guide clock, landing on it at contactMs.
-      const dot=kneeHandPresentationPoint(kneeTrailPoint(trail,guide)),dotZ=ringZ+(kneeZ-ringZ)*guide;
-      const ahead=kneeHandPresentationPoint(kneeTrailPoint(trail,1)),behind=kneeHandPresentationPoint(trail[0]);
-      const length=Math.hypot(ahead.x-behind.x,ahead.y-behind.y),half=KNEE_GUIDE_CLUSTER_WU/2;
-      const dx=(ahead.x-behind.x)/length*half,dy=(ahead.y-behind.y)/length*half;
-      const dots=sceneObject(`${id}-trail`,"icon",hand,eventId,{x:dot.x,y:dot.y+liftY+(guide===1?bonkY:0),z:dotZ+(guide===1?motion*.2:0)},{x:1,y:1,z:1},null,"knee-strike/trail-v1",0,alpha,null,false,liveAlpha<1,null,null,dotZ,10,null,null,null,null,missed?MISS_COLOR:null);
-      objects.push(Object.freeze({...dots,kneeHand:hand,kneeTiltXRad:0,kneeTrailPoints:Object.freeze([{x:-dx,y:-dy,z:0},{x:dx,y:dy,z:0}]),
-        kneeTrailPhase:frame.reducedMotion||contact!==null||now<phases.descentStartMs||now>=beatCenterMs?0:((now-phases.descentStartMs)/(beatCenterMs-phases.descentStartMs)*2)%1}));
+      // The guide dots are one straight, evenly spaced line from this ring's centre to the
+      // knee target, every frame: across the lane gap while the knee is still flying in,
+      // shrinking as it closes and as the caught ring moves with the hand.
+      const from=ring.position,to=target.position;
+      const dots=sceneObject(`${id}-trail`,"icon",hand,eventId,{...from},{x:1,y:1,z:1},null,"knee-strike/trail-v1",0,alpha,null,false,liveAlpha<1,null,null,Math.max(from.z,to.z),10,null,null,null,null,missed?MISS_COLOR:null);
+      objects.push(Object.freeze({...dots,kneeHand:hand,kneeTiltXRad:0,kneeTrailPoints:Object.freeze([{x:0,y:0,z:0},{x:to.x-from.x,y:to.y-from.y,z:to.z-from.z}]),kneeTrailPhase:0}));
     }
-    // Dec9 canonical knee cells are left (1,0) / right (2,0). Exactly one knee
-    // per strike; endpointSide is authored, alternating and already mirrored.
-    // It flies in on its own beat (contact), at its knee cell below the rings.
-    const endpoint=kneeHandPresentationPoint({x:endpointSide==="left"?1:2,y:0});
-    const target=sceneObject(`knee-hand-${eventId}-${endpointSide}-endpoint`,"icon",endpointSide,eventId,{x:endpoint.x,y:endpoint.y+liftY+bonkY,z:kneeZ+motion*.2},{x:noteScale*(1+.22*bonk),y:noteScale*(1-.28*bonk),z:noteScale},null,"knee-strike/target-v1",motion*.55,alpha,null,false,liveAlpha<1,null,null,kneeZ,10,null,null,null,null,missed?MISS_COLOR:null);
     // The star faces down and toward the athlete (+45° X), where the rising knee comes from; the bonk knocks it back up.
     objects.push(Object.freeze({...target,kneeHand:endpointSide,kneeTiltXRad:Math.PI/4-motion*.8}));
   }
@@ -881,7 +867,7 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
 }
 /** Knee look settings supplied by the host. Null fly-in height uses the ordinary note height.
  * The guide cluster is a short run of the 21 trail beads (world units along the trail). */
-const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,KNEE_GUIDE_CLUSTER_WU=.36,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,guideStartMs:1500,guideCurve:1.5});
+const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,guideStartMs:1500,guideCurve:1.5});
 /** @param {unknown} value */
 function isValidKneePresentation(value){
   // guideStartMs and guideCurve are optional, so older three-key hosts still work.

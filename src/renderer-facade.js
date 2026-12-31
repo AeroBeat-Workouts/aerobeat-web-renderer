@@ -2517,24 +2517,22 @@ export class AeroPlayCanvasRenderer {
           const bead=group.findByName(`${side}/bead-${String(i).padStart(2,"0")}`);
           if(!bead)throw new Error("Approved C1 trail bead missing");
           // Evenly spaced along the guide line: bead i sits at i/20 of the way from ring to knee.
-          const p=bead.getLocalPosition(),sign=side==="left"?-1:1;
-          return {bead,t:i/20,deviation:p.x-sign*(.5+.25*p.y)};
+          return {bead,t:i/20};
         });
         this.kneeTrailSources.set(group,sources);
       }
       const points=object.kneeTrailPoints;
       const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.y-points[i].y,(p.z??0)-(points[i].z??0)));
-      // The knee guide is a straight line of evenly spaced beads: the authored C1 wiggle is not used.
-      const total=lengths.reduce((a,b)=>a+b,0),phase=object.kneeTrailPhase??0,wiggle=0;
-      for(const {bead,t,deviation} of sources){
+      // The knee guide is a straight line of evenly spaced beads (no authored C1 wiggle).
+      const total=lengths.reduce((a,b)=>a+b,0),phase=object.kneeTrailPhase??0;
+      for(const {bead,t} of sources){
         // Only wrap moving beads: at rest the authored last bead stays at t=1.
         let remaining=(phase>0?(t+phase)%1:t)*total,index=0;
         while(index<lengths.length-1&&remaining>lengths[index])remaining-=lengths[index++];
         // A collapsed guide (zero length) keeps every bead clustered on its start.
         const fraction=lengths[index]>0?remaining/lengths[index]:0,a=points[index],b=points[index+1];
-        // Preserve the authored C1 lateral deviation and actual bead meshes;
-        // only their positions follow the supplied calibrated polyline.
-        bead.setLocalPosition(a.x+(b.x-a.x)*fraction+deviation*wiggle,a.y+(b.y-a.y)*fraction,(a.z??0)+((b.z??0)-(a.z??0))*fraction);
+        // The actual bead meshes are kept; only their positions follow the supplied line.
+        bead.setLocalPosition(a.x+(b.x-a.x)*fraction,a.y+(b.y-a.y)*fraction,(a.z??0)+((b.z??0)-(a.z??0))*fraction);
       }
     }
   }

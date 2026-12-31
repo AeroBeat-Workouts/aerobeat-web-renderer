@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import * as pc from 'playcanvas';
 import { createAeroPlayCanvasRenderer } from '../src/index.js';
 import { createTransitionCueTimeline } from '../src/transition-cue-model.js';
-import { TransitionSignComponent, videoPanelPlacement, transitionSignParts } from '../src/transition-sign-component.js';
+import { TransitionSignComponent, videoPanelPlacement, transitionSignParts, countdownPath } from '../src/transition-sign-component.js';
 import { VIDEO_PANEL, videoPanelLayout, bindVideoPanel } from '@aerobeat/web-ui/video-panel';
 import { saberPath,gloveSource,footPaths,arrowSource,transitionLabels,transitionPalettes } from '../src/transition-sign-art.js';
 // Keep the old module surfaces exact; do not expose the leaf's extra frame/draw API.
@@ -251,6 +251,16 @@ try{
   assert.equal(calls.findLast(([key])=>key==='fillText')[1],label);
  }
  component.update(empty,0,-56);assert.equal(root.enabled,false);
+ // Dec 31: New Year's countdown fills a diamond (its frame's shape) from the top, clockwise; other themes keep the circle.
+ {
+  const path=(theme,progress)=>{const rec=[];countdownPath(new Proxy({},{get:(_,key)=>(...args)=>rec.push([key,...args.map(v=>Math.round(v))])}),theme,progress);return rec;};
+  assert.deepEqual(path('aqua',.5).map(([key])=>key),['arc']);assert.deepEqual(path('winter',.5).map(([key])=>key),['arc']);
+  assert.deepEqual(path('newyear',0),[['moveTo',0,-420]]);
+  assert.deepEqual(path('newyear',1/3),[['moveTo',0,-420],['lineTo',420,0],['lineTo',280,140]]);
+  assert.deepEqual(path('newyear',2/3),[['moveTo',0,-420],['lineTo',420,0],['lineTo',0,420],['lineTo',-140,280]]);
+  assert.deepEqual(path('newyear',1).map(([key])=>key),['moveTo','lineTo','lineTo','lineTo','lineTo','closePath']);
+  assert.ok(path('newyear',.99).every(([key])=>key!=='arc'));
+ }
  component.dispose();component.dispose();assert.equal(calls.filter(([key])=>key==='destroy-texture').length,1);
  assert.equal(calls.filter(([key])=>key==='destroy-atlas').length,5,'all five prepared atlases released once');assert.equal(component.atlases.size,0);assert.equal(calls.filter(([key])=>key==='destroy-root').length,1);assert.equal(calls.filter(([key])=>key==='destroy-mesh').length,1);
  // 8 MB saved per frame: after prepare(), a full cue of every kind poses parts and uploads nothing.

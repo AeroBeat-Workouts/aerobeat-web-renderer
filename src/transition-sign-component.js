@@ -130,6 +130,20 @@ export function xrSignBounds(placement){
  return {x:placement.currentLane?.pivot.x??0,bottom:placement.surfaceY+.05*scale,z:placement.farZ,scale};
 }
 
+/** The countdown's progress line, from the top clockwise. New Year's sign is a diamond, so its line traces a diamond
+ * inside the frame (Derrick, Dec 31); other themes keep the circle.
+ * @param {CanvasRenderingContext2D} ctx centred on the sign @param {string} theme @param {number} progress 0..1 */
+export function countdownPath(ctx,theme,progress){
+ if(theme!=='newyear'){ctx.arc(0,0,356,-Math.PI/2,2*Math.PI*progress-Math.PI/2);return;}
+ const r=420,corners=[[0,-r],[r,0],[0,r],[-r,0],[0,-r]],along=Math.max(0,Math.min(1,progress))*4;
+ ctx.moveTo(0,-r);
+ for(let i=0;i<4&&along>i;i++){
+  const f=Math.min(1,along-i),[x0,y0]=corners[i],[x1,y1]=corners[i+1];
+  ctx.lineTo(x0+(x1-x0)*f,y0+(y1-y0)*f);
+ }
+ if(along>=4)ctx.closePath();
+}
+
 /** One world-space sign. No timers, SDK dispatch, camera movement, or hidden rAF. */
 export class TransitionSignComponent{
  /** @param {pc.AppBase} app @param {pc.Entity} parent @param {number} [layer] Existing gameplay target layer keeps translucent walls composited in depth order. */
@@ -189,8 +203,8 @@ export class TransitionSignComponent{
   if(countdown){
    const ctx=this.context;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,INK_SIZE,INK_SIZE);
    ctx.save();ctx.translate(512,512);
-   ctx.beginPath();ctx.arc(0,0,356,-Math.PI/2,2*Math.PI*countdown.progress-Math.PI/2);
-   ctx.lineWidth=32;ctx.strokeStyle='#65eaff';ctx.stroke();
+   ctx.beginPath();countdownPath(ctx,this.theme,countdown.progress);
+   ctx.lineWidth=32;ctx.lineJoin='miter';ctx.strokeStyle='#65eaff';ctx.stroke();
    ctx.font='bold 600px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.strokeStyle='#05080c';ctx.strokeText(countdown.label,0,20);ctx.fillStyle='#fff';ctx.fillText(countdown.label,0,20);ctx.restore();
    this.texture.setSource(this.canvas);

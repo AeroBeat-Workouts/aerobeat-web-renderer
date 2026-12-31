@@ -52,7 +52,11 @@ import { defaultGameplayVisualExperimentConfig, normalizeGameplayVisualExperimen
 export const gameplayIconIds = Object.freeze(["boxing.glove","boxing.guard.crossed","boxing.guard.standard","boxing.hook.left","boxing.hook.right","boxing.squat","boxing.straight.left","boxing.straight.right","boxing.uppercut.left","boxing.uppercut.right","boxing.weave.left","boxing.weave.right","calibration.tpose","feedback.great","flow.directional","flow.directionless"]);
 const GAMEPLAY_CELL_SIZE=0.94;
 const BOXING_LANE_WIDTH=1.7,BOXING_LANE_CANONICAL_TOP=2.47,BOXING_LANE_CANONICAL_BOTTOM=-.47,BOXING_LANE_CENTER_Y=(BOXING_LANE_CANONICAL_TOP+BOXING_LANE_CANONICAL_BOTTOM)/2,BOXING_LANE_HEIGHT=BOXING_LANE_CANONICAL_TOP-BOXING_LANE_CANONICAL_BOTTOM;
-function boxingLanes(config){const half=config.boxingLaneSeparationWorldUnits/2;return Object.freeze([Object.freeze({lane:"left",x:-half,y:BOXING_LANE_CENTER_Y,width:BOXING_LANE_WIDTH}),Object.freeze({lane:"right",x:half,y:BOXING_LANE_CENTER_Y,width:BOXING_LANE_WIDTH})]);}
+/** @type {{separation:number,lanes:ReturnType<typeof makeBoxingLanes>}|null} */ let lastBoxingLanes=null;
+/** The two lanes change only with their separation; every Boxing note asks for them. */
+function boxingLanes(config){const separation=config.boxingLaneSeparationWorldUnits;if(!lastBoxingLanes||!Object.is(lastBoxingLanes.separation,separation))lastBoxingLanes={separation,lanes:makeBoxingLanes(separation)};return lastBoxingLanes.lanes;}
+/** @param {number} separation */
+function makeBoxingLanes(separation){const half=separation/2;return Object.freeze([Object.freeze({lane:"left",x:-half,y:BOXING_LANE_CENTER_Y,width:BOXING_LANE_WIDTH}),Object.freeze({lane:"right",x:half,y:BOXING_LANE_CENTER_Y,width:BOXING_LANE_WIDTH})]);}
 export const gameplayWorldGrid = Object.freeze({ columns:/** @type {4} */(4),rows:/** @type {3} */(3),columnX:Object.freeze([-1.5,-0.5,0.5,1.5]),rowY:Object.freeze([2,1,0]),floorY:-0.72 });
 export const defaultGameplayTimingWindow = Object.freeze({ beforeMs:180,afterMs:180 });
 export const gameplaySceneRenderOrder = Object.freeze(["world_opaque","grid_timing_tiles","guidance_bands","targets","world_transparent_shadows_track_walls_feedback"]);
@@ -160,7 +164,7 @@ export const defaultRendererThemeTokens = Object.freeze({ leftHandColor:"#2693ff
 
 /** Absolute authoritative time mapping. No engine delta participates. @param {number} timestampMs @param {number} nowMs @param {number} [worldUnitsPerMs] */
 export function timestampToWorldZ(timestampMs,nowMs,worldUnitsPerMs=defaultRendererTuning.worldUnitsPerMs){
-  if(![timestampMs,nowMs,worldUnitsPerMs].every(Number.isFinite)||worldUnitsPerMs<=0)throw new TypeError("World time mapping is invalid");
+  if(!Number.isFinite(timestampMs)||!Number.isFinite(nowMs)||!Number.isFinite(worldUnitsPerMs)||worldUnitsPerMs<=0)throw new TypeError("World time mapping is invalid");
   const deltaMs=timestampMs-nowMs;
   return deltaMs===0?0:-deltaMs*worldUnitsPerMs;
 }
@@ -469,7 +473,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const appearanceColor=isDynamicNoteFillTarget(target)?(target.hand==="left"?theme.leftHandColor:target.hand==="right"?theme.rightHandColor:null):null;
   if(target.kind==="obstacle"&&target.gameplayGeometry===undefined)throw new TypeError("Obstacle targets require normalized continuous geometry");
   const continuousObstacle=target.kind==="obstacle";
-  const interval=continuousObstacle?obstacleInterval(target):Object.freeze({startMs:target.beatCenterMs,endMs:target.beatCenterMs});
+  const interval=continuousObstacle?obstacleInterval(target):{startMs:target.beatCenterMs,endMs:target.beatCenterMs};
   const latest=interval.endMs+window.afterMs+tuning.spentCullMs;
   const obstacleNormalSpawnMs=continuousObstacle&&Number.isFinite(target.normalSpawnMs)?target.normalSpawnMs:null,obstacleSkyStartMs=obstacleNormalSpawnMs===null?null:Math.max(0,obstacleNormalSpawnMs-presentationConfig.skyPreludeDurationMs);
   const trajectoryStart=obstacleNormalSpawnMs!==null?(presentationConfig.skyMode==="prelude"?obstacleSkyStartMs:obstacleNormalSpawnMs):Number.isFinite(target.bounceStartMs)&&Number.isFinite(target.normalSpawnMs)&&Number.isFinite(target.skyPreludeStartMs)?(presentationConfig.skyMode==="prelude"?Number(target.skyPreludeStartMs):Number(target.normalSpawnMs)):null;
@@ -510,7 +514,7 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   const positions=targetPositions(frame,target,presentationConfig,reach);
   // The ">>" lane-change final note is the turn warning itself: Ghost never fades it, its icon or its orbs.
   const ghostEligible=(target.kind==="flow"||target.kind==="punch"||target.kind==="guard")&&!laneChangeFinalOf(target);
-  const normalSpawnMs=noteSpawnTiming(target,tuning,presentationConfig).normalSpawnMs;
+  const spawnTiming=noteSpawnTiming(target,tuning,presentationConfig),normalSpawnMs=spawnTiming.normalSpawnMs;
   const ghostAlpha=frame.ghostNotes===true&&ghostEligible?ghostNotesAlpha(frame.nowMs,Math.max(normalSpawnMs,target.bounceStartMs??normalSpawnMs),target.beatCenterMs):1;
   if(target.bounceStartMs!==undefined&&(!Number.isFinite(target.bounceStartMs)||target.bounceStartMs<0||target.bounceStartMs>target.beatCenterMs))throw new TypeError("Gameplay target bounce start is invalid");
   if(target.normalSpawnMs!==undefined&&(!Number.isFinite(target.normalSpawnMs)||target.normalSpawnMs<0||target.normalSpawnMs>target.beatCenterMs))throw new TypeError("Gameplay target normal spawn is invalid");
@@ -518,8 +522,8 @@ function targetObjects(frame,target,window,successZone,theme,tuning,presentation
   // 0.0.55 W3: the icon's rendered position (base + bounce/sky Y offset + state Z) comes from the
   // shared `iconRenderPosition` helper — the same helper `colliderOverlayObjects` anchors at, so
   // icon and overlays are guaranteed to agree (behavior-identical to the pre-refactor inline math).
-  const iconAnchor=iconRenderPosition(frame,target,tuning,presentationConfig,reach,positions);
-  const {spawnMs:hardGateMs}=noteSpawnTiming(target,tuning,presentationConfig);
+  const iconAnchor=iconRenderPosition(frame,target,tuning,presentationConfig,reach,positions,spawnTiming,state);
+  const hardGateMs=spawnTiming.spawnMs;
   if(state!=="hit"&&state!=="miss"&&frame.nowMs<hardGateMs)return{objects:[],feedback:[]};
   const totalOffset=iconAnchor.y-(positions[0]?.y??0),iconPositions=totalOffset===0?positions:positions.map((position)=>({x:position.x,y:position.y+totalOffset}));
   const resolved=state==="hit"||state==="miss",missCommit=ownEnumerableDataAdmission(target,"missCommitMs"),missCommitMs=missCommit.admitted?missCommit.value:undefined,feedbackProgress=ownEnumerableDataAdmission(target,"feedbackProgress"),feedbackProgressValue=feedbackProgress.admitted?feedbackProgress.value:undefined;
@@ -586,7 +590,7 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning,trackWidth=T
   const supplied=frame.guidanceBeatTimestampsMs;
   if(supplied!==undefined&&(!Array.isArray(supplied)||supplied.length>MAX_GUIDANCE_BEAT_TIMESTAMPS||supplied.some((value)=>!Number.isFinite(value)||value<0||value>86_400_000)))throw new TypeError("Guidance beat timestamps are invalid");
   if(mode!=="song_beat_grid"&&supplied?.length)throw new TypeError("Guidance beat timestamps require song beat-grid mode");
-  /** @type {{identity:string,beatCenterMs:number,members:AeroRenderableTarget[]}[]} */ const groups=[];
+  /** @type {{identity:string,beatCenterMs:number,members:AeroRenderableTarget[]|null}[]} */ const groups=[];
   const byIdentity=new Map();
   for(const target of targets){
     if(!Object.hasOwn(target,"arrivalGroupIdentity"))continue;
@@ -594,7 +598,7 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning,trackWidth=T
     const identity=target.arrivalGroupIdentity;
     if(typeof identity!=="string"||identity.length<1||identity.length>128)throw new TypeError("Arrival group identity is invalid");
     const existing=byIdentity.get(identity);if(existing&&existing.beatCenterMs!==target.beatCenterMs)throw new TypeError("Arrival group identity conflicts");
-    const group=existing??{identity,beatCenterMs:target.beatCenterMs,members:[]};group.members.push(target);byIdentity.set(identity,group);
+    if(existing)existing.members?.push(target);else byIdentity.set(identity,{identity,beatCenterMs:target.beatCenterMs,members:mode==="target_arrivals"?[target]:null});
   }
   groups.push(...byIdentity.values());
   if(mode==="off")return Object.freeze({objects:Object.freeze([]),culledCount:0});
@@ -611,7 +615,7 @@ function buildGuidanceBands(frame,targets,window,mode,config,tuning,trackWidth=T
     const values=supplied??[];if(new Set(values).size!==values.length||values.some((value,index)=>index>0&&value<=values[index-1]))throw new TypeError("Guidance beat timestamps must be unique and strictly increasing");
     anchors=values.filter((value)=>value>=minMs&&value<=maxMs).sort((left,right)=>right-left);cap=MAX_SONG_GUIDANCE_BANDS;
   }else{
-    anchors=groups.filter((group)=>group.beatCenterMs>=frame.nowMs&&group.beatCenterMs<=maxMs&&group.members.some((target)=>target.judgement!=="hit"&&target.judgement!=="miss")).sort((a,b)=>a.beatCenterMs-b.beatCenterMs||a.identity.localeCompare(b.identity)).map((group)=>group.beatCenterMs);
+    anchors=groups.filter((group)=>group.beatCenterMs>=frame.nowMs&&group.beatCenterMs<=maxMs&&group.members?.some((target)=>target.judgement!=="hit"&&target.judgement!=="miss")).sort((a,b)=>a.beatCenterMs-b.beatCenterMs||a.identity.localeCompare(b.identity)).map((group)=>group.beatCenterMs);
     anchors=[...new Set(anchors)].sort((left,right)=>right-left);cap=MAX_TARGET_ARRIVAL_BANDS;
   }
   /** @type {{z:number,alpha:number,continuation:boolean}[]} */ const entries=anchors.slice(0,cap).map((timestamp)=>({z:timestampToWorldZ(timestamp,frame.nowMs,tuning.worldUnitsPerMs),alpha:.32,continuation:false}));
@@ -640,13 +644,11 @@ function guidanceBand(frame,index,z,alpha,trackWidth=TRACK_WIDTH_WU){const span=
  * @param {AeroGameplayFrame} frame @param {AeroRenderableTarget} target @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} presentationConfig @param {AeroFrameRowReach} reach
  * @returns {AeroWorldPosition}
  */
-export function iconRenderPosition(frame,target,tuning,presentationConfig,reach,positions=targetPositions(frame,target,presentationConfig,reach)){
+export function iconRenderPosition(frame,target,tuning,presentationConfig,reach,positions=targetPositions(frame,target,presentationConfig,reach),spawnTiming=noteSpawnTiming(target,tuning,presentationConfig),knownState=undefined){
   const base=positions[0]??Object.freeze({x:0,y:0});
   const isBomb=target.kind==="bomb",bounceEligible=!isBomb&&isBeatBounceSemanticTarget(target),hasTrajectory=target.bounceStartMs!==undefined&&target.normalSpawnMs!==undefined&&target.skyPreludeStartMs!==undefined;
-  const {normalSpawnMs,skyStartMs}=noteSpawnTiming(target,tuning,presentationConfig);
-  const interval=target.kind==="obstacle"?obstacleInterval(target):Object.freeze({startMs:target.beatCenterMs,endMs:target.beatCenterMs});
-  const window=timingWindow(frame);
-  const state=targetState(target,frame.nowMs,interval,window);
+  const {normalSpawnMs,skyStartMs}=spawnTiming;
+  const state=knownState??targetState(target,frame.nowMs,target.kind==="obstacle"?obstacleInterval(target):{startMs:target.beatCenterMs,endMs:target.beatCenterMs},timingWindow(frame));
   const effectiveBounceStart=Math.max(normalSpawnMs,target.bounceStartMs??normalSpawnMs);
   const bounceOffset=bounceEligible&&hasTrajectory&&state!=="hit"&&state!=="miss"?testPresentationBounceOffsetY(frame.nowMs,effectiveBounceStart,target.beatCenterMs,presentationConfig):0;
   const skyOffset=(bounceEligible&&hasTrajectory||isBomb)&&state!=="hit"&&state!=="miss"?testPresentationSkyOffsetY(frame.nowMs,skyStartMs,normalSpawnMs,presentationConfig):0;
@@ -706,7 +708,7 @@ function projectTargetPositions(frame,target,config,reach){
     if(frame.presentation==="boxing_collider"&&(target.cells.length>0||target.cell!==null)){
       const effectiveCells=target.cells.length>0?target.cells:[target.cell];
       const applyReach=(position)=>({x:position.x,y:targetY??presentationRowY(reach,gridRowFromWorldY(position.y))});
-      return effectiveCells.map(worldPositionForCell).filter(Boolean).map(applyReach);
+      return cellPositions(effectiveCells,applyReach);
     }
     const lane=lanes.find(entry=>entry.lane===(target.lane??target.hand));return lane?[{x:lane.x,y:targetY??lane.y}]:[];
   }
@@ -718,8 +720,10 @@ function projectTargetPositions(frame,target,config,reach){
     return /** @type {{x:number,y:number}[]} */(pair.map(applyReach));
   }
   const cells=target.cells.length?target.cells:target.cell===null?[]:[target.cell];
-  return cells.map(worldPositionForCell).filter(Boolean).map(applyReach);
+  return cellPositions(cells,applyReach);
 }
+/** Placed cells only, in order. @param {readonly (number|null)[]} cells @param {(position:{x:number,y:number})=>{x:number,y:number}} place */
+function cellPositions(cells,place){const out=[];for(const cell of cells){const position=worldPositionForCell(/** @type {number} */(cell));if(position)out.push(place(position));}return out;}
 /** @param {AeroRenderableTarget} target */
 function targetRole(target){return target.kind==="guard"?"guard":target.kind==="obstacle"||target.kind==="bomb"?"obstacle":target.kind==="safe"?"safe":target.hand==="left"?"left":target.hand==="right"?"right":"neutral";}
 /** @param {AeroRenderableTarget} target @param {number} nowMs @param {{startMs:number,endMs:number}} interval @param {{beforeMs:number,afterMs:number}} window @returns {AeroSceneTargetState} */
@@ -1110,9 +1114,9 @@ export function aftermathObjects(entry,nowMs,tuning=defaultRendererTuning,guardP
   const asset=shapeAsset||fallbackAsset;
   if(entry.family==="flow"&&entry.mode==="slice"){
     const objects=[];
+    const pose=aftermathPose(entry,elapsedMs,tuning,fadeSettings);
+    if(pose===null)return objects;
     for(const sign of[-1,1]){
-      const pose=aftermathPose(entry,elapsedMs,tuning,fadeSettings);
-      if(pose===null)continue;
       const offsetX=aftermathSliceOffsetX(entry,sign,tuning);
       const halfPhase=seedPhase(entry.seed,sign===1?21:23)*Math.PI*.75;
       objects.push(aftermathSceneObject(`${entry.targetId}:aftermath:half${sign===1?"+":"-"}`,entry,role,pose.x+offsetX,pose.y,pose.z,pose.rotationZRad+(entry.shape==="arrow"&&entry.direction?directionRotation(entry.direction):0)+halfPhase*Math.min(1,elapsedMs/120),pose.alpha,asset,elapsedMs,pose.settleMs,sign,offsetX));
@@ -1281,24 +1285,28 @@ function isValidAftermathFadeByMode(value){
   }
   return true;
 }
+const AFTERMATH_REQUIRED_KEYS=Object.freeze(["targetId","hitCommitMs","family","hand","mode","spawn","seed"]);
+const AFTERMATH_KEYS=new Set([...AFTERMATH_REQUIRED_KEYS,"shape","appearanceColor","sliceT","guardSeparationWU","activeGuardOnly","evictedAtMs","direction"]);
+const AFTERMATH_FAMILIES=Object.freeze(["flow","punch","guard","obstacle","bomb","safe"]),AFTERMATH_HANDS=Object.freeze(["left","right","both","neutral"]),AFTERMATH_MODES=Object.freeze(["straight","hook","uppercut","single","slice","bonk"]);
 /** Validate a bounded, plain-data aftermath entries list without invoking accessors. @param {unknown} value */
 function isValidAftermathList(value){
   if(!Array.isArray(value)||value.length>AFTERMATH_MAX_ENTRIES)return false;
   return value.every((entry)=>{
     if(entry===null||typeof entry!=="object"||Array.isArray(entry)||Object.getPrototypeOf(entry)!==Object.prototype)return false;
-    const keys=Reflect.ownKeys(entry).filter((k)=>typeof k==="string");
-    if(!["targetId","hitCommitMs","family","hand","mode","spawn","seed"].every((key)=>keys.includes(key))||keys.some((key)=>!["targetId","hitCommitMs","family","hand","mode","spawn","seed","shape","appearanceColor","sliceT","guardSeparationWU","activeGuardOnly","evictedAtMs","direction"].includes(key)))return false;
+    if(!AFTERMATH_REQUIRED_KEYS.every((key)=>Object.hasOwn(entry,key)))return false;
+    for(const key of Reflect.ownKeys(entry))if(typeof key==="string"&&!AFTERMATH_KEYS.has(key))return false;
     const own=(key)=>{const descriptor=Object.getOwnPropertyDescriptor(entry,key);return descriptor&&"value" in descriptor?descriptor.value:undefined;};
-    if(typeof own("targetId")!=="string"||String(own("targetId")).length<1||String(own("targetId")).length>128)return false;
-    if(typeof own("hitCommitMs")!=="number"||!Number.isFinite(own("hitCommitMs"))||own("hitCommitMs")<0)return false;
-    const family=own("family");if(!["flow","punch","guard","obstacle","bomb","safe"].includes(family))return false;
-    if(!["left","right","both","neutral"].includes(own("hand")))return false;
-    if(!["straight","hook","uppercut","single","slice","bonk"].includes(own("mode")))return false;
+    const targetId=own("targetId"),hitCommitMs=own("hitCommitMs"),hand=own("hand"),mode=own("mode"),seed=own("seed");
+    if(typeof targetId!=="string"||targetId.length<1||targetId.length>128)return false;
+    if(typeof hitCommitMs!=="number"||!Number.isFinite(hitCommitMs)||hitCommitMs<0)return false;
+    const family=own("family");if(!AFTERMATH_FAMILIES.includes(family))return false;
+    if(!AFTERMATH_HANDS.includes(hand))return false;
+    if(!AFTERMATH_MODES.includes(mode))return false;
     const spawn=own("spawn");if(spawn===null||typeof spawn!=="object"||Object.getPrototypeOf(spawn)!==Object.prototype)return false;
     const spawnKeys=Reflect.ownKeys(spawn);
     if(!["x","y","z"].every((key)=>spawnKeys.includes(key))||spawnKeys.length!==3)return false;
     for(const axis of["x","y","z"]){const descriptor=Object.getOwnPropertyDescriptor(spawn,axis);if(!descriptor||!("value" in descriptor)||typeof descriptor.value!=="number"||!Number.isFinite(descriptor.value))return false;}
-    if(typeof own("seed")!=="number"||!Number.isInteger(own("seed")))return false;
+    if(typeof seed!=="number"||!Number.isInteger(seed))return false;
     // 0.0.56 W2: optional `shape` — the hit note's actual glyph ("arrow" | "orb"). Absent = legacy
     // (renderer falls back to the per-family default).
     if(Object.hasOwn(entry,"shape")){const shape=own("shape");if(shape!=="arrow"&&shape!=="orb")return false;}
@@ -1309,13 +1317,13 @@ function isValidAftermathList(value){
     if(Object.hasOwn(entry,"sliceT")){const sliceT=own("sliceT");if(typeof sliceT!=="number"||!Number.isFinite(sliceT)||sliceT<0||sliceT>1)return false;}
     // Optional authored 8-way arrow direction rotates the glyph before local slicing.
     if(Object.hasOwn(entry,"direction")){const d=own("direction");if(d!==null&&d!==undefined&&!["up","up-right","right","down-right","down","down-left","left","up-left"].includes(d))return false;}
-    if(Object.hasOwn(entry,"evictedAtMs")){const ev=own("evictedAtMs");if(typeof ev!=="number"||!Number.isFinite(ev)||ev<own("hitCommitMs"))return false;}
-    if(family==="punch"){if(own("hand")!=="left"&&own("hand")!=="right")return false;if(own("mode")!=="straight"&&own("mode")!=="hook"&&own("mode")!=="uppercut")return false;}
+    if(Object.hasOwn(entry,"evictedAtMs")){const ev=own("evictedAtMs");if(typeof ev!=="number"||!Number.isFinite(ev)||ev<hitCommitMs)return false;}
+    if(family==="punch"){if(hand!=="left"&&hand!=="right")return false;if(mode!=="straight"&&mode!=="hook"&&mode!=="uppercut")return false;}
     if(Object.hasOwn(entry,"guardSeparationWU")){const separation=own("guardSeparationWU");if(family!=="guard"||typeof separation!=="number"||!Number.isFinite(separation)||separation<0||separation>2)return false;}
-    if(Object.hasOwn(entry,"activeGuardOnly")&&(family!=="guard"||own("activeGuardOnly")!==true||!["left","right"].includes(own("hand"))))return false;
-    if(family==="guard"&&own("mode")!=="bonk")return false;
-    if(family==="flow"&&own("mode")!=="single"&&own("mode")!=="slice")return false;
-    if((family==="obstacle"||family==="bomb"||family==="safe")&&own("mode")!=="single")return false;
+    if(Object.hasOwn(entry,"activeGuardOnly")&&(family!=="guard"||own("activeGuardOnly")!==true||hand!=="left"&&hand!=="right"))return false;
+    if(family==="guard"&&mode!=="bonk")return false;
+    if(family==="flow"&&mode!=="single"&&mode!=="slice")return false;
+    if((family==="obstacle"||family==="bomb"||family==="safe")&&mode!=="single")return false;
     return true;
   });
 }

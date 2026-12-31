@@ -2563,13 +2563,17 @@ export class AeroPlayCanvasRenderer {
     if(material){
       material.setParameter("uAeroFever",feedback.text==="Miss"?FEVER_OFF:this.feverSignal);
       // Great has a white texture; other tiers already have colored faces.
-      if(feedback.text==='Great')material.diffuse.fromString(feedback.faceColor);
-      else material.diffuse.set(1,1,1);
-      material.emissive.copy(material.diffuse);material.diffuseMap=texture;material.emissiveMap=texture;material.opacityMap=texture;material.opacityMapChannel="a";material.opacity=feedback.alpha;material.blendType=pc.BLEND_NORMAL;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.update();}entry.text=feedback.text;entry.apparentHeightPx=feedback.apparentHeightCssPx*feedback.scale;return entry.root;}
+      const face=feedback.text==='Great'?feedback.faceColor:null,applied=entry.applied;
+      // cg4q6: a word that looks the same as last frame keeps its material, so the engine does not rebuild its settings.
+      if(applied?.face!==face||applied.state.diffuseMap!==texture||applied.state.opacity!==feedback.alpha||!materialMatches(material,applied.state)){
+      if(face)material.diffuse.fromString(face);else material.diffuse.set(1,1,1);
+      material.emissive.copy(material.diffuse);material.diffuseMap=texture;material.emissiveMap=texture;material.opacityMap=texture;material.opacityMapChannel="a";material.opacity=feedback.alpha;material.blendType=pc.BLEND_NORMAL;material.depthTest=true;material.depthWrite=false;material.cull=pc.CULLFACE_NONE;material.update();
+      const {diffuse,emissive}=material;entry.applied={face,state:{diffuseR:diffuse.r,diffuseG:diffuse.g,diffuseB:diffuse.b,emissiveR:emissive.r,emissiveG:emissive.g,emissiveB:emissive.b,opacity:material.opacity,blendType:material.blendType,depthWrite:material.depthWrite,depthTest:material.depthTest,useLighting:material.useLighting,cull:material.cull,diffuseMap:texture,emissiveMap:texture,opacityMap:texture,diffuseMapChannel:material.diffuseMapChannel,emissiveMapChannel:material.emissiveMapChannel,opacityMapChannel:material.opacityMapChannel}};
+      }}entry.text=feedback.text;entry.apparentHeightPx=feedback.apparentHeightCssPx*feedback.scale;return entry.root;}
   createFeedbackGlyph(){const root=new pc.Entity(`feedback-${this.feedbackPool.length}`,this.app),quad=this.makeDetachedEntity("feedback-quad","plane");
     const material=this.entityMaterials.get(quad);
     if(material)installFever(material,FEVER_OFF,true);
-    quad.setLocalEulerAngles(90,0,0);root.addChild(quad);root.enabled=false;this.gameplayRoot.addChild(root);return{root,quad,text:"",apparentHeightPx:0};}
+    quad.setLocalEulerAngles(90,0,0);root.addChild(quad);root.enabled=false;this.gameplayRoot.addChild(root);return{root,quad,text:"",apparentHeightPx:0,applied:null};}
   feedbackTextureFor(text){
     const cached=this.feedbackTextures.get(text);
     if(cached)return cached;

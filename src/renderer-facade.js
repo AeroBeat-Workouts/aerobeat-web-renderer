@@ -40,6 +40,15 @@ const flowSliceWarmupAssets=Object.freeze(["directional-arrow/rounded-outline-v1
  *  per type, never per note: the pools still grow lazily to the live count and are reused for the rest of the song. */
 /** Guidance bands per batched draw: the scene model caps song rows at 64 (target arrivals 24 + 16 continuations). */
 const GUIDANCE_BATCH_CAPACITY=64;
+/**
+ * cg4q6: send only the band positions in use, not the whole 61 KB buffer (normals and UVs never change).
+ * A buffer the GPU does not hold yet (first use, lost context) still takes the engine's full upload.
+ * @param {import("playcanvas").VertexBuffer} buffer @param {Float32Array} positions @param {number} length
+ */
+function uploadBandPositions(buffer,positions,length){
+  const {impl}=/** @type {{impl:{initialized:boolean,unlock:(source:object)=>void}}} */(/** @type {unknown} */(buffer));
+  if(impl.initialized)impl.unlock({device:buffer.device,usage:buffer.usage,storage:positions.subarray(0,length)});else buffer.unlock();
+}
 const gameplayPoolPrewarm=Object.freeze({live:Object.freeze(["track/blue-glass-v1","any-note/outlined-circle-v1","directional-arrow/rounded-outline-v1","guard/outlined-shield-v1","bomb/urchin-v1","wall/red-glass-v1","knee-strike/grabber-v1","knee-strike/target-v1","knee-strike/trail-v1"]),aftermath:Object.freeze(["guard/outlined-shield-v1","wall/red-glass-v1","bomb/urchin-v1"]),feedbackTexts:Object.freeze(["Great","Good","Almost","Miss"])});
 /** Spare notes and bombs for denser songs, so play rarely has to create one. */
 const gameplayPoolSpares=Object.freeze({"any-note/outlined-circle-v1":8,"directional-arrow/rounded-outline-v1":16,"bomb/urchin-v1":6});
@@ -2051,11 +2060,12 @@ export class AeroPlayCanvasRenderer {
     /** @type {Map<number,{object:import("./gameplay-scene-model.js").AeroGameplaySceneObject,order:number}[]>} */ const byAlpha=new Map();for(const band of bands){const group=byAlpha.get(band.object.alpha);if(group)group.push(band);else byAlpha.set(band.object.alpha,[band]);}
     for(const [alpha,batch] of this.guidanceBatches)if(!byAlpha.has(alpha))batch.entity.enabled=false;
     let staged=0;
-    for(const [alpha,group] of byAlpha){const batch=this.acquireGuidanceBatch(alpha);if(!batch)continue;const {entity,mesh,positions,base,vertices,indexCount,capacity}=batch,count=Math.min(group.length,capacity);
-      for(let index=0;index<count;index++){const {object:{position,scale},preview}=group[index];for(let vertex=0;vertex<vertices;vertex++){const source=vertex*3,target=(index*vertices+vertex)*3;positions[target]=position.x+scale.x*base[source];positions[target+1]=position.y+scale.y*base[source+1];positions[target+2]=position.z+scale.z*base[source+2];
+    for(const [alpha,group] of byAlpha){const batch=this.acquireGuidanceBatch(alpha);if(!batch)continue;const {entity,mesh,positions,base,vertices,indexCount,capacity}=batch,count=Math.min(group.length,capacity);let moved=false;
+      for(let index=0;index<count;index++){const {object:{position,scale},preview}=group[index];for(let vertex=0;vertex<vertices;vertex++){const source=vertex*3,target=(index*vertices+vertex)*3;let x=Math.fround(position.x+scale.x*base[source]),y=Math.fround(position.y+scale.y*base[source+1]),z=Math.fround(position.z+scale.z*base[source+2]);
         // Grid lines on the other lane's glass take that glass's pose (poseOnDestination).
-        if(preview){const point=preview.rotation.transformVector(bandVertex.set(positions[target],positions[target+1],positions[target+2]).sub(preview.pivot)).add(preview.pivot);positions[target]=point.x;positions[target+1]=point.y;positions[target+2]=point.z;}}}
-      if(!count){entity.enabled=false;continue;}mesh.setPositions(positions,3,count*vertices);mesh.update(pc.PRIMITIVE_TRIANGLES,false);mesh.primitive[0].count=count*indexCount;
+        if(preview){const point=preview.rotation.transformVector(bandVertex.set(x,y,z).sub(preview.pivot)).add(preview.pivot);x=Math.fround(point.x);y=Math.fround(point.y);z=Math.fround(point.z);}
+        if(positions[target]!==x||positions[target+1]!==y||positions[target+2]!==z){positions[target]=x;positions[target+1]=y;positions[target+2]=z;moved=true;}}}
+      if(!count){entity.enabled=false;continue;}if(moved)uploadBandPositions(mesh.vertexBuffer,positions,count*vertices*3);mesh.primitive[0].count=count*indexCount;
       const first=group[0].object;entity.enabled=true;entity.name=`guidance-bands-${alpha}`;this.applyDrawOrder(entity,group[0].order);this.updateMaterial(entity,first.appearanceColor??this.roleColor(first.role),alpha,null,first.state==="spent",false);staged+=count;}
     return staged;
   }
@@ -2064,7 +2074,9 @@ export class AeroPlayCanvasRenderer {
     const existing=this.guidanceBatches.get(alpha);if(existing)return existing;if(!this.app)return null;
     const box=new pc.BoxGeometry(),capacity=GUIDANCE_BATCH_CAPACITY,vertices=box.positions.length/3,base=Float32Array.from(box.positions),normals=new Float32Array(box.normals.length*capacity),uvs=new Float32Array(box.uvs.length*capacity),uvs1=new Float32Array(box.uvs1.length*capacity),indices=[];
     for(let index=0;index<capacity;index++){normals.set(box.normals,index*box.normals.length);uvs.set(box.uvs,index*box.uvs.length);uvs1.set(box.uvs1,index*box.uvs1.length);for(const value of box.indices)indices.push(value+index*vertices);}
-    const positions=new Float32Array(base.length*capacity),mesh=new pc.Mesh(this.app.graphicsDevice);mesh.clear(true,false,vertices*capacity,indices.length);mesh.setPositions(positions);mesh.setNormals(normals);mesh.setUvs(0,uvs);mesh.setUvs(1,uvs1);mesh.setIndices(indices);mesh.update();mesh.primitive[0].count=0;
+    const mesh=new pc.Mesh(this.app.graphicsDevice);mesh.clear(true,false,vertices*capacity,indices.length);mesh.setPositions(new Float32Array(base.length*capacity));mesh.setNormals(normals);mesh.setUvs(0,uvs);mesh.setUvs(1,uvs1);mesh.setIndices(indices);mesh.update();mesh.primitive[0].count=0;
+    // The engine keeps each attribute in its own block, positions first: write them in place.
+    const positions=new Float32Array(mesh.vertexBuffer.lock(),0,base.length*capacity);
     const material=this.makeMaterial(),entity=new pc.Entity(`guidance-bands-${alpha}`,this.app);entity.addComponent("render",{material});const meshInstance=new pc.MeshInstance(mesh,material);meshInstance.cull=false;/** @type {import("playcanvas").RenderComponent} */(entity.render).meshInstances=[meshInstance];this.entityMaterials.set(entity,material);entity.enabled=false;this.gameplayRoot.addChild(entity);this.useGameplayLayer(entity,"guidance");
     const batch={entity,mesh,positions,base,vertices,indexCount:box.indices.length,capacity};this.guidanceBatches.set(alpha,batch);return batch;
   }

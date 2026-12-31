@@ -427,6 +427,7 @@ export class AeroPlayCanvasRenderer {
     /** Last primitive-material inputs, so an unchanged frame builds no state record. @type {WeakMap<object,any>} */
     this.appliedMaterialInputs=new WeakMap();
     this.feedbackTextVisible=true;
+    /** @type {import("playcanvas").Layer|null} */ this.hitWordLayer=null;
     /** Current frame's word-only staging, retained for paused visibility changes. @type {{object:import("./gameplay-scene-model.js").AeroGameplaySceneObject,drawOrder:number,trackY:number}[]} */ this.feedbackTextFrame=[];
     this.transitionCueTimeline=createTransitionCueTimeline([]);
     /** Since the cue timeline was set: shortest real note spawn lead (unclipped, and clipped at song start) and every ">>" final note seen.
@@ -616,6 +617,12 @@ export class AeroPlayCanvasRenderer {
     const pulse=strength>0&&Number.isFinite(beatPhase)?1-clamp(beatPhase,0,1):0;
     this.feverSignal[0]=strength;
     this.feverSignal[1]=.08*pulse*pulse;
+  }
+  /** In XR the hit words draw after a host's own panels, at the same place and size (wluzg). A nearer note still hides them.
+   * @param {import("playcanvas").Entity} quad */
+  applyFeedbackLayer(quad){
+    const render=quad.render,id=this.xr?.presenting&&this.hitWordLayer?this.hitWordLayer.id:pc.LAYERID_WORLD;
+    if(render&&render.layers[0]!==id)render.layers=[id];
   }
   /** Show only the native judgement words; never change feedback/gameplay state. @param {boolean} visible */
   setFeedbackTextVisible(visible){
@@ -1204,7 +1211,7 @@ export class AeroPlayCanvasRenderer {
     if(root.parent!==rig)root.reparent(rig);hosted.rig=rig;root.enabled=true;hosted.parked=false;this.installEmptyLayerSkip();this.hostedWorldReuses+=1;this.state="ready";
   }
   /** @returns {number[]} */
-  gameplayLayerIds(){return[this.xrTurnInkLayer,this.gameplayGridLayer,this.gameplayGuidanceLayer,this.gameplayTargetLayer,this.gameplayColliderOverlayLayer,this.flowColliderOverlayLayer,this.gameplayHazardGlowLayer,this.shadowReceiverLayer].filter(Boolean).map((layer)=>/** @type {import("playcanvas").Layer} */(layer).id);}
+  gameplayLayerIds(){return[this.hitWordLayer,this.xrTurnInkLayer,this.gameplayGridLayer,this.gameplayGuidanceLayer,this.gameplayTargetLayer,this.gameplayColliderOverlayLayer,this.flowColliderOverlayLayer,this.gameplayHazardGlowLayer,this.shadowReceiverLayer].filter(Boolean).map((layer)=>/** @type {import("playcanvas").Layer} */(layer).id);}
   /** The host application is gone: drop the parked world's references without touching its (destroyed) objects. */
   forgetHostedWorld(){
     this.feedbackTextFrame=[];
@@ -1507,7 +1514,11 @@ export class AeroPlayCanvasRenderer {
     const ink=new pc.Layer({name:"Aero XR Turn Ink",clearDepthBuffer:false});
     composition.insertTransparent(ink,composition.getTransparentIndex(world)+1);
     this.xrTurnInkLayer=ink;
-    this.cameraEntity.camera.layers=[...this.cameraEntity.camera.layers,ink.id];
+    // Last in the composition: a host's panels are inserted right after World and would cover the hit words (wluzg).
+    const words=new pc.Layer({name:"Aero Hit Words",clearDepthBuffer:false,transparentSortMode:pc.SORTMODE_MANUAL});
+    composition.pushTransparent(words);
+    this.hitWordLayer=words;
+    this.cameraEntity.camera.layers=[...this.cameraEntity.camera.layers,ink.id,words.id];
     this.createHazardGlowQuad();this.createBombExplosionPool();this.createSaberClashEmitter();
     this.installEmptyLayerSkip();
   }
@@ -1546,6 +1557,12 @@ export class AeroPlayCanvasRenderer {
   removeEmptyLayerSkip(){const skip=this.emptyLayerSkip;if(!skip)return;this.emptyLayerSkip=null;skip.restore();}
   removeGameplayLayers(){
     this.removeEmptyLayerSkip();
+    if(this.hitWordLayer){
+      const words=this.hitWordLayer;
+      if(this.cameraEntity?.camera)this.cameraEntity.camera.layers=this.cameraEntity.camera.layers.filter(id=>id!==words.id);
+      this.app?.scene.layers.removeTransparent(words);
+      this.hitWordLayer=null;
+    }
     if(this.xrTurnInkLayer){
       const ink=this.xrTurnInkLayer;
       if(this.cameraEntity?.camera)this.cameraEntity.camera.layers=this.cameraEntity.camera.layers.filter(id=>id!==ink.id);
@@ -1559,7 +1576,7 @@ export class AeroPlayCanvasRenderer {
     if(!this.app)return;
     this.destroyShadowLight();
     const entity=new pc.Entity("shadow-light",this.app);
-    entity.addComponent("light",{type:"directional",color:new pc.Color(1,1,1),intensity:2,castShadows:this.shadowsEnabled,shadowType:pc.SHADOW_PCF3_32F,shadowResolution:2048,shadowIntensity:.4,shadowBias:0.001,normalOffsetBias:0.02,shadowDistance:12,layers:[pc.LAYERID_WORLD,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD,this.shadowReceiverLayer?.id??pc.LAYERID_WORLD]});
+    entity.addComponent("light",{type:"directional",color:new pc.Color(1,1,1),intensity:2,castShadows:this.shadowsEnabled,shadowType:pc.SHADOW_PCF3_32F,shadowResolution:2048,shadowIntensity:.4,shadowBias:0.001,normalOffsetBias:0.02,shadowDistance:12,layers:[pc.LAYERID_WORLD,this.gameplayTargetLayer?.id??pc.LAYERID_WORLD,this.shadowReceiverLayer?.id??pc.LAYERID_WORLD,/* same lights as World, so hit words keep their prepared shader */this.hitWordLayer?.id??pc.LAYERID_WORLD]});
     this.worldRoot.addChild(entity);
     this.shadowLightEntity=entity;
     if(!this.shadowsEnabled)return;
@@ -2554,7 +2571,7 @@ export class AeroPlayCanvasRenderer {
   acquireMarkerEntity(index){if(this.markerPoolMode!=="ready"){this.destroyMarkerPool();this.markerPoolMode="ready";}while(this.markerPool.length<=index){const resource=this.gameplayAssetLoader.resourceFor("athlete-marker/sphere-v1");if(!resource?.instantiateRenderEntity)return null;const entity=resource.instantiateRenderEntity({castShadows:false,receiveShadows:false});this.cloneAssetMaterials(entity);this.gameplayRoot.addChild(entity);this.markerPool.push(entity);}return this.markerPool[index];}
   acquireFallbackMarker(index){if(this.markerPoolMode!=="fallback"){this.destroyMarkerPool();this.markerPoolMode="fallback";}while(this.markerPool.length<=index)this.markerPool.push(this.makeEntity(`fallback-marker-${this.markerPool.length}`,"sphere"));return this.markerPool[index];}
   worldScaleForCssPx(sizeCssPx,position,sourceWorldSize=1){const view=this.cameraInWorldRoot(),cameraPosition=view?.position,forward=view?.forward,distance=cameraPosition&&forward?Math.max(.1,(position.x-cameraPosition.x)*forward.x+(position.y-cameraPosition.y)*forward.y+(position.z-cameraPosition.z)*forward.z):5,cssHeight=Math.max(1,this.heightCssPx||((this.canvas?.height??390)/Math.max(.1,this.devicePixelRatio))),pixelsPerUnit=cssHeight/(2*Math.tan((this.cameraEntity?.camera?.fov??48)*Math.PI/360)*distance);return clamp(sizeCssPx/(pixelsPerUnit*Math.max(.001,sourceWorldSize)),.25,6);}
-  acquireFeedbackEntity(index,object,trackY=gameplayWorldGrid.floorY-.08){while(this.feedbackPool.length<=index)this.feedbackPool.push(this.createFeedbackGlyph());const entry=this.feedbackPool[index],feedback=object.feedback;if(!feedback)return null;entry.root.enabled=true;entry.root.name=object.id;const view=this.cameraInWorldRoot(),cameraForward=view?.forward,position={x:object.position.x+feedback.offsetX,y:object.position.y+feedback.offsetY,z:object.position.z};entry.root.setLocalPosition(position.x-(cameraForward?.x??0)*feedback.depthBias,position.y-(cameraForward?.y??0)*feedback.depthBias,position.z-(cameraForward?.z??-1)*feedback.depthBias);if(view)entry.root.setLocalRotation(view.rotation);const height=this.worldScaleForCssPx(feedback.apparentHeightCssPx*this.tuning.markerScaleFactor,position)*feedback.scale;const material=this.entityMaterials.get(entry.quad),texture=this.feedbackTextureFor(feedback.text);entry.quad.setLocalScale(height*texture.width/texture.height,1,height);
+  acquireFeedbackEntity(index,object,trackY=gameplayWorldGrid.floorY-.08){while(this.feedbackPool.length<=index)this.feedbackPool.push(this.createFeedbackGlyph());const entry=this.feedbackPool[index],feedback=object.feedback;if(!feedback)return null;this.applyFeedbackLayer(entry.quad);entry.root.enabled=true;entry.root.name=object.id;const view=this.cameraInWorldRoot(),cameraForward=view?.forward,position={x:object.position.x+feedback.offsetX,y:object.position.y+feedback.offsetY,z:object.position.z};entry.root.setLocalPosition(position.x-(cameraForward?.x??0)*feedback.depthBias,position.y-(cameraForward?.y??0)*feedback.depthBias,position.z-(cameraForward?.z??-1)*feedback.depthBias);if(view)entry.root.setLocalRotation(view.rotation);const height=this.worldScaleForCssPx(feedback.apparentHeightCssPx*this.tuning.markerScaleFactor,position)*feedback.scale;const material=this.entityMaterials.get(entry.quad),texture=this.feedbackTextureFor(feedback.text);entry.quad.setLocalScale(height*texture.width/texture.height,1,height);
     // Keep the real hit root fixed; only lift an intersecting billboard's geometry above the track.
     // Camera tilt/roll makes both its width and height contribute to the lowest corner.
     const rotation=entry.root.getLocalRotation(),right=rotation.transformVector(new pc.Vec3(1,0,0)),up=rotation.transformVector(new pc.Vec3(0,1,0)),halfExtentY=(Math.abs(right.y)*height*texture.width/texture.height+Math.abs(up.y)*height)/2;

@@ -1682,7 +1682,18 @@ export class AeroPlayCanvasRenderer {
     for(const arrival of state.notes.values())triggerMs=Math.max(triggerMs,arrival);
     const t=laneSwitchTiming,progress=(start,duration)=>duration>0?Math.min(1,Math.max(0,(nowMs-start)/duration)):nowMs>=start?1:0;
     const withdrawStart=triggerMs+t.withdrawDelayMs,revealStart=triggerMs+t.revealDelayMs;
-    return {triggerMs,oldLength:1-progress(withdrawStart,t.withdrawDurationMs),newLength:progress(revealStart,t.revealDurationMs),
+    const newLength=progress(revealStart,t.revealDurationMs);
+    // Half/Full only. Hide incoming notes until the glass switches, then let
+    // airborne notes continue their chart trajectory. Fade already landed notes
+    // with the glass, including the part of the reveal after the authored cut.
+    let noteOpacity=null;
+    if(frame.earlySpawnDistanceWorldUnits!==undefined&&newLength<1){
+      for(const target of frame.targets){
+        if(target.kind==='obstacle'||target.kind==='bomb'||(target.intervalStartMs??target.beatCenterMs)<state.cut)continue;
+        if(nowMs<revealStart||target.normalSpawnMs<=revealStart)(noteOpacity??=new Map()).set(target.id,newLength);
+      }
+    }
+    return {triggerMs,noteOpacity,oldLength:1-progress(withdrawStart,t.withdrawDurationMs),newLength,
       end:Math.max(withdrawStart+t.withdrawDurationMs,revealStart+t.revealDurationMs)};
   }
   // Keep the shared lane root and judgement on the active heading. Only the
@@ -1707,7 +1718,11 @@ export class AeroPlayCanvasRenderer {
     entity.setLocalPosition(preview.rotation.transformVector(offset).add(preview.pivot));
     entity.setLocalRotation(new pc.Quat().mul2(preview.rotation,entity.getLocalRotation()));
   }
-  previewTracks(objects,{oldLength,newLength,outgoing}){
+  previewTracks(objects,{oldLength,newLength,outgoing,noteOpacity}){
+    if(noteOpacity){
+      objects=objects.filter(o=>noteOpacity.get(o.targetId)!==0)
+        .map(o=>noteOpacity.has(o.targetId)?{...o,alpha:o.alpha*noteOpacity.get(o.targetId)}:o);
+    }
     const index=objects.findIndex(o=>o.kind==='track');
     if(index<0)return objects;
     const track=objects[index];

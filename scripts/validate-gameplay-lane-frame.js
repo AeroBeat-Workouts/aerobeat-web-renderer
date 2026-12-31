@@ -300,6 +300,24 @@ for(const hosted of [false,true]){
       last=length;
     }
     assert.equal(reveal(8175),.5,'switch runs from the final >> note arrival');
+    // Early Spawn: a warning is not a reveal. Keep the fade across a cut
+    // just after the last note, without changing a still-falling note's alpha.
+    const targets=[note('last',8900,{laneChangeFinal:{turn:'right'}}),note('landed',9500),note('falling',10400)];
+    const icons=targets.map(({id})=>({kind:'icon',targetId:id,alpha:.8}));
+    const stagedNotes=(nowMs,distance)=>{
+      const preview=renderer.lanePreview({nowMs,targets,earlySpawnDistanceWorldUnits:distance,
+        gameplayLaneFrame:nowMs<cut?oldLane:newLane,transitionDestinationLaneFrame:nowMs<cut?newLane:null});
+      return (preview?renderer.previewTracks(icons,preview):icons).map(o=>[o.targetId,o.alpha]);
+    };
+    for(const distance of [42,72]){
+      renderer.setTransitionCueTimeline([{id:'near-cut',kind:'right',startMs:1000,endMs:cut}]);
+      assert.deepEqual(stagedNotes(8899,distance),[['last',.8]]);
+      assert.deepEqual(stagedNotes(8900,distance),[['last',.8],['falling',.8]]);
+      assert.deepEqual(stagedNotes(9075,distance),[['last',.8],['landed',.4],['falling',.8]]);
+      assert.deepEqual(stagedNotes(9250,distance),[['last',.8],['landed',.8],['falling',.8]]);
+    }
+    renderer.setTransitionCueTimeline([{id:'normal',kind:'right',startMs:1000,endMs:cut}]);
+    assert.equal(stagedNotes(8899,undefined).length,3,'normal spawn is unchanged');
     // Without a >> mark, the real lead bounds it: every old-lane note has spawned by cut - 1.9 s.
     renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:1000,endMs:cut}]);
     renderer.lanePreview({nowMs:500,targets:[note('seen',2000)],gameplayLaneFrame:oldLane});

@@ -68,20 +68,20 @@ const sequence={eventId:"knee",beatCenterMs:H,normalSpawnMs:13000,ghostStartMs:1
 const kneeModel=(nowMs,ghostNotes=true,row=sequence,presentation="boxing_collider")=>buildGameplaySceneModel({presentation,nowMs,ghostNotes,targets:[],kneeEnabled:true,kneeHandSequences:[row]});
 const kneeObjects=m=>m.objects.filter(o=>o.targetId==="knee");
 for(const presentation of ["flow","boxing_collider"]){
-  // Rings fade on their own approach, before the knee fades on its own.
-  for(const [time,ring,knee] of [[11999,1,null],[12000,1,1],[12400,.5,1],[12800,0,1],[13600,0,.5]]){
+  // Rings, guide dots and knee arrive together and fade together on their one approach.
+  for(const [time,ring,knee] of [[11999,1,1],[12000,1,1],[12400,.5,.5],[12800,0,0],[13600,0,0]]){
     const on=kneeObjects(kneeModel(time,true,sequence,presentation)),off=kneeObjects(kneeModel(time,false,sequence,presentation));
     const stars=on.filter(o=>o.assetId==="knee-strike/target-v1"),rest=on.filter(o=>o.assetId!=="knee-strike/target-v1");
-    assert.equal(rest.length,ring===0?0:3);assert.ok(rest.every(o=>o.alpha===ring));
-    assert.equal(stars.length,knee===null?0:1);assert.ok(stars.every(o=>o.alpha===knee));
+    assert.equal(rest.length,ring===0?0:4);assert.ok(rest.every(o=>o.alpha===ring));
+    assert.equal(stars.length,knee===0?0:1);assert.ok(stars.every(o=>o.alpha===knee));
     assert.deepEqual(on.map(o=>({...o,alpha:1})),off.filter(o=>on.some(n=>n.id===o.id)),"only alpha changes, not supplied judge-space geometry");
   }
   for(const time of [14200,H,H+500])assert.equal(kneeObjects(kneeModel(time,true,sequence,presentation)).length,0,"all knee parts end hidden without shadows");
   assert.ok(kneeObjects(kneeModel(12000,true,sequence,presentation)).every(o=>o.alpha===1),"knee rewind restores alpha");
 }
-assert.ok(kneeObjects(kneeModel(S+400,true,{...sequence,normalSpawnMs:S,ghostStartMs:12000})).every(o=>o.alpha===.5),"knee fade clips preparation start to normal spawn");
+assert.ok(kneeObjects(kneeModel(13200,true,{...sequence,normalSpawnMs:15000,ghostStartMs:12000})).every(o=>o.alpha===.5),"knee fade clips preparation start to normal spawn");
 const {ghostStartMs:omitted,...withoutGhostStart}=sequence;
-assert.ok(kneeObjects(kneeModel(13600,true,withoutGhostStart)).every(o=>o.alpha===.5),"missing knee timing uses normal spawn");
+assert.ok(kneeObjects(kneeModel(11600,true,withoutGhostStart)).every(o=>o.alpha===.5),"missing knee timing uses normal spawn");
 assert.deepEqual(kneeModel(S+400,false),buildGameplaySceneModel({presentation:"boxing_collider",nowMs:S+400,targets:[],kneeEnabled:true,kneeHandSequences:[sequence]}),"knee default OFF parity");
 for(const invalid of [undefined,null,"14000",NaN,Infinity,-1,H+1])assert.throws(()=>kneeModel(S,true,{...sequence,ghostStartMs:invalid}),/ghost start/);
 for(const invalid of [{...sequence,extra:true},Object.defineProperty({...sequence},"ghostStartMs",{enumerable:true,get(){throw new Error("getter must not execute");}})])assert.throws(()=>kneeModel(S,true,invalid),/sequence event/);
@@ -130,13 +130,13 @@ staged.acquireAssetEntity=(assetId,index)=>{
 };
 const stage=(time,ghostNotes=true)=>{const m=kneeModel(time,ghostNotes);staged.updateSceneObjects(kneeObjects(m),m.guidance);};
 stage(12400);
-for(const [assetId,entries] of staged.assetPools)for(const root of entries){assert.equal(staged.assetMaterials.get(root)[0].material.opacity,assetId==="knee-strike/target-v1"?.8:.4);assert.equal(root.enabled,true);}
+for(const [assetId,entries] of staged.assetPools)for(const root of entries){assert.equal(staged.assetMaterials.get(root)[0].material.opacity,.4);assert.equal(root.enabled,true);}
 stage(14200);
 for(const entries of staged.assetPools.values())for(const root of entries)assert.equal(root.enabled,false,"zero-alpha knee pool roots cannot cast shadows");
 stage(11999);
 for(const [assetId,entries] of staged.assetPools)for(const root of entries){
-  assert.equal(root.enabled,assetId!=="knee-strike/target-v1","rewind restores rings/trails but keeps the target absent before its own fly-in");
-  if(root.enabled)assert.equal(staged.assetMaterials.get(root)[0].material.opacity,.8);
+  assert.equal(root.enabled,true,`rewind restores ${assetId} with the rings`);
+  assert.equal(staged.assetMaterials.get(root)[0].material.opacity,.8);
 }
 stage(14500,false);
 for(const entries of staged.assetPools.values())for(const root of entries){const material=staged.assetMaterials.get(root)[0].material;assert.equal(root.enabled,true);assert.equal(material.opacity,.8);assert.equal(material.blendType,pc.BLEND_NONE);assert.equal(material.depthWrite,true);material.destroy();root.destroy();}

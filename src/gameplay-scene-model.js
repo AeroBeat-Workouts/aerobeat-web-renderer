@@ -789,23 +789,42 @@ function noteSpawnTiming(target,tuning,config){
   const skyStartMs=target.skyPreludeStartMs??Math.max(0,normalSpawnMs-config.skyPreludeDurationMs);
   return {normalSpawnMs,skyStartMs,spawnMs:config.skyMode==="prelude"?skyStartMs:normalSpawnMs};
 }
+/** Eased guide-dot progress along each hand's trail: still at the ring start until the
+ * slam window opens, then lingering high and slamming onto the knee exactly at contactMs.
+ * The window opens at max(contactMs-guideStartMs, descentStartMs), so the dots never
+ * leave before the judge lets the hands leave (no lure into early departure).
+ * @param {Pick<AeroKneeHandPhases,"descentStartMs"|"contactMs">} phases @param {number} nowMs
+ * @param {Readonly<{guideStartMs?:number,guideCurve?:number}>|null} [look] */
+export function kneeGuideProgress(phases,nowMs,look){
+  const guideStartMs=look?.guideStartMs??defaultKneePresentation.guideStartMs,guideCurve=look?.guideCurve??defaultKneePresentation.guideCurve;
+  const fromMs=Math.max(phases.contactMs-guideStartMs,phases.descentStartMs),spanMs=phases.contactMs-fromMs;
+  if(spanMs<=0)return nowMs>=phases.contactMs?1:0;
+  return Math.pow(clamp((nowMs-fromMs)/spanMs,0,1),guideCurve);
+}
+/** Arc-length point on a judge-space trail (the judge's own sampling). @param {readonly AeroKneeHandPoint[]} trail @param {number} progress @returns {AeroKneeHandPoint} */
+function kneeTrailPoint(trail,progress){
+  const lengths=trail.slice(1).map((p,i)=>Math.hypot(p.x-trail[i].x,p.y-trail[i].y));
+  let remaining=clamp(progress,0,1)*lengths.reduce((a,b)=>a+b,0);
+  for(let i=0;i<lengths.length;i++){
+    if(remaining<=lengths[i]){const t=remaining/lengths[i],a=trail[i],b=trail[i+1];return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}
+    remaining-=lengths[i];
+  }
+  return {...trail[trail.length-1]};
+}
 /** @param {AeroGameplayFrame} frame @param {readonly AeroKneeHandSequence[]} sequences @param {AeroRendererTuning} tuning @param {typeof defaultTestPresentationConfig} config @returns {AeroGameplaySceneObject[]} */
 function kneeHandSequenceObjects(frame,sequences,tuning,config){
   const objects=[],now=frame.nowMs,look=frame.kneePresentation??defaultKneePresentation;
   const noteScale=tuning.noteScaleFactor*look.sizeScale,unitsPerMs=tuning.worldUnitsPerMs*look.speedScale;
   for(const sequence of sequences){
-    const {eventId,view,beatCenterMs,phases,endpointSide}=sequence;
+    const {eventId,view,beatCenterMs,phases,endpointSide,trails}=sequence;
     const {normalSpawnMs,skyStartMs}=noteSpawnTiming(sequence,tuning,config);
-    // Rings and knee are two arrivals with the ordinary note's lead and fly-in:
-    // rings reach the athlete at holdStart, the knee at contact.
+    // Rings, guide dots and knee target are ONE arrival with the ordinary note's lead
+    // and fly-in: all three reach the athlete together at holdStart and wait there.
     const leadMs=beatCenterMs-normalSpawnMs,skyMs=normalSpawnMs-skyStartMs;
-    const approach=arrivalMs=>{
-      const joinMs=arrivalMs-leadMs,startMs=joinMs-skyMs;
-      const sky=testPresentationSkyOffsetY(now,startMs,joinMs,config);
-      const visibleMs=config.skyMode==="prelude"?startMs:joinMs;
-      return {joinMs,visibleMs,visible:now>=visibleMs,
-        liftY:sky===0?0:sky*(look.flyInHeightWorldUnits===null?1:look.flyInHeightWorldUnits/config.skyPreludeHeightWorldUnits)};
-    };
+    const joinMs=phases.holdStartMs-leadMs,startMs=joinMs-skyMs;
+    const sky=testPresentationSkyOffsetY(now,startMs,joinMs,config);
+    if(now<(config.skyMode==="prelude"?startMs:joinMs))continue;
+    const liftY=sky===0?0:sky*(look.flyInHeightWorldUnits===null?1:look.flyInHeightWorldUnits/config.skyPreludeHeightWorldUnits);
     // A failed grab is a miss, not permission to remove an approaching cue. It
     // keeps coming, grays once judged, and passes the athlete like a missed note.
     // Radio live entry: preview knees, and knees preparing by the live boundary (gameplay's
@@ -817,49 +836,45 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
     const hitProgress=contact===null?0:Math.min(1,(now-contact)/KNEE_BONK_MS),motion=frame.reducedMotion?0:hitProgress;
     const fade=contact===null?1:Math.min(1,(1-hitProgress)*3);
     const passingZ=Math.max(0,timestampToWorldZ(beatCenterMs,now,unitsPerMs));
-    const alphaFor=(joinMs,arrivalMs)=>liveAlpha*fade*(frame.ghostNotes===true?ghostNotesAlpha(now,Math.min(arrivalMs,Math.max(joinMs,sequence.ghostStartMs??joinMs)),arrivalMs):1);
-    const ringFlight=approach(phases.holdStartMs),ringAlpha=alphaFor(ringFlight.joinMs,phases.holdStartMs);
-    // Rings wait at the athlete through the ready gap and the slam.
+    const alpha=liveAlpha*fade*(frame.ghostNotes===true?ghostNotesAlpha(now,Math.min(phases.holdStartMs,Math.max(joinMs,sequence.ghostStartMs??joinMs)),phases.holdStartMs):1);
+    if(alpha===0)continue;
+    // All three wait at the athlete through the ready gap and the slam, then pass together on a miss.
     const ringZ=contact===null?timestampToWorldZ(phases.holdStartMs,Math.min(now,phases.holdStartMs),unitsPerMs)+passingZ:0;
-    /** @type {AeroWorldPosition[]} */ const ringCentres=[];
-    if(ringFlight.visible&&ringAlpha>0)for(const hand of /** @type {const} */(["left","right"])){
-      const handView=view.hands[hand];if(!handView)continue;
+    // A real hit lands the dots on the knee; they ride its bonk and fade with it.
+    const guide=contact===null?kneeGuideProgress(phases,now,look):1;
+    const bonk=frame.reducedMotion?0:Math.sin(Math.PI*Math.min(1,motion*4)),bonkY=.16*bonk-motion*motion*.45;
+    for(const hand of /** @type {const} */(["left","right"])){
+      const handView=view.hands[hand],trail=trails[hand];if(!handView||!trail)continue;
       const id=`knee-hand-${eventId}-${hand}`;
-      const ringPosition=kneeHandPresentationPoint(now>=phases.holdStartMs&&handView.actualPosition!==null?handView.actualPosition:handView.cuePosition);
+      // Before the catch the ring waits at its trail start; it never chases the hand
+      // or slides down the clock cue. Once caught it is drawn at the hand.
+      const ringPosition=kneeHandPresentationPoint(now>=phases.holdStartMs&&handView.actualPosition!==null?handView.actualPosition:trail[0]);
       const ringSize=noteScale*(1+.18*Math.sin(Math.PI*Math.min(1,motion*5)));
-      const ring=sceneObject(`${id}-cue`,"icon",hand,eventId,{x:ringPosition.x+(hand==="left"?-1:1)*motion*.3,y:ringPosition.y+ringFlight.liftY-motion*motion*1.4,z:ringZ+motion*.25},{x:ringSize,y:ringSize,z:ringSize},null,"knee-strike/grabber-v1",motion===0?0:motion*(hand==="left"?-1:1)*1.2,ringAlpha,null,false,liveAlpha<1,null,null,ringZ,10,null,null,null,null,missed?MISS_COLOR:contact===null?null:"#808080");
+      const ring=sceneObject(`${id}-cue`,"icon",hand,eventId,{x:ringPosition.x+(hand==="left"?-1:1)*motion*.3,y:ringPosition.y+liftY-motion*motion*1.4,z:ringZ+motion*.25},{x:ringSize,y:ringSize,z:ringSize},null,"knee-strike/grabber-v1",motion===0?0:motion*(hand==="left"?-1:1)*1.2,alpha,null,false,liveAlpha<1,null,null,ringZ,10,null,null,null,null,missed?MISS_COLOR:contact===null?null:"#808080");
       objects.push(Object.freeze({...ring,kneeHand:hand,kneeTiltXRad:motion*.7}));
-      ringCentres.push({x:ringPosition.x,y:ringPosition.y+ringFlight.liftY,z:ringZ});
+      // This hand's short bead cluster sits at the ring start, then rides straight down
+      // its trail to the knee on the eased guide clock, landing on it at contactMs.
+      const dot=kneeHandPresentationPoint(kneeTrailPoint(trail,guide));
+      const ahead=kneeHandPresentationPoint(kneeTrailPoint(trail,1)),behind=kneeHandPresentationPoint(trail[0]);
+      const length=Math.hypot(ahead.x-behind.x,ahead.y-behind.y),half=KNEE_GUIDE_CLUSTER_WU/2;
+      const dx=(ahead.x-behind.x)/length*half,dy=(ahead.y-behind.y)/length*half;
+      const dots=sceneObject(`${id}-trail`,"icon",hand,eventId,{x:dot.x,y:dot.y+liftY+(guide===1?bonkY:0),z:ringZ+(guide===1?motion*.2:0)},{x:1,y:1,z:1},null,"knee-strike/trail-v1",0,alpha,null,false,liveAlpha<1,null,null,ringZ,10,null,null,null,null,missed?MISS_COLOR:null);
+      objects.push(Object.freeze({...dots,kneeHand:hand,kneeTiltXRad:0,kneeTrailPoints:Object.freeze([{x:-dx,y:-dy,z:0},{x:dx,y:dy,z:0}]),
+        kneeTrailPhase:frame.reducedMotion||contact!==null||now<phases.descentStartMs||now>=beatCenterMs?0:((now-phases.descentStartMs)/(beatCenterMs-phases.descentStartMs)*2)%1}));
     }
-    const kneeFlight=approach(beatCenterMs),kneeAlpha=alphaFor(kneeFlight.joinMs,beatCenterMs);
-    const kneeZ=contact===null?timestampToWorldZ(beatCenterMs,now,unitsPerMs):0;
     // Dec9 canonical knee cells are left (1,0) / right (2,0). Exactly one knee
     // per strike; endpointSide is authored, alternating and already mirrored.
+    // It waits at the rings' depth, at its knee cell below them.
     const endpoint=kneeHandPresentationPoint({x:endpointSide==="left"?1:2,y:0});
-    if(ringCentres.length>0&&contact===null&&!missed){
-      // One guide path from the centre between the rings. It stays collapsed there
-      // until guideStartMs before contact, then reaches toward the knee target's
-      // current position and ends exactly on it at contact. The existing beads
-      // still run toward the end of the path during the slam.
-      const centre={x:ringCentres.reduce((a,p)=>a+p.x,0)/ringCentres.length,y:ringCentres.reduce((a,p)=>a+p.y,0)/ringCentres.length,z:ringZ};
-      const guideStartMs=look.guideStartMs??defaultKneePresentation.guideStartMs,guideCurve=look.guideCurve??defaultKneePresentation.guideCurve;
-      // Never reach for a knee that has not appeared yet: start no earlier than its own arrival.
-      const guideFromMs=Math.max(beatCenterMs-guideStartMs,kneeFlight.visibleMs),guideSpanMs=beatCenterMs-guideFromMs;
-      const spread=guideSpanMs<=0?1:Math.pow(clamp((now-guideFromMs)/guideSpanMs,0,1),guideCurve);
-      const end={x:(endpoint.x-centre.x)*spread,y:(endpoint.y+kneeFlight.liftY-centre.y)*spread,z:(kneeZ-centre.z)*spread};
-      const trail=sceneObject(`knee-hand-${eventId}-${endpointSide}-trail`,"icon",endpointSide,eventId,centre,{x:1,y:1,z:1},null,"knee-strike/trail-v1",0,ringAlpha,null,false,liveAlpha<1,null,null,ringZ,10,null,null,null);
-      objects.push(Object.freeze({...trail,kneeHand:endpointSide,kneeTiltXRad:0,kneeTrailPoints:Object.freeze([{x:0,y:0,z:0},end]),kneeTrailPhase:frame.reducedMotion||now<phases.descentStartMs?0:((now-phases.descentStartMs)/(beatCenterMs-phases.descentStartMs)*2)%1}));
-    }
-    if(!kneeFlight.visible||kneeAlpha===0)continue;
-    const bonk=frame.reducedMotion?0:Math.sin(Math.PI*Math.min(1,motion*4));
-    const target=sceneObject(`knee-hand-${eventId}-${endpointSide}-endpoint`,"icon",endpointSide,eventId,{x:endpoint.x,y:endpoint.y+kneeFlight.liftY+.16*bonk-motion*motion*.45,z:kneeZ+motion*.2},{x:noteScale*(1+.22*bonk),y:noteScale*(1-.28*bonk),z:noteScale},null,"knee-strike/target-v1",motion*.55,kneeAlpha,null,false,liveAlpha<1,null,null,kneeZ,10,null,null,null,null,missed?MISS_COLOR:null);
+    const target=sceneObject(`knee-hand-${eventId}-${endpointSide}-endpoint`,"icon",endpointSide,eventId,{x:endpoint.x,y:endpoint.y+liftY+bonkY,z:ringZ+motion*.2},{x:noteScale*(1+.22*bonk),y:noteScale*(1-.28*bonk),z:noteScale},null,"knee-strike/target-v1",motion*.55,alpha,null,false,liveAlpha<1,null,null,ringZ,10,null,null,null,null,missed?MISS_COLOR:null);
     // The star faces down and toward the athlete (+45° X), where the rising knee comes from; the bonk knocks it back up.
     objects.push(Object.freeze({...target,kneeHand:endpointSide,kneeTiltXRad:Math.PI/4-motion*.8}));
   }
   return objects;
 }
-/** Knee look settings supplied by the host. Null fly-in height uses the ordinary note height. */
-const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,guideStartMs:1500,guideCurve:1.5});
+/** Knee look settings supplied by the host. Null fly-in height uses the ordinary note height.
+ * The guide cluster is a short run of the 21 trail beads (world units along the trail). */
+const KNEE_XR_WORD_LIFT=.6,KNEE_BONK_MS=600,KNEE_GUIDE_CLUSTER_WU=.36,defaultKneePresentation=Object.freeze({sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,guideStartMs:1500,guideCurve:1.5});
 /** @param {unknown} value */
 function isValidKneePresentation(value){
   // guideStartMs and guideCurve are optional, so older three-key hosts still work.

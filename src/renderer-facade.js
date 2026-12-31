@@ -2523,7 +2523,9 @@ export class AeroPlayCanvasRenderer {
       }
       const points=object.kneeTrailPoints;
       const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.y-points[i].y,(p.z??0)-(points[i].z??0)));
-      const total=lengths.reduce((a,b)=>a+b,0),phase=object.kneeTrailPhase??0;
+      // A short guide cluster keeps its beads in a straight run: the authored C1 wiggle
+      // was drawn for a full one-unit path, so it shrinks with shorter paths.
+      const total=lengths.reduce((a,b)=>a+b,0),phase=object.kneeTrailPhase??0,wiggle=Math.min(1,total);
       for(const {bead,t,deviation} of sources){
         // Only wrap moving beads: at rest the authored last bead stays at t=1.
         let remaining=(phase>0?(t+phase)%1:t)*total,index=0;
@@ -2532,7 +2534,7 @@ export class AeroPlayCanvasRenderer {
         const fraction=lengths[index]>0?remaining/lengths[index]:0,a=points[index],b=points[index+1];
         // Preserve the authored C1 lateral deviation and actual bead meshes;
         // only their positions follow the supplied calibrated polyline.
-        bead.setLocalPosition(a.x+(b.x-a.x)*fraction+deviation,a.y+(b.y-a.y)*fraction,(a.z??0)+((b.z??0)-(a.z??0))*fraction);
+        bead.setLocalPosition(a.x+(b.x-a.x)*fraction+deviation*wiggle,a.y+(b.y-a.y)*fraction,(a.z??0)+((b.z??0)-(a.z??0))*fraction);
       }
     }
   }

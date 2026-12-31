@@ -257,7 +257,7 @@ try{
   assert.deepEqual(path('aqua',.5).map(([key])=>key),['arc']);assert.deepEqual(path('winter',.5).map(([key])=>key),['arc']);
   assert.deepEqual(path('newyear',0),[['moveTo',0,-420]]);
   assert.deepEqual(path('newyear',1/3),[['moveTo',0,-420],['lineTo',420,0],['lineTo',280,140]]);
-  assert.deepEqual(path('newyear',2/3),[['moveTo',0,-420],['lineTo',420,0],['lineTo',0,420],['lineTo',-140,280]]);
+  assert.deepEqual(path('newyear',2/3),[['moveTo',0,-420],['lineTo',420,0],['lineTo',0,420],['lineTo',-280,140]]);
   assert.deepEqual(path('newyear',1).map(([key])=>key),['moveTo','lineTo','lineTo','lineTo','lineTo','closePath']);
   assert.ok(path('newyear',.99).every(([key])=>key!=='arc'));
  }

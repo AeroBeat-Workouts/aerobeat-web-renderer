@@ -1,6 +1,7 @@
 // @ts-check
 
 import * as pc from "playcanvas";
+import { quietEngineEvents } from "./quiet-engine-events.js";
 import { gloveGeometry, judgeToPresentationPoint, saberGeometry } from "@aerobeat/web-contracts/equipment-contracts";
 import { isResolvedEquipmentPose } from "@aerobeat/web-contracts/equipment-pose-contracts";
 import { isThemeDescriptor } from "@aerobeat/web-contracts/theme-contracts";
@@ -1532,6 +1533,7 @@ export class AeroPlayCanvasRenderer {
    */
   installEmptyLayerSkip(){
     const renderer=/** @type {any} */(this.app)?.renderer;
+    quietEngineEvents(this.app);quietEngineEvents(this.app?.scene);
     if(!renderer?.renderForwardLayer||this.emptyLayerSkip?.renderer===renderer)return;
     this.removeEmptyLayerSkip();
     const original=renderer.renderForwardLayer,hadOwn=Object.prototype.hasOwnProperty.call(renderer,"renderForwardLayer"),syncedViews=new WeakMap();

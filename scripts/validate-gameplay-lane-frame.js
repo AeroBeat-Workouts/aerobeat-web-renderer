@@ -318,6 +318,20 @@ for(const hosted of [false,true]){
     }
     renderer.setTransitionCueTimeline([{id:'normal',kind:'right',startMs:1000,endMs:cut}]);
     assert.equal(stagedNotes(8899,undefined).length,3,'normal spawn is unchanged');
+    for(const kind of ['bomb','obstacle']){
+      const hazard=(id,ms)=>note(id,ms,{kind,...(kind==='obstacle'?{intervalStartMs:ms,intervalEndMs:ms+500}:{})});
+      targets.splice(1,targets.length-1,hazard('landed',9500),hazard('falling',10400),hazard('outgoing',8800));
+      icons.splice(1,icons.length-1,...targets.slice(1).map(({id})=>({kind,targetId:id,alpha:.8})));
+      for(const distance of [42,72,undefined]){
+        renderer.setTransitionCueTimeline([{id:`${kind}-${distance}`,kind:'right',startMs:1000,endMs:cut}]);
+        const visible=[['last',.8],['landed',.8],['falling',.8],['outgoing',.8]];
+        if(distance===undefined){assert.deepEqual(stagedNotes(8899,distance),visible);continue;}
+        assert.deepEqual(stagedNotes(8899,distance),[['last',.8],['outgoing',.8]],`${kind} hidden through warning at ${distance}`);
+        assert.deepEqual(stagedNotes(8900,distance),[['last',.8],['falling',.8],['outgoing',.8]]);
+        assert.deepEqual(stagedNotes(9075,distance),[['last',.8],['landed',.4],['falling',.8],['outgoing',.8]]);
+        assert.deepEqual(stagedNotes(9250,distance),visible);
+      }
+    }
     // Without a >> mark, the real lead bounds it: every old-lane note has spawned by cut - 1.9 s.
     renderer.setTransitionCueTimeline([{id:'late',kind:'right',startMs:1000,endMs:cut}]);
     renderer.lanePreview({nowMs:500,targets:[note('seen',2000)],gameplayLaneFrame:oldLane});

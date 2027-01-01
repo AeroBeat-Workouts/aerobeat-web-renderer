@@ -2524,10 +2524,9 @@ export class AeroPlayCanvasRenderer {
       const points=object.kneeTrailPoints;
       const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.y-points[i].y,(p.z??0)-(points[i].z??0)));
       // The knee guide is a straight line of evenly spaced beads (no authored C1 wiggle).
-      const total=lengths.reduce((a,b)=>a+b,0),phase=object.kneeTrailPhase??0;
+      const total=lengths.reduce((a,b)=>a+b,0);
       for(const {bead,t} of sources){
-        // Only wrap moving beads: at rest the authored last bead stays at t=1.
-        let remaining=(phase>0?(t+phase)%1:t)*total,index=0;
+        let remaining=t*total,index=0;
         while(index<lengths.length-1&&remaining>lengths[index])remaining-=lengths[index++];
         // A collapsed guide (zero length) keeps every bead clustered on its start.
         const fraction=lengths[index]>0?remaining/lengths[index]:0,a=points[index],b=points[index+1];

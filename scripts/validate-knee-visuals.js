@@ -35,36 +35,30 @@ const near=(a,b,what,eps=1e-9)=>{for(const k of ["x","y","z"])assert.ok(Math.abs
 const sample=(trail,p)=>{const lengths=trail.slice(1).map((q,i)=>Math.hypot(q.x-trail[i].x,q.y-trail[i].y));let r=p*lengths.reduce((a,b)=>a+b,0);
   for(let i=0;i<lengths.length;i++){if(r<=lengths[i]){const t=r/lengths[i];return {x:trail[i].x+(trail[i+1].x-trail[i].x)*t-1.5,y:trail[i].y+(trail[i+1].y-trail[i].y)*t};}r-=lengths[i];}
   return {x:trail.at(-1).x-1.5,y:trail.at(-1).y};};
-{ // Guide dots (Derrick 7:19 PM ET Dec 31): a straight line from the ring centre, collapsed on the ring (following it)
-  // until the slam; during the slam it reaches toward the knee on the guide clock and lands on the knee at contact.
+{ // Guide dots (Derrick 12:52 PM ET Jan 1): one straight line from the ring centre to the knee target the whole
+  // time, following the ring, so the athlete always sees the path. The rings slam down it on kneeGuideProgress.
   const parts=(now,row=sequence,change={})=>at(now,row,change),knee=list=>list.find(o=>o.assetId==="knee-strike/target-v1");
   const ends=(list,side)=>{const d=find(list,side,"trail"),[a,b]=d.kneeTrailPoints;assert.equal(d.kneeTrailPoints.length,2);assert.equal(d.kneeTrailPhase,0);
     return {start:{x:d.position.x+a.x,y:d.position.y+a.y,z:d.position.z+a.z},end:{x:d.position.x+b.x,y:d.position.y+b.y,z:d.position.z+b.z}};};
-  const expectReach=(list,side,reach,what)=>{const {start,end}=ends(list,side),r=find(list,side,"cue").position,k=knee(list).position;
-    near(start,r,`${what}: line starts at the ring centre`);near(end,{x:r.x+(k.x-r.x)*reach,y:r.y+(k.y-r.y)*reach,z:r.z+(k.z-r.z)*reach},`${what}: reach ${reach}`);};
+  const expectPath=(list,side,what)=>{const {start,end}=ends(list,side),r=find(list,side,"cue").position,k=knee(list).position;
+    near(start,r,`${what}: line starts at the ring centre`);near(end,k,`${what}: line ends on the knee`);assert.ok(Math.hypot(k.x-r.x,k.y-r.y,k.z-r.z)>.5,`${what}: the path is not collapsed`);};
+  const look=extra=>({kneePresentation:{sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,...extra}});
   for(const slamMs of [200,600])for(const ringLeadMs of [1200,2000,3000]){
     const p={prepareStartMs:4000-ringLeadMs-400,holdStartMs:4000-ringLeadMs,descentStartMs:4000-slamMs,contactMs:4000,recoveryEndMs:4800};
     const row={...sequence,phases:p,view:{...view,cuePhase:"hold",sequencePhase:"wait"}};
     let first=p.holdStartMs-3000;while(at(first,row).length===0)first+=10;
-    for(let now=first;now<=p.descentStartMs;now+=Math.max(10,Math.round((p.descentStartMs-first)/20)))for(const side of ["left","right"])expectReach(parts(now,row),side,0,`slam ${slamMs} lead ${ringLeadMs} before the slam at ${now}`);
-    for(const now of [p.descentStartMs+slamMs/4,p.descentStartMs+slamMs/2,3999])for(const side of ["left","right"])expectReach(parts(now,row),side,kneeGuideProgress(p,now),`slam ${slamMs} at ${now}`);
-    for(const side of ["left","right"])expectReach(parts(4000,row),side,1,`slam ${slamMs} lands on the knee at contact`);
+    for(let now=first;now<4000;now+=Math.max(10,Math.round((4000-first)/20)))for(const side of ["left","right"])for(const change of [{},look({guideCurve:3})])expectPath(parts(now,row,change),side,`slam ${slamMs} lead ${ringLeadMs} at ${now}`);
   }
-  // Caught rings: the collapsed line follows the ring in the hand.
+  // Caught rings: the line follows the ring in the hand.
   const caught={...sequence,view:{...view,hands:{left:hand(trails.left[0],{x:1.3,y:2.1},.3),right:hand(trails.right[0],{x:1.7,y:2.0},.3)}}};
-  for(const now of [2500,3300])for(const side of ["left","right"])expectReach(at(now,caught),side,0,`caught at ${now}`);
-  for(const side of ["left","right"])expectReach(at(3700,caught),side,kneeGuideProgress(phases,3700),"caught mid-slam");
-  // Guide start and Guide curve change the path.
-  const look=extra=>({kneePresentation:{sizeScale:1,speedScale:1,flyInHeightWorldUnits:null,...extra}});
-  expectReach(at(3700,sequence,look({guideCurve:1})),"left",.5,"Guide curve 1 is linear");
-  expectReach(at(3700,sequence,look({guideCurve:3})),"left",.5**3,"Guide curve 3 holds high, then drops late");
-  expectReach(at(3700,sequence,look({guideStartMs:200})),"left",0,"a short Guide start waits on the ring");
-  expectReach(at(3900,sequence,look({guideStartMs:200,guideCurve:1})),"left",.5,"then reaches in the last 200 ms");
+  for(const now of [2500,3300,3700])for(const side of ["left","right"])expectPath(at(now,caught),side,`caught at ${now}`);
+  // The guide clock the rings slam down on: it starts at the slam (Slam time) and Guide curve eases it.
+  assert.equal(kneeGuideProgress(phases,3700,{guideCurve:1}),.5);assert.equal(kneeGuideProgress(phases,3700,{guideCurve:3}),.5**3);
   assert.equal(kneeGuideProgress(phases,3399),0);assert.equal(kneeGuideProgress(phases,3400),0);assert.equal(kneeGuideProgress(phases,4000),1);
-  assert.equal(kneeGuideProgress(phases,3700,{guideStartMs:4000,guideCurve:1}),.5,"never before the slam starts");
+  assert.equal(kneeGuideProgress({descentStartMs:3800,contactMs:4000},3799,{guideCurve:1}),0,"Slam 200: still until the slam");assert.equal(kneeGuideProgress({descentStartMs:3800,contactMs:4000},3900,{guideCurve:1}),.5,"then across the slam");
   assert.deepEqual(find(objects({reducedMotion:true}),"left","trail").kneeTrailPoints,find(held,"left","trail").kneeTrailPoints,"reduced motion: same line");
-  assert.equal(at(3250,sequence,look({})).length,5);assert.equal(at(3250,sequence,look({guideStartMs:4000,guideCurve:.3})).length,5);
-  for(const bad of [{guideStartMs:199},{guideStartMs:4001},{guideCurve:.29},{guideCurve:4.1},{guideCurve:"1"},{guideStartMs:null},{extra:1}])assert.throws(()=>at(3250,sequence,look(bad)),/knee presentation/,JSON.stringify(bad));
+  assert.equal(at(3250,sequence,look({})).length,5);assert.equal(at(3250,sequence,look({guideCurve:.3})).length,5);
+  for(const bad of [{guideStartMs:1500},{guideCurve:.29},{guideCurve:4.1},{guideCurve:"1"},{extra:1}])assert.throws(()=>at(3250,sequence,look(bad)),/knee presentation/,JSON.stringify(bad));
 }
 // The displayed leg uses its canonical cell, not a grabbing hand's trail end; it waits at ring depth below the rings.
 const leftGrab=at(3500,{...sequence,endpointSide:"right",trails:{left:trails.left},view:{...view,hands:{left:view.hands.left}}});

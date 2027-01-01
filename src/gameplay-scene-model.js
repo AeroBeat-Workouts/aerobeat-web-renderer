@@ -852,10 +852,12 @@ function kneeHandSequenceObjects(frame,sequences,tuning,config){
       const ringSize=noteScale*(1+.18*Math.sin(Math.PI*Math.min(1,motion*5)));
       const ring=sceneObject(`${id}-cue`,"icon",hand,eventId,{x:ringPosition.x+(hand==="left"?-1:1)*motion*.3,y:ringPosition.y+liftY-motion*motion*1.4,z:ringZ+motion*.25},{x:ringSize,y:ringSize,z:ringSize},null,"knee-strike/grabber-v1",motion===0?0:motion*(hand==="left"?-1:1)*1.2,alpha,null,false,liveAlpha<1,null,null,ringZ,10,null,null,null,null,missed?MISS_COLOR:contact===null?null:"#808080");
       objects.push(Object.freeze({...ring,kneeHand:hand,kneeTiltXRad:motion*.7}));
-      // The guide dots are one straight, evenly spaced line from this ring's centre to the
-      // knee target, every frame: across the lane gap while the knee is still flying in,
-      // shrinking as it closes and as the caught ring moves with the hand.
-      const from=ring.position,to=target.position;
+      // The guide dots are one straight, evenly spaced line that starts at this ring's centre and
+      // follows the ring. Until the slam it is collapsed on the ring centre; during the slam it
+      // reaches toward the knee target on the guide clock (Guide start, Guide curve, never before
+      // the slam starts) and lands on the knee at contact. A hit keeps it on the knee.
+      const from=ring.position,knee=target.position,reach=contact===null?kneeGuideProgress(phases,now,look):1;
+      const to={x:from.x+(knee.x-from.x)*reach,y:from.y+(knee.y-from.y)*reach,z:from.z+(knee.z-from.z)*reach};
       const dots=sceneObject(`${id}-trail`,"icon",hand,eventId,{...from},{x:1,y:1,z:1},null,"knee-strike/trail-v1",0,alpha,null,false,liveAlpha<1,null,null,Math.max(from.z,to.z),10,null,null,null,null,missed?MISS_COLOR:null);
       objects.push(Object.freeze({...dots,kneeHand:hand,kneeTiltXRad:0,kneeTrailPoints:Object.freeze([{x:0,y:0,z:0},{x:to.x-from.x,y:to.y-from.y,z:to.z-from.z}]),kneeTrailPhase:0}));
     }

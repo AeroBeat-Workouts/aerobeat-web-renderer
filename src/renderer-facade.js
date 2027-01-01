@@ -1702,13 +1702,12 @@ export class AeroPlayCanvasRenderer {
     const t=laneSwitchTiming,progress=(start,duration)=>duration>0?Math.min(1,Math.max(0,(nowMs-start)/duration)):nowMs>=start?1:0;
     const withdrawStart=triggerMs+t.withdrawDelayMs,revealStart=triggerMs+t.revealDelayMs;
     const newLength=progress(revealStart,t.revealDurationMs);
-    // Half/Full only. Hide incoming notes until the glass switches, then let
-    // airborne notes continue their chart trajectory. Fade already landed notes
-    // with the glass, including the part of the reveal after the authored cut.
+    // Half/Full only. Incoming notes, bombs and walls share the glass reveal.
+    // Airborne targets keep their trajectory. Landed ones fade across the cut.
     let noteOpacity=null;
     if(frame.earlySpawnDistanceWorldUnits!==undefined&&newLength<1){
       for(const target of frame.targets){
-        if(target.kind==='obstacle'||target.kind==='bomb'||(target.intervalStartMs??target.beatCenterMs)<state.cut)continue;
+        if((target.intervalStartMs??target.beatCenterMs)<state.cut)continue;
         if(nowMs<revealStart||target.normalSpawnMs<=revealStart)(noteOpacity??=new Map()).set(target.id,newLength);
       }
     }
